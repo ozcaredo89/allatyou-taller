@@ -1,4 +1,5 @@
-import appI18n, { displayLocale } from '../i18n';
+import { regionalFormat, useRegional } from '../utils/regional';
+import appI18n from '../i18n';
 import { mostrarCantidadInventario, type CapturaVolumen } from '../utils/volumenInventario';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -135,6 +136,8 @@ interface OpDetalleVehiculo {
 }
 
 const Reportes: React.FC = () => {
+  const { regional } = useRegional();
+  const format = regionalFormat(regional);
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const { empresaSlug, empresaNombre } = useAuth();
@@ -244,17 +247,17 @@ const Reportes: React.FC = () => {
 
   const getFechaRango = (): { start: string; end: string } => {
     if (filtro === 'hoy') {
-      const hoy = bogotaToday();
+      const hoy = bogotaToday(undefined, regional.timezone);
       return { start: hoy, end: hoy };
     }
     if (filtro === 'semana') {
-      return getBogotaWeekRange(weekOffset);
+      return getBogotaWeekRange(weekOffset, undefined, regional.timezone);
     }
     if (filtro === 'ayer' || filtro === 'semana_pasada' || filtro === 'dos_semanas' || filtro === 'mes') {
-      return getBogotaRange(filtro);
+      return getBogotaRange(filtro, undefined, regional.timezone);
     }
     // personalizado
-    const hoy = bogotaToday();
+    const hoy = bogotaToday(undefined, regional.timezone);
     return {
       start: customStart || hoy,
       end: customEnd || hoy,
@@ -825,7 +828,7 @@ const Reportes: React.FC = () => {
   // ── Funciones de Exportación Ingresos (Excel XML multipágina, CSV, PDF/Imprimir) ──
   const getExportFileBaseName = (prefix = 'reporte-ingresos') => {
     const slugPart = currentSlug || 'taller';
-    const startStr = modalIngresosRango.start || bogotaToday();
+    const startStr = modalIngresosRango.start || bogotaToday(undefined, regional.timezone);
     const endStr = modalIngresosRango.end || startStr;
     return startStr === endStr
       ? `${prefix}-${slugPart}-${startStr}`
@@ -850,9 +853,9 @@ const Reportes: React.FC = () => {
       t('reportes.col_cliente', 'Cliente'),
       ...(includePhoneInExport ? [t('nuevo_ingreso.telefono_label', 'Teléfono')] : []),
       t('reportes.col_motivo', 'Motivo Visita'),
-      `${t('reportes.mano_obra', 'Mano de Obra')} (COP)`,
-      `${t('reportes.repuestos', 'Repuestos')} (COP)`,
-      `${t('reportes.col_total_facturado', 'Total Facturado')} (COP)`,
+      `${t('reportes.mano_obra', 'Mano de Obra')} (${regional.moneda})`,
+      `${t('reportes.repuestos', 'Repuestos')} (${regional.moneda})`,
+      `${t('reportes.col_total_facturado', 'Total Facturado')} (${regional.moneda})`,
       t('reportes.col_cantidad', 'Cantidad Ítems'),
       t('reportes.col_resumen_items', 'Resumen de Ítems'),
     ];
@@ -1119,7 +1122,7 @@ const Reportes: React.FC = () => {
             <p class="subtitle">${escapeHtml(empresaNombre || currentSlug.toUpperCase())} · ${escapeHtml(periodoTexto)}</p>
           </div>
           <div style="text-align:right">
-            <div class="subtitle">${escapeHtml(t('reportes.generado_el', 'Generado'))}: ${new Date().toLocaleString(displayLocale())}</div>
+            <div class="subtitle">${escapeHtml(t('reportes.generado_el', 'Generado'))}: ${format.dateTime(new Date())}</div>
           </div>
         </div>
 
@@ -1207,7 +1210,7 @@ const Reportes: React.FC = () => {
       t('reportes.col_descripcion', 'Descripción'),
       t('reportes.proveedor_label', 'Proveedor'),
       t('reportes.col_vehiculo_orden', 'Vehículo / Orden'),
-      `${t('reportes.col_monto', 'Monto')} (COP)`,
+      `${t('reportes.col_monto', 'Monto')} (${regional.moneda})`,
     ];
 
     const escapeCell = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
@@ -1375,7 +1378,7 @@ const Reportes: React.FC = () => {
             <p class="subtitle">${escapeHtml(empresaNombre || currentSlug.toUpperCase())} · ${escapeHtml(periodoTexto)}</p>
           </div>
           <div style="text-align:right">
-            <div class="subtitle">${escapeHtml(t('reportes.generado_el', 'Generado'))}: ${new Date().toLocaleString(displayLocale())}</div>
+            <div class="subtitle">${escapeHtml(t('reportes.generado_el', 'Generado'))}: ${format.dateTime(new Date())}</div>
           </div>
         </div>
         <table>
@@ -1534,7 +1537,7 @@ const Reportes: React.FC = () => {
   };
 
   const formatearDinero = (monto: number) =>
-    new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
+    format.money(monto);
   const formatearTiempo = (mins: number): string => {
     if (mins < 1) return '<1m';
     const h = Math.floor(mins / 60);
@@ -1549,7 +1552,7 @@ const Reportes: React.FC = () => {
 
   const { facturadoHoy, promedioDiarioHistorico, totalPeriodo, totalGastos, utilidadBruta, margenPct } = kpis;
   const horaActual = new Date().getHours();
-  const hoyStr = bogotaToday();
+  const hoyStr = bogotaToday(undefined, regional.timezone);
   const currentRange = getFechaRango();
   const rangoIncluyeHoy = currentRange.start <= hoyStr && currentRange.end >= hoyStr;
   const showAlertaTermometro = rangoIncluyeHoy && horaActual >= 15 && facturadoHoy < (promedioDiarioHistorico * 0.6);

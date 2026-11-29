@@ -1,4 +1,6 @@
-import appI18n, { localizedApiError } from '../i18n';
+import { preferredLanguage } from '../i18n';
+import { parseRegional, regionalDefaults } from '../utils/regional';
+import { useTranslation } from 'react-i18next';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { generarLinkWhatsApp } from '../utils/whatsapp';
@@ -142,7 +144,9 @@ const ModalLead: React.FC<{
   workshopName: string;
   primaryColor: string;
   loading: boolean;
-}> = ({ onClose, onSubmit, workshopName, primaryColor, loading }) => {
+  language: 'es' | 'en';
+}> = ({ onClose, onSubmit, workshopName, primaryColor, loading, language }) => {
+  const { t } = useTranslation(undefined, { lng: language });
   const [form, setForm] = useState<LeadForm>({
     nombre: '',
     telefono: '',
@@ -155,11 +159,11 @@ const ModalLead: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.acepta_terminos) {
-      setError(appI18n.t('ui.PublicAIChatbot.consent_to_data_processing_is_required_to_continue'));
+      setError(t('ui.PublicAIChatbot.consent_to_data_processing_is_required_to_continue'));
       return;
     }
     if (!form.telefono.trim()) {
-      setError(appI18n.t('ui.PublicAIChatbot.a_phone_number_is_required'));
+      setError(t('ui.PublicAIChatbot.a_phone_number_is_required'));
       return;
     }
     setError('');
@@ -173,25 +177,25 @@ const ModalLead: React.FC<{
         <div className="ai-modal-header" style={{ background: primaryColor }}>
           <span style={{ fontSize: 24 }}>📅</span>
           <div>
-            <h3 style={{ margin: 0, fontSize: 16 }}>{appI18n.t("ui.PublicAIChatbot.book_an_appointment_2")}</h3>
+            <h3 style={{ margin: 0, fontSize: 16 }}>{t("ui.PublicAIChatbot.book_an_appointment_2")}</h3>
             <p style={{ margin: 0, fontSize: 12, opacity: 0.9 }}>{workshopName}</p>
           </div>
         </div>
         <form onSubmit={handleSubmit} className="ai-modal-form">
           <div className="ai-form-group">
-            <label>{appI18n.t("ui.PublicAIChatbot.your_name")}</label>
+            <label>{t("ui.PublicAIChatbot.your_name")}</label>
             <input
               type="text"
-              placeholder={appI18n.t("ui.PublicAIChatbot.e_g_juan_garc_a")}
+              placeholder={t("ui.PublicAIChatbot.e_g_juan_garc_a")}
               value={form.nombre}
               onChange={e => setForm(p => ({ ...p, nombre: e.target.value }))}
             />
           </div>
           <div className="ai-form-group">
-            <label>{appI18n.t("ui.PublicAIChatbot.phone_whatsapp")} <span className="ai-required">*</span></label>
+            <label>{t("ui.PublicAIChatbot.phone_whatsapp")} <span className="ai-required">*</span></label>
             <input
               type="tel"
-              placeholder={appI18n.t("ui.PublicAIChatbot.e_g_3001234567")}
+              placeholder={t("ui.PublicAIChatbot.e_g_3001234567")}
               value={form.telefono}
               onChange={e => setForm(p => ({ ...p, telefono: e.target.value }))}
               required
@@ -199,19 +203,19 @@ const ModalLead: React.FC<{
           </div>
           <div className="ai-form-row">
             <div className="ai-form-group">
-              <label>{appI18n.t("ui.PublicAIChatbot.vehicle_make")}</label>
+              <label>{t("ui.PublicAIChatbot.vehicle_make")}</label>
               <input
                 type="text"
-                placeholder={appI18n.t("ui.PublicAIChatbot.e_g_chevrolet")}
+                placeholder={t("ui.PublicAIChatbot.e_g_chevrolet")}
                 value={form.vehiculo_marca}
                 onChange={e => setForm(p => ({ ...p, vehiculo_marca: e.target.value }))}
               />
             </div>
             <div className="ai-form-group">
-              <label>{appI18n.t("ui.PublicAIChatbot.model_line")}</label>
+              <label>{t("ui.PublicAIChatbot.model_line")}</label>
               <input
                 type="text"
-                placeholder={appI18n.t("ui.PublicAIChatbot.e_g_spark_2019")}
+                placeholder={t("ui.PublicAIChatbot.e_g_spark_2019")}
                 value={form.vehiculo_linea}
                 onChange={e => setForm(p => ({ ...p, vehiculo_linea: e.target.value }))}
               />
@@ -227,9 +231,9 @@ const ModalLead: React.FC<{
               required
             />
             <span>
-              {appI18n.t("ui.PublicAIChatbot.i_consent_to_the_use_of_my_personal")}{' '}
-              <strong>{appI18n.t("ui.PublicAIChatbot.law_1581_of_2012")}</strong> {appI18n.t("ui.PublicAIChatbot.and_the_privacy_policy_of")}{' '}
-              {workshopName} {appI18n.t("ui.PublicAIChatbot.so_i_can_be_contacted_about_this_service")}{' '}
+              {t("ui.PublicAIChatbot.i_consent_to_the_use_of_my_personal")}{' '}
+              <strong>{t("ui.PublicAIChatbot.law_1581_of_2012")}</strong> {t("ui.PublicAIChatbot.and_the_privacy_policy_of")}{' '}
+              {workshopName} {t("ui.PublicAIChatbot.so_i_can_be_contacted_about_this_service")}{' '}
               <span className="ai-required">*</span>
             </span>
           </label>
@@ -242,7 +246,7 @@ const ModalLead: React.FC<{
             style={{ background: primaryColor }}
             disabled={loading || !form.acepta_terminos}
           >
-            {loading ? appI18n.t('ui.PublicAIChatbot.sending') : appI18n.t('ui.PublicAIChatbot.request_a_callback')}
+            {loading ? t('ui.PublicAIChatbot.sending') : t('ui.PublicAIChatbot.request_a_callback')}
           </button>
         </form>
       </div>
@@ -260,6 +264,19 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   apiUrl = API_URL_DEFAULT,
   primaryColor = '#4f46e5',
 }) => {
+  const [landingLocale, setLandingLocale] = useState(regionalDefaults.locale);
+  const language = preferredLanguage() ?? (landingLocale === 'en-AE' ? 'en' : 'es');
+  const { t } = useTranslation(undefined, { lng: language });
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/auth/regional/public/${encodeURIComponent(empresaSlug)}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(regional => {
+        if (active) setLandingLocale((parseRegional(regional) ?? regionalDefaults).locale);
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [apiUrl, empresaSlug]);
+
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [input, setInput] = useState('');
@@ -288,7 +305,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       setMensajes([{
         role: 'model',
         parts: [{
-          text: appI18n.t('ui.PublicAIChatbot.welcome', { workshop: workshopName }),
+          text: t('ui.PublicAIChatbot.welcome', { workshop: workshopName }),
         }],
         timestamp: new Date(),
       }]);
@@ -328,7 +345,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         if (data.fallback) {
           setFallback(true);
         }
-        throw new Error(localizedApiError(data.error, appI18n.t('ui.PublicAIChatbot.connection_failed')));
+        throw new Error(language === 'es' && typeof data.error === 'string' && data.error.trim() ? data.error : t('ui.PublicAIChatbot.connection_failed'));
       }
 
       const data = await response.json();
@@ -346,7 +363,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         ...prev,
         {
           role: 'model',
-          parts: [{ text: data.text ?? appI18n.t('ui.PublicAIChatbot.no_response') }],
+          parts: [{ text: data.text ?? t('ui.PublicAIChatbot.no_response') }],
           timestamp: new Date(),
         },
       ]);
@@ -363,8 +380,8 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           role: 'model',
           parts: [{
             text: fallback || err.message?.includes('servicio')
-              ? appI18n.t('ui.PublicAIChatbot.unavailable', { contact: telefonoTaller ? appI18n.t('ui.PublicAIChatbot.contact_phone', { phone: telefonoTaller }) : appI18n.t('ui.PublicAIChatbot.contact_us_directly_for_a_quote') })
-              : appI18n.t('ui.PublicAIChatbot.connection_error_please_try_again_in_a_moment'),
+              ? t('ui.PublicAIChatbot.unavailable', { contact: telefonoTaller ? t('ui.PublicAIChatbot.contact_phone', { phone: telefonoTaller }) : t('ui.PublicAIChatbot.contact_us_directly_for_a_quote') })
+              : t('ui.PublicAIChatbot.connection_error_please_try_again_in_a_moment'),
           }],
           timestamp: new Date(),
         },
@@ -374,7 +391,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       setTurnstileToken(null);
       try { turnstileRef.current?.reset(); } catch {}
     }
-  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, leadExito]);
+  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, leadExito, language, t]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -405,7 +422,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         ...prev,
         {
           role: 'model',
-          parts: [{ text: appI18n.t('ui.PublicAIChatbot.appointment_requested', { workshop: workshopName, phone: form.telefono }) }],
+          parts: [{ text: t('ui.PublicAIChatbot.appointment_requested', { workshop: workshopName, phone: form.telefono }) }],
           timestamp: new Date(),
         },
       ]);
@@ -846,16 +863,16 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       )}
 
       {/* ── Ventana de Chat ── */}
-      <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} role="dialog" aria-label={appI18n.t("ui.PublicAIChatbot.chat_with", { value1: workshopName })}>
+      <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} role="dialog" aria-label={t("ui.PublicAIChatbot.chat_with", { value1: workshopName })}>
         {/* Header */}
         <div className="ai-chatbot-header" style={{ background: primaryColor }}>
           <div className="ai-header-icon">🔧</div>
           <div className="ai-header-text">
-            <h4>{appI18n.t("ui.PublicAIChatbot.virtual_advisor")} {workshopName}</h4>
-            <p>{appI18n.t("ui.PublicAIChatbot.estimated_quotes_online")}</p>
+            <h4>{t("ui.PublicAIChatbot.virtual_advisor")} {workshopName}</h4>
+            <p>{t("ui.PublicAIChatbot.estimated_quotes_online")}</p>
           </div>
-          <div className="ai-header-online" title={appI18n.t("ui.PublicAIChatbot.online")} />
-          <button className="ai-header-close" onClick={() => setAbierto(false)} aria-label={appI18n.t("ui.PublicAIChatbot.close_chat")}>✕</button>
+          <div className="ai-header-online" title={t("ui.PublicAIChatbot.online")} />
+          <button className="ai-header-close" onClick={() => setAbierto(false)} aria-label={t("ui.PublicAIChatbot.close_chat")}>✕</button>
         </div>
 
         {/* Área de mensajes */}
@@ -880,7 +897,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               style={{ background: primaryColor, color: 'white' }}
               onClick={() => setShowLead(true)}
             >
-              {appI18n.t("ui.PublicAIChatbot.book_an_appointment")}
+              {t("ui.PublicAIChatbot.book_an_appointment")}
             </button>
             {whatsappUrl && (
               <a
@@ -888,7 +905,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="ai-btn-wa"
-                aria-label={appI18n.t("ui.PublicAIChatbot.contact_via_whatsapp")}
+                aria-label={t("ui.PublicAIChatbot.contact_via_whatsapp")}
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
@@ -904,21 +921,21 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               type="text"
               value={input}
               onChange={e => setInput(e.target.value)}
-              placeholder={appI18n.t("ui.PublicAIChatbot.describe_your_vehicle_s_issue")}
+              placeholder={t("ui.PublicAIChatbot.describe_your_vehicle_s_issue")}
               disabled={cargando}
-              aria-label={appI18n.t("ui.PublicAIChatbot.type_your_message")}
+              aria-label={t("ui.PublicAIChatbot.type_your_message")}
               maxLength={500}
             />
             <button
               type="submit"
               disabled={!input.trim() || cargando}
               style={{ background: primaryColor }}
-              aria-label={appI18n.t("ui.PublicAIChatbot.send_message")}
+              aria-label={t("ui.PublicAIChatbot.send_message")}
             >
               ➤
             </button>
           </form>
-          <p className="ai-powered">{appI18n.t("ui.PublicAIChatbot.estimated_quotes")} {workshopName} {appI18n.t("ui.PublicAIChatbot.powered_by_ai")}</p>
+          <p className="ai-powered">{t("ui.PublicAIChatbot.estimated_quotes")} {workshopName} {t("ui.PublicAIChatbot.powered_by_ai")}</p>
         </div>
       </div>
 
@@ -927,8 +944,8 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         className="ai-chatbot-fab"
         style={{ background: primaryColor }}
         onClick={() => setAbierto(prev => !prev)}
-        aria-label={abierto ? appI18n.t('ui.PublicAIChatbot.close_virtual_assistant') : appI18n.t('ui.PublicAIChatbot.open_virtual_assistant')}
-        title={appI18n.t("ui.PublicAIChatbot.get_an_estimate_with", { value1: workshopName })}
+        aria-label={abierto ? t('ui.PublicAIChatbot.close_virtual_assistant') : t('ui.PublicAIChatbot.open_virtual_assistant')}
+        title={t("ui.PublicAIChatbot.get_an_estimate_with", { value1: workshopName })}
       >
         {abierto ? '✕' : '💬'}
         {mensajesNoVistos > 0 && !abierto && (
@@ -939,6 +956,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       {/* ── Modal de Captura de Lead ── */}
       {showLead && !leadExito && (
         <ModalLead
+          language={language}
           onClose={() => setShowLead(false)}
           onSubmit={handleLead}
           workshopName={workshopName}

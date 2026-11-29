@@ -1,3 +1,4 @@
+import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n, { localizedApiError } from '../i18n';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -62,13 +63,7 @@ interface ItemCatalogoSugerencia {
   inventario?: ProductoInventario;
 }
 
-function leerPrecio(texto: string) {
-  return Number(texto.replace(/\./g, '').replace(',', '.')) || 0;
-}
 
-function formatearPrecio(precio: number) {
-  return precio.toLocaleString('es-CO', { maximumFractionDigits: 2 });
-}
 
 function calcularTotalLinea(cantidad: number, precio: number) {
   const milesimas = Math.round(cantidad * 1000);
@@ -85,6 +80,12 @@ function normalizarParaFiltro(texto: string): string {
 }
 
 const Checkout: React.FC = () => {
+  const { regional } = useRegional();
+  const format = regionalFormat(regional, 2);
+  const decimal = regional.locale === 'es-CO' ? ',' : '.';
+  const grouping = decimal === ',' ? '.' : ',';
+  const leerPrecio = (texto: string) => Number(texto.split(grouping).join('').replace(decimal, '.')) || 0;
+  const formatearPrecio = (precio: number) => precio.toLocaleString(regional.locale, { maximumFractionDigits: 2 });
   const { ask, dialog } = useLocalizedDialog();
   const { id, slug } = useParams<{ id: string, slug: string }>();
   const navigate = useNavigate();
@@ -330,10 +331,10 @@ const Checkout: React.FC = () => {
 
   // Formatea el valor visualmente con separadores de miles
   const formatCurrencyInput = (value: string) => {
-    const [entero, fraccion] = value.split(',');
+    const [entero, fraccion] = value.split(decimal);
     const digitos = entero.replace(/\D/g, '');
-    const base = digitos ? Number(digitos).toLocaleString('es-CO') : '';
-    return fraccion === undefined ? base : `${base || '0'},${fraccion.replace(/\D/g, '').slice(0, 2)}`;
+    const base = digitos ? Number(digitos).toLocaleString(regional.locale) : '';
+    return fraccion === undefined ? base : `${base || '0'}${decimal}${fraccion.replace(/\D/g, '').slice(0, 2)}`;
   };
 
   const handlePrecioChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -572,8 +573,7 @@ const Checkout: React.FC = () => {
   function mensajeCotizacion() {
     const vehiculo = ingreso?.taller_vehiculos;
     const cliente = vehiculo?.taller_clientes;
-    const formatCOP = (valor: number, conservarCentavos = false) =>
-      `$${conservarCentavos ? formatearPrecio(valor) : Math.round(valor).toLocaleString('es-CO')}`;
+    const formatCOP = (valor: number, conservarCentavos = false) => format.money(conservarCentavos ? valor : Math.round(valor));
 
     // 2. Resumen de diagnóstico mecánico relevante
     const diagnosticoMecanico = ingreso?.diagnostico_mecanico || {};
@@ -968,7 +968,7 @@ const Checkout: React.FC = () => {
                 {ingreso.kilometraje !== undefined && ingreso.kilometraje !== null && (
                   <span className="flex items-center gap-1">
                     <Gauge size={12} className="text-slate-400" />
-                    {Number(ingreso.kilometraje).toLocaleString('es-CO')} km
+                    {Number(ingreso.kilometraje).toLocaleString(regional.locale)} km
                   </span>
                 )}
                 {ingreso.nivel_gasolina && (
@@ -1161,12 +1161,12 @@ const Checkout: React.FC = () => {
                                 <span>{sug.inventario.codigo} · {sug.inventario.viscosidad && `${sug.inventario.viscosidad} · `}{appI18n.t("ui.Checkout.stock_2")} {sug.inventario.tipo_producto === 'aceite' ? mostrarCuartos(sug.inventario.stock_actual * (sug.inventario.es_granel ? 1 : sug.inventario.contenido_litros ?? 0)) : `${sug.inventario.stock_actual} ${sug.inventario.unidad}`}</span>
                               ) : <span>{appI18n.t("ui.Checkout.used")} {appI18n.t("ui.Checkout.usage_count", { count: sug.ocurrencias_totales })}</span>}
                               {sug.precio_promedio !== sug.precio_sugerido && (
-                                <span>{appI18n.t("ui.Checkout.avg")}{sug.precio_promedio.toLocaleString('es-CO')}</span>
+                                <span>{appI18n.t("ui.Checkout.avg")}{format.money(sug.precio_promedio)}</span>
                               )}
                             </div>
                           </div>
                           <span className="font-bold text-indigo-700 whitespace-nowrap">
-                            ${formatearPrecio(sug.precio_sugerido)}
+                            {format.money(sug.precio_sugerido)}
                           </span>
                         </button>
                       ))}
@@ -1194,7 +1194,7 @@ const Checkout: React.FC = () => {
                       }}>
                       <option value="cuarto">{appI18n.t("ui.Checkout.quarts")}</option><option value="litro">{appI18n.t("ui.Checkout.liters")}</option><option value="galón">{appI18n.t("ui.Checkout.gallons")}</option>
                     </select>
-                    <span className="text-xs text-slate-500">{cantidadNuevaStock.toLocaleString('es-CO')} {appI18n.t("ui.Checkout.l_in_inventory")}</span>
+                    <span className="text-xs text-slate-500">{cantidadNuevaStock.toLocaleString(regional.locale)} {appI18n.t("ui.Checkout.l_in_inventory")}</span>
                   </>}
                 </div>
                 <div className="flex-[2]">
@@ -1211,7 +1211,7 @@ const Checkout: React.FC = () => {
                 </div>
                 <div className="flex items-end pb-0.5">
                   <span className="text-sm font-bold text-slate-700 bg-slate-100 px-3 py-2 rounded-lg whitespace-nowrap">
-                    = ${calcularTotalLinea(nuevoCant, leerPrecio(nuevoPrecio)).toLocaleString('es-CO')}
+                    = {format.money(calcularTotalLinea(nuevoCant, leerPrecio(nuevoPrecio)))}
                   </span>
                 </div>
               </div>
@@ -1299,7 +1299,7 @@ const Checkout: React.FC = () => {
                           />
                         </td>
                         <td className="py-2.5 text-right font-bold text-indigo-700 px-2">
-                          ${calcularTotalLinea(editCant, leerPrecio(editPrecio)).toLocaleString('es-CO')}
+                          {format.money(calcularTotalLinea(editCant, leerPrecio(editPrecio)))}
                         </td>
                         <td className="py-2.5 text-right print:hidden whitespace-nowrap">
                           <button onClick={saveEdit} className="text-emerald-600 hover:text-emerald-700 transition p-1 mr-1 bg-emerald-50 rounded"><Check size={14} /></button>
@@ -1400,7 +1400,7 @@ const Checkout: React.FC = () => {
                                   return (
                                     <div className="flex flex-wrap items-center gap-2">
                                       <span className="text-red-700 font-bold text-[11px] bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
-                                        {appI18n.t("ui.Checkout.cost_2")}{costoTotal.toLocaleString('es-CO')}
+                                        {appI18n.t("ui.Checkout.cost_2")}{format.money(costoTotal)}
                                       </span>
                                       <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
                                         util >= 0 ? 'text-emerald-700 bg-emerald-50 border border-emerald-200' : 'text-rose-700 bg-rose-50 border border-rose-200'
@@ -1457,8 +1457,8 @@ const Checkout: React.FC = () => {
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${item.tipo === 'repuesto' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700'}`}>{item.tipo === 'repuesto' ? t('checkout.repuesto') : t('checkout.mano_obra')}</span>
                         </td>
                         <td className="py-2.5 text-right text-slate-600 px-2">{mostrarCantidad(item)}</td>
-                        <td className="py-2.5 text-right text-slate-600 px-2">${formatearPrecio(item.precio_unitario_captura ?? item.precio_unitario)}{item.unidad_captura ? ` / ${item.unidad_captura}` : item.contenido_aceite_litros ? appI18n.t("ui.Checkout.container") : ''}</td>
-                        <td className="py-2.5 text-right font-bold text-slate-800 px-2">${item.total.toLocaleString('es-CO')}</td>
+                        <td className="py-2.5 text-right text-slate-600 px-2">{format.money(item.precio_unitario_captura ?? item.precio_unitario)}{item.unidad_captura ? ` / ${item.unidad_captura}` : item.contenido_aceite_litros ? appI18n.t("ui.Checkout.container") : ''}</td>
+                        <td className="py-2.5 text-right font-bold text-slate-800 px-2">{format.money(item.total)}</td>
                         <td className="py-2.5 text-right print:hidden whitespace-nowrap">
                           <button onClick={() => startEdit(item)} className="text-indigo-400 hover:text-indigo-600 transition p-1 mr-1"><Edit2 size={14} /></button>
                           <button onClick={() => eliminarItem(item.id)} className="text-red-400 hover:text-red-600 transition p-1"><Trash2 size={14} /></button>
@@ -1505,7 +1505,7 @@ const Checkout: React.FC = () => {
           <div className="w-64">
             <div className="flex justify-between items-center">
               <span className="text-xl font-bold text-slate-800">{t('checkout.total')}</span>
-              <span className="text-2xl font-black text-indigo-700">${total.toLocaleString('es-CO')}</span>
+              <span className="text-2xl font-black text-indigo-700">{format.money(total)}</span>
             </div>
           </div>
         </div>

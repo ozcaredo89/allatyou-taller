@@ -1,3 +1,5 @@
+import { getTallerTimezone } from './regional.controller';
+import { TallerTimezone } from '../utils/dateUtils';
 import { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { seguimientoDb, seguimientoDbSiConfigurada } from '../config/seguimientoDb';
@@ -934,7 +936,7 @@ async function fetchFallbackIdsEnRango(empresaId: string, startISO: string, endE
 
 async function fetchPrimerasEntregasBitacora(
   empresaId: string,
-  candidateIds: string[]
+  candidateIds: string[], timezone: TallerTimezone
 ): Promise<Record<string, string>> {
   if (candidateIds.length === 0) return {};
   const CHUNK_SIZE = 100;
@@ -959,7 +961,7 @@ async function fetchPrimerasEntregasBitacora(
       // Al venir ordenado ascendentemente por created_at, la primera aparición
       // de ingreso_id corresponde a la primera entrega histórica real de la orden.
       if (!bitacoraMap[b.ingreso_id]) {
-        bitacoraMap[b.ingreso_id] = toBogotaDateStr(b.created_at);
+        bitacoraMap[b.ingreso_id] = toBogotaDateStr(b.created_at, timezone);
       }
     });
   }
@@ -971,9 +973,10 @@ async function getIngresosEntregadosEnRango(
   empresaId: string,
   startStr: string,
   endStr: string,
-  selectCols: string
+  selectCols: string,
+  timezone: TallerTimezone = 'America/Bogota'
 ): Promise<{ ingresos: any[]; bitacoraMap: Record<string, string> }> {
-  const { startISO, endExclusiveISO } = bogotaDayBounds(startStr, endStr);
+  const { startISO, endExclusiveISO } = bogotaDayBounds(startStr, endStr, timezone);
 
   // 1. Bitácora de eventos 'entrega' en el rango solicitado (paginado para evitar corte de 1000)
   const bitacoraIds = await fetchBitacoraIdsEnRango(empresaId, startISO, endExclusiveISO);
@@ -990,14 +993,14 @@ async function getIngresosEntregadosEnRango(
   // 3. Buscar en la bitácora la primera entrega de esas órdenes sin filtrar por fecha.
   // Esto previene que una orden entregada en el pasado que se edite hoy (o se re-entregue)
   // tome falsamente la fecha de hoy.
-  const bitacoraMap = await fetchPrimerasEntregasBitacora(empresaId, candidateIds);
+  const bitacoraMap = await fetchPrimerasEntregasBitacora(empresaId, candidateIds, timezone);
 
   // 4. Traer los datos de las candidatas
   const candidatos = await fetchIngresosEnChunks(empresaId, candidateIds, selectCols);
 
   // 5. Filtrar estrictamente solo aquellas cuya fecha real de primera entrega caiga dentro de [startStr, endStr]
   const ingresos = candidatos.filter((ing: any) => {
-    const diaEfectivo = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at);
+    const diaEfectivo = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
     return diaEfectivo >= startStr && diaEfectivo <= endStr;
   });
 
@@ -1006,6 +1009,7 @@ async function getIngresosEntregadosEnRango(
 
 export const getReportesFinanzas = async (req: Request, res: Response): Promise<void> => {
   try {
+    const timezone = await getTallerTimezone(req.empresa_id!);
     const { start, end } = req.query;
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1020,19 +1024,19 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
       startStr = start;
       endStr = end;
     } else {
-      const range = getBogotaRange('mes');
+      const range = getBogotaRange('mes', undefined, timezone);
       startStr = range.startStr;
       endStr = range.endStr;
     }
 
-    const hoyStr = bogotaToday();
+    const hoyStr = bogotaToday(undefined, timezone);
 
     // ── 1. Obtener órdenes entregadas en el período ──────────────
     const { ingresos: ingresosPeriodo, bitacoraMap } = await getIngresosEntregadosEnRango(
       req.empresa_id!,
       startStr,
       endStr,
-      'id, updated_at, items_factura'
+      'id, updated_at, items_factura', timezone
     );
 
     const chartDataMap: Record<string, number> = {};
@@ -1045,7 +1049,7 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
       );
       if (total <= 0) return;
 
-      const dia = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at);
+      const dia = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
       if (dia >= startStr && dia <= endStr) {
         chartDataMap[dia] = (chartDataMap[dia] || 0) + total;
         totalPeriodo += total;
@@ -1061,10 +1065,10 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
         req.empresa_id!,
         hoyStr,
         hoyStr,
-        'id, updated_at, items_factura'
+        'id, updated_at, items_factura', timezone
       );
       facturadoHoy = ingresosHoy.reduce((acc: number, ing: any) => {
-        const dia = bitacoraHoy[ing.id] ?? toBogotaDateStr(ing.updated_at);
+        const dia = bitacoraHoy[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
         if (dia !== hoyStr) return acc;
         return acc + (ing.items_factura || []).reduce((s: number, i: any) => s + (i.total || 0), 0);
       }, 0);
@@ -1104,7 +1108,7 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
 
       bitPage.forEach((b: any) => {
         if (!bitacoraHistoricaMap[b.ingreso_id]) {
-          bitacoraHistoricaMap[b.ingreso_id] = toBogotaDateStr(b.created_at);
+          bitacoraHistoricaMap[b.ingreso_id] = toBogotaDateStr(b.created_at, timezone);
         }
       });
 
@@ -1142,7 +1146,7 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
         );
         if (total <= 0) return;
         totalHistorico += total;
-        const dia = bitacoraHistoricaMap[ing.id] ?? toBogotaDateStr(ing.updated_at);
+        const dia = bitacoraHistoricaMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
         diasUnicos.add(dia);
       });
 
@@ -1266,6 +1270,7 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
 
 export const getReportesFinanzasDetalle = async (req: Request, res: Response): Promise<void> => {
   try {
+    const timezone = await getTallerTimezone(req.empresa_id!);
     const { fecha, start, end } = req.query;
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -1311,7 +1316,7 @@ export const getReportesFinanzasDetalle = async (req: Request, res: Response): P
             telefono
           )
         )
-      `
+      `, timezone
     );
 
     // ── 2. Filtrar y formatear cada orden ─────────────────────────────
@@ -1343,7 +1348,7 @@ export const getReportesFinanzasDetalle = async (req: Request, res: Response): P
     let totalRepuestos = 0;
 
     ingresos.forEach((ing: any) => {
-      const dia = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at);
+      const dia = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
       if (dia < startStr || dia > endStr) return;
 
       const itemsRaw = ing.items_factura || [];

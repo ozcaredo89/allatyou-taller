@@ -13,30 +13,36 @@ const resources = {
   }
 };
 
-const languagePreference = 'taller_language';
+// La clave anterior también guardaba el idioma automático al iniciar.
+const languagePreference = 'taller_language_choice';
 
-function getInitialLanguage() {
+export function preferredLanguage(): 'es' | 'en' | undefined {
   try {
-    return localStorage.getItem(languagePreference) === 'en' ? 'en' : 'es';
+    const language = localStorage.getItem(languagePreference);
+    return language === 'es' || language === 'en' ? language : undefined;
   } catch {
-    return 'es';
+    return undefined;
   }
+}
+
+export function chooseLanguage(language: 'es' | 'en') {
+  try {
+    localStorage.setItem(languagePreference, language);
+  } catch {
+    // Language still works without browser storage.
+  }
+  return i18n.changeLanguage(language);
 }
 
 i18n.on('languageChanged', (language) => {
   if (typeof document !== 'undefined') document.documentElement.lang = language;
-  try {
-    localStorage.setItem(languagePreference, language);
-  } catch {
-    // The language still works when browser storage is unavailable.
-  }
 });
 
 i18n
   .use(initReactI18next)
   .init({
     resources,
-    lng: getInitialLanguage(),
+    lng: preferredLanguage() ?? 'es',
     supportedLngs: ['es', 'en'],
     fallbackLng: "es",
     interpolation: {

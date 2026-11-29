@@ -1,4 +1,20 @@
 {
+  "regional": {
+    "title": "Regional settings",
+    "timezone": "Time zone",
+    "locale": "Language",
+    "currency": "Currency",
+    "save": "Save",
+    "saved": "Settings saved.",
+    "conflict": "Currency could not be changed. Refresh the settings and check whether the workshop already has monetary records.",
+    "error": "Could not save the settings.",
+    "option_bogota": "America/Bogota",
+    "option_dubai": "Asia/Dubai",
+    "option_es": "Español",
+    "option_en": "English",
+    "option_cop": "COP",
+    "option_aed": "AED"
+  },
   "navbar": {
     "dashboard": "Dashboard",
     "nuevo_ingreso": "New Intake",

@@ -1,7 +1,8 @@
-import appI18n from "./i18n";
+import appI18n, { chooseLanguage } from "./i18n";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, Outlet, useParams } from 'react-router-dom';
 import SeguimientoCliente from './pages/SeguimientoCliente';
 import { Wrench, PlusCircle, LayoutDashboard, LogOut, History, Globe, BarChart3, Users, Coins, Target, Sparkles, ChevronDown, ShieldCheck, UserCircle2, Receipt, Package, Menu, X, MessageSquarePlus } from 'lucide-react';
+import { useRegional } from './utils/regional';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { useState, useRef, useEffect } from 'react';
@@ -133,7 +134,7 @@ const ProfileMenu = () => {
 
             {/* Language toggle */}
             <button
-              onClick={() => i18n.changeLanguage(i18n.language === 'es' ? 'en' : 'es')}
+              onClick={() => chooseLanguage(i18n.language === 'es' ? 'en' : 'es')}
               className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
             >
               <Globe size={16} className="shrink-0" />
@@ -377,6 +378,7 @@ const Navbar = () => {
 };
 
 const ProtectedLayout = () => {
+  const { regionalReady } = useRegional();
   const { slug } = useParams<{ slug: string }>();
   const { token, empresaSlug, logout } = useAuth();
   // AI Chat State
@@ -404,7 +406,7 @@ const ProtectedLayout = () => {
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-indigo-200 relative">
       <Navbar />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Outlet />
+        {regionalReady && <Outlet />}
       </main>
       {/* FAB - Botón Flotante para el Asistente */}
       <button

@@ -1,3 +1,4 @@
+import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import { mostrarCantidadInventario } from '../utils/volumenInventario';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
@@ -144,6 +145,8 @@ const ESTADOS_CONFIG: EstadoConfig[] = [
 const normalizeString = (s: string) => s ? s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
 
 const Dashboard: React.FC = () => {
+  const { regional } = useRegional();
+  const format = regionalFormat(regional);
   const [mostradorHoy, setMostradorHoy] = useState<{ ventas: number; ingreso: number; utilidad: number } | null>(null);
   const [avisoInventario, setAvisoInventario] = useState('');
   useEffect(() => {
@@ -400,7 +403,7 @@ const Dashboard: React.FC = () => {
   const calcularTotales = (ingreso: Ingreso) => {
     const items = ingreso.items_factura || [];
     const suma = items.reduce((acc: number, i: any) => acc + (i.total || 0), 0);
-    return suma.toLocaleString('es-CO');
+    return suma.toLocaleString(regional.locale);
   };
 
   return (
@@ -585,7 +588,7 @@ const Dashboard: React.FC = () => {
                           <p className="font-medium text-slate-800 text-sm">{item.descripcion}</p>
                           <p className="text-xs text-slate-500">{item.tipo === 'repuesto' ? appI18n.t("ui.Dashboard.part") : appI18n.t("ui.Dashboard.labor")} {appI18n.t("ui.Dashboard.qty")} {mostrarCantidadInventario(item)}</p>
                         </div>
-                        <p className="font-bold text-slate-800 text-sm">${item.total.toLocaleString('es-CO')}</p>
+                        <p className="font-bold text-slate-800 text-sm">{format.money(item.total)}</p>
                       </div>
                     ))}
                   </div>
@@ -638,8 +641,8 @@ const Dashboard: React.FC = () => {
       {mostradorHoy && mostradorHoy.ventas > 0 && (
         <div className="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
           <span className="font-semibold">{appI18n.t("ui.Dashboard.counter_sales_today")}</span>
-          {appI18n.t('ui.Dashboard.revenue')}{mostradorHoy.ingreso.toLocaleString('es-CO', { style: 'currency', currency: 'COP' })}
-          {appI18n.t('ui.Dashboard.profit')}{mostradorHoy.utilidad.toLocaleString('es-CO', { style: 'currency', currency: 'COP' })}
+          {appI18n.t('ui.Dashboard.revenue')}{format.money(mostradorHoy.ingreso)}
+          {appI18n.t('ui.Dashboard.profit')}{format.money(mostradorHoy.utilidad)}
         </div>
       )}
 
@@ -879,7 +882,7 @@ const Dashboard: React.FC = () => {
                         <div key={ing.id} className="flex items-center justify-between gap-4 bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg">
                           <div>
                             <p className="text-xs font-semibold text-slate-700 uppercase">{t(`estado.${ing.estado}`)}</p>
-                            <p className="text-[10px] text-slate-500">{new Date(ing.fecha_ingreso).toLocaleString(displayLocale())}</p>
+                            <p className="text-[10px] text-slate-500">{format.dateTime(new Date(ing.fecha_ingreso))}</p>
                           </div>
                           <div className="flex gap-2">
                             {/* Botón rápido según estado para gestionar la salida */}
@@ -1034,7 +1037,7 @@ const Dashboard: React.FC = () => {
                       <CalendarDays size={15} className="text-slate-400 shrink-0" />
                       <span>
                         <span className="font-medium text-slate-900 mr-1">{t('card.ingreso')}</span>
-                        {new Date(ingreso.fecha_ingreso).toLocaleDateString(displayLocale())}
+                        {format.date(new Date(ingreso.fecha_ingreso))}
                       </span>
                     </div>
 
