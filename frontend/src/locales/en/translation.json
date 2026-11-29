@@ -1,4 +1,22 @@
 {
+  "compras": {
+    "role": "Profile",
+    "member": "Member",
+    "title": "Purchasing",
+    "logout": "Sign out",
+    "plate": "Plate",
+    "findOrder": "Find orders",
+    "order": "Work order",
+    "noOrder": "No work order linked",
+    "save": "Record expense",
+    "myExpenses": "My expenses",
+    "empty": "There are no recorded expenses yet.",
+    "saved": "Expense recorded.",
+    "error": "Could not complete the operation.",
+    "review": "Review the invoice details before saving.",
+    "readInvoice": "Read invoice with AI",
+    "removeReceipt": "Remove receipt"
+  },
   "ocr": {
     "title": "Vehicle registration (Mulkiya)",
     "notice": "I agree that the workshop may use this image to read vehicle details. The image is sent to Gemini and is not stored in AllAtYou.",

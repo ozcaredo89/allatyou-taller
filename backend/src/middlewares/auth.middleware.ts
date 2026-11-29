@@ -1,3 +1,4 @@
+import { comprasCanAccess } from '../utils/comprasPermisos';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { supabase } from '../config/supabase';
@@ -8,6 +9,7 @@ declare module 'express-serve-static-core' {
   interface Request {
     empresa_id?: string;
     user_email?: string;
+    user?: { id: string; rol: 'miembro' | 'compras' };
   }
 }
 
@@ -22,8 +24,13 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as { empresa_id: string, email: string, device_id?: string };
+    const decoded = jwt.verify(token, JWT_SECRET) as { empresa_id: string, email: string, device_id?: string, user_id?: string, rol?: 'miembro' | 'compras' };
     
+    if (decoded.rol === 'compras' && (!decoded.user_id || !comprasCanAccess(req.method, req.originalUrl))) {
+      res.sendStatus(403);
+      return;
+    }
+    if (decoded.user_id) req.user = { id: decoded.user_id, rol: decoded.rol === 'compras' ? 'compras' : 'miembro' };
     // Si el token incluye un device_id, requiere validación estricta
     if (decoded.device_id) {
       // 1. Re-calcular fingerprint

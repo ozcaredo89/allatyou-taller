@@ -1,4 +1,22 @@
 {
+  "compras": {
+    "role": "Perfil",
+    "member": "Miembro",
+    "title": "Compras",
+    "logout": "Cerrar sesión",
+    "plate": "Placa",
+    "findOrder": "Buscar órdenes",
+    "order": "Orden de trabajo",
+    "noOrder": "Sin asociar orden",
+    "save": "Registrar gasto",
+    "myExpenses": "Mis gastos",
+    "empty": "Todavía no hay gastos registrados.",
+    "saved": "Gasto registrado.",
+    "error": "No se pudo completar la operación.",
+    "review": "Revisa los datos de la factura antes de guardar.",
+    "readInvoice": "Leer factura con IA",
+    "removeReceipt": "Quitar comprobante"
+  },
   "ocr": {
     "title": "Tarjeta de propiedad (Mulkiya)",
     "notice": "Acepto que el taller use la imagen para leer los datos del vehículo. La imagen se envía a Gemini y no se guarda en AllAtYou.",

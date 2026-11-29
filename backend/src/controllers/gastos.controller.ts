@@ -202,6 +202,7 @@ async function validarVinculo(
  */
 export const getGastos = async (req: Request, res: Response): Promise<void> => {
   try {
+    const comprador = req.user?.rol === 'compras' ? req.user.id : undefined;
     const {
       desde,
       hasta,
@@ -217,7 +218,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
 
     // ── Modo Prorrateado (para Reportes Financieros en vistas cortas/semanales) ──
     if (
-      prorratear === 'true' &&
+      !comprador && prorratear === 'true' &&
       typeof desde === 'string' &&
       typeof hasta === 'string' &&
       esFechaValida(desde) &&
@@ -300,6 +301,8 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .select('monto', { count: 'exact' })
       .eq('empresa_id', req.empresa_id);
 
+    if (comprador) baseQuery = baseQuery.eq('registrado_por', comprador);
+
     if (desde) baseQuery = baseQuery.gte('fecha', desde as string);
     if (hasta) baseQuery = baseQuery.lte('fecha', hasta as string);
     if (categoria_id) baseQuery = baseQuery.eq('categoria_id', categoria_id as string);
@@ -316,7 +319,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .from('taller_gastos')
       .select(`
         id, fecha, descripcion, monto, proveedor, comprobante_url,
-        tipo, notas, created_at, ingreso_id, item_id,
+        tipo, notas, created_at, ingreso_id, item_id, placa_referencia,
         taller_categorias_gastos(id, nombre, color, icono),
         taller_gastos_recurrentes(id, nombre),
         taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
@@ -325,6 +328,8 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .order('fecha', { ascending: false })
       .order('created_at', { ascending: false })
       .range(offset, offset + parseInt(limit as string) - 1);
+
+    if (comprador) query = query.eq('registrado_por', comprador);
 
     if (desde) query = query.gte('fecha', desde as string);
     if (hasta) query = query.lte('fecha', hasta as string);
@@ -345,6 +350,36 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
  * POST /api/gastos
  * Registra un nuevo gasto ejecutado (opcionalmente vinculado a orden e ítem).
  */
+export const findPurchaseOrders = async (req: Request, res: Response): Promise<void> => {
+  const plate = typeof req.query.placa === 'string' ? req.query.placa.trim().toUpperCase() : '';
+  if (!plate || plate.length > 70) { res.sendStatus(400); return; }
+  try {
+    const { data: vehicle, error: vehicleError } = await supabase.from('taller_vehiculos').select('id')
+      .eq('empresa_id', req.empresa_id).eq('placa', plate).maybeSingle();
+    if (vehicleError) throw vehicleError;
+    if (!vehicle) { res.json([]); return; }
+    const { data, error } = await supabase.from('taller_ingresos').select('id, fecha_ingreso, estado')
+      .eq('empresa_id', req.empresa_id).eq('vehiculo_id', vehicle.id).order('fecha_ingreso', { ascending: false }).limit(10);
+    if (error) throw error;
+    res.json(data ?? []);
+  } catch { res.sendStatus(503); }
+};
+
+const expenseSelect = `
+  id, fecha, descripcion, monto, proveedor, comprobante_url, tipo, notas, ingreso_id, item_id, placa_referencia,
+  taller_categorias_gastos(id, nombre, color, icono),
+  taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
+`;
+
+async function existingExpense(req: Request, key: string) {
+  let query = supabase.from('taller_gastos').select(expenseSelect)
+    .eq('empresa_id', req.empresa_id).eq('idempotency_key', key);
+  query = req.user?.id ? query.eq('registrado_por', req.user.id) : query.is('registrado_por', null);
+  const { data, error } = await query.maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export const createGasto = async (req: Request, res: Response): Promise<void> => {
   try {
     const {
@@ -358,8 +393,28 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
       plantilla_id,
       notas,
       ingreso_id,
-      item_id
+      item_id,
+      idempotency_key,
+      placa_referencia,
     } = req.body;
+
+    if (idempotency_key !== undefined && (typeof idempotency_key !== 'string' ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(idempotency_key))) {
+      res.sendStatus(400);
+      return;
+    }
+    if (req.user?.rol === 'compras' && (!idempotency_key || plantilla_id || (tipo && tipo !== 'unico'))) {
+      res.sendStatus(400);
+      return;
+    }
+    if (placa_referencia !== undefined && (typeof placa_referencia !== 'string' || placa_referencia.length > 70)) {
+      res.sendStatus(400);
+      return;
+    }
+    if (idempotency_key) {
+      const existing = await existingExpense(req, idempotency_key);
+      if (existing) { res.status(200).json(existing); return; }
+    }
 
     if (!descripcion || typeof descripcion !== 'string' || !descripcion.trim()) {
       res.status(400).json({ error: 'La descripción es obligatoria y debe ser texto.' });
@@ -449,14 +504,18 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
         notas: typeof notas === 'string' ? notas.trim() || null : null,
         ingreso_id: ingreso_id || null,
         item_id: ingreso_id ? (item_id || null) : null,
+        registrado_por: req.user?.id ?? null,
+        idempotency_key: idempotency_key ?? null,
+        placa_referencia: typeof placa_referencia === 'string' ? placa_referencia.trim().toUpperCase() || null : null,
       }])
-      .select(`
-        id, fecha, descripcion, monto, proveedor, comprobante_url, tipo, notas,
-        ingreso_id, item_id,
-        taller_categorias_gastos(id, nombre, color, icono),
-        taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
-      `)
+      .select(expenseSelect)
       .single();
+    if (error?.code === '23505' && idempotency_key) {
+      const existing = await existingExpense(req, idempotency_key);
+      if (existing) res.status(200).json(existing);
+      else res.sendStatus(409);
+      return;
+    }
     if (error) throw error;
 
     // Si viene de una plantilla recurrente, actualizar su último_registro solo si la fecha es mayor

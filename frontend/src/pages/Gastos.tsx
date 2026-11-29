@@ -1,3 +1,4 @@
+import { ExpenseFields, ExpenseReceipt } from '../components/ExpenseFields';
 import { regionalFormat, useRegional } from '../utils/regional';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { localizedApiError } from '../i18n';
@@ -6,7 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Plus, Trash2, Loader2, Receipt, AlertCircle, Check, X,
-  Repeat, Upload, Tag, CalendarClock, Car, Package, Pencil,
+  Repeat, Tag, CalendarClock, Car, Package, Pencil,
 } from 'lucide-react';
 import api from '../services/api';
 import { getBogotaRange, bogotaToday } from '../utils/dateUtils';
@@ -23,6 +24,7 @@ interface Categoria {
 }
 
 interface Gasto {
+  placa_referencia?: string | null;
   id: string;
   fecha: string;
   descripcion: string;
@@ -131,7 +133,6 @@ const Gastos: React.FC = () => {
   });
 
   // ── Upload de comprobante ──
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
 
   // ── Modal de confirmación de recurrente pendiente ──
@@ -221,9 +222,7 @@ const Gastos: React.FC = () => {
   };
 
   // ── Upload comprobante ──
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleUpload = async (file: File) => {
     try {
       setUploading(true);
       const fd = new FormData();
@@ -954,6 +953,7 @@ const Gastos: React.FC = () => {
                     <td className="px-5 py-3">
                       <p className="font-medium text-slate-800">{g.descripcion}</p>
                       {g.proveedor && <p className="text-xs text-slate-400">{g.proveedor}</p>}
+                      {g.placa_referencia && !g.taller_ingresos?.taller_vehiculos?.placa && <p className="text-xs text-slate-500">{g.placa_referencia}</p>}
                       {g.tipo === 'recurrente' && (
                         <span className="inline-flex items-center gap-1 text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded mt-0.5 font-bold uppercase">
                           <Repeat size={9} /> {t('gastos.badge_recurrente')}
@@ -1125,27 +1125,9 @@ const Gastos: React.FC = () => {
               )}
 
               {/* ────── FORM: Gasto Único ────── */}
-              {modalTab === 'unico' && (
-                <>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_fecha')} *</label>
-                      <input type="date" value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))}
-                        className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_categoria')}</label>
-                      <select
-                        value={form.categoria_id}
-                        onChange={e => setForm(f => ({ ...f, categoria_id: e.target.value }))}
-                        className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
-                      >
-                        <option value="">{t('gastos.sin_categoria')}</option>
-                        {categorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                      </select>
-                    </div>
-                  </div>
-
+              {modalTab === 'unico' && <>
+                <ExpenseFields value={form} change={fields => setForm(current => ({ ...current, ...fields }))}
+                  categories={categorias} descriptionRef={descripcionRef} amountText={formatearMonto} order={<>
                   {/* ── Vehículo (opcional): abierto con "Repuestos"; para otras categorías, un enlace discreto ── */}
                   {!vehiculoVisible ? (
                     <button
@@ -1191,56 +1173,10 @@ const Gastos: React.FC = () => {
                     {t('gastos.nota_costo_venta')}
                   </p>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_descripcion')} *</label>
-                    <input ref={descripcionRef} type="text" value={form.descripcion} onChange={e => setForm(f => ({ ...f, descripcion: e.target.value }))}
-                      placeholder={t('gastos.placeholder_descripcion')}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_monto')} *</label>
-                      <input type="text" value={form.monto} onChange={e => setForm(f => ({ ...f, monto: formatearMonto(e.target.value) }))}
-                        placeholder="0"
-                        className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_proveedor')}</label>
-                      <input type="text" value={form.proveedor} onChange={e => setForm(f => ({ ...f, proveedor: e.target.value }))}
-                        placeholder={t('gastos.placeholder_proveedor')}
-                        className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_notas')}</label>
-                    <textarea value={form.notas} onChange={e => setForm(f => ({ ...f, notas: e.target.value }))}
-                      rows={2} placeholder={t('gastos.placeholder_notas')}
-                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none resize-none" />
-                  </div>
-
-                  {/* Upload comprobante */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_comprobante')}</label>
-                    {form.comprobante_url ? (
-                      <div className="flex items-center gap-2 text-sm">
-                        <a href={form.comprobante_url} target="_blank" rel="noreferrer" className="text-indigo-600 underline truncate">{t('gastos.ver_archivo')}</a>
-                        <button onClick={() => setForm(f => ({ ...f, comprobante_url: '' }))} className="text-red-400 hover:text-red-600 transition"><X size={14} /></button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={uploading}
-                        className="flex items-center gap-2 border-2 border-dashed border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-500 hover:border-indigo-300 hover:text-indigo-600 transition w-full justify-center"
-                      >
-                        {uploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-                        {uploading ? t('gastos.subiendo') : t('gastos.btn_adjuntar')}
-                      </button>
-                    )}
-                    <input ref={fileInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={handleUpload} />
-                  </div>
-                </>
-              )}
+                  </>} />
+                <ExpenseReceipt url={form.comprobante_url} uploading={uploading} choose={handleUpload}
+                  remove={() => setForm(current => ({ ...current, comprobante_url: '' }))} />
+              </>}
 
               {/* ────── FORM: Gasto Recurrente ────── */}
               {modalTab === 'recurrente' && (
