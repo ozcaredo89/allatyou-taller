@@ -1,4 +1,5 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import React, { useState, useEffect } from 'react';
 import { UserSearch, CarFront, FileEdit, Check, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import api from '../services/api';
@@ -13,19 +14,20 @@ interface OptionType {
 }
 
 const ChecklistItems = [
-  { id: 'tiene_gato', label: 'Gato', en_label: 'Jack' },
-  { id: 'llanta_repuesto', label: 'Llanta de repuesto', en_label: 'Spare Tire' },
-  { id: 'herramienta', label: 'Herramienta', en_label: 'Tools' },
-  { id: 'radio', label: 'Radio', en_label: 'Radio' },
-  { id: 'documentos', label: 'Documentos', en_label: 'Documents' },
+  { id: 'tiene_gato' },
+  { id: 'llanta_repuesto' },
+  { id: 'herramienta' },
+  { id: 'radio' },
+  { id: 'documentos' },
 ];
 
 const NivelesGasolina = ['Reserva', '1/4', '1/2', '3/4', 'Lleno'];
 
 const NuevoIngreso: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const navigate = useNavigate();
   const { slug } = useParams<{ slug: string }>();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   
   // Vehículo State
   const [placa, setPlaca] = useState('');
@@ -173,7 +175,7 @@ const NuevoIngreso: React.FC = () => {
 
   const guardarEdicionVehiculo = async () => {
     if (editVehiculo.placa !== vehiculo.placa) {
-      const confirm = window.confirm('Estás modificando el identificador principal (Placa). Verifica que estás corrigiendo un error de digitación y no reemplazando la identidad de otro vehículo. ¿Deseas continuar?');
+      const confirm = await ask(appI18n.t("ui.NuevoIngreso.you_are_changing_the_primary_identifier_license"));
       if (!confirm) return;
     }
     try {
@@ -184,7 +186,7 @@ const NuevoIngreso: React.FC = () => {
       setPlaca(data.placa);
       setIsEditingVehiculo(false);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error al actualizar el vehículo');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.NuevoIngreso.could_not_update_the_vehicle")));
     } finally {
       setEditingLoading(false);
     }
@@ -202,7 +204,7 @@ const NuevoIngreso: React.FC = () => {
     }
 
     if (editCliente.documento !== cliente.documento) {
-      const confirm = window.confirm('Estás modificando el identificador principal (Documento). Verifica que estás corrigiendo un error de digitación y no reemplazando la identidad de otro cliente. ¿Deseas continuar?');
+      const confirm = await ask(appI18n.t("ui.NuevoIngreso.you_are_changing_the_primary_identifier_id"));
       if (!confirm) return;
     }
     try {
@@ -215,7 +217,7 @@ const NuevoIngreso: React.FC = () => {
     } catch (err: any) {
       const errorData = err.response?.data;
       if (errorData?.isDuplicate && errorData.existingClient) {
-        const confirm = window.confirm(`El documento está registrado al cliente ${errorData.existingClient.nombre_completo}. ¿Deseas asignar este vehículo al cliente ${errorData.existingClient.nombre_completo}?`);
+        const confirm = await ask(appI18n.t("ui.NuevoIngreso.the_id_belongs_to_assign_this_vehicle", { value1: errorData.existingClient.nombre_completo, value2: errorData.existingClient.nombre_completo }));
 
         if (confirm) {
           try {
@@ -236,7 +238,7 @@ const NuevoIngreso: React.FC = () => {
           }
         }
       } else {
-        setError(errorData?.error || 'Error al actualizar el cliente');
+        setError(errorData?.error || appI18n.t("ui.NuevoIngreso.could_not_update_the_customer"));
       }
     } finally {
       setEditingLoading(false);
@@ -296,7 +298,7 @@ const NuevoIngreso: React.FC = () => {
       
       navigate(`/${slug}`);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error procesando el registro.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.NuevoIngreso.could_not_process_check_in")));
     } finally {
       setLoading(false);
     }
@@ -328,6 +330,7 @@ const NuevoIngreso: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-12">
+      {dialog}
       <div>
         <h1 className="text-3xl font-bold text-slate-900 tracking-tight">{t('nuevo_ingreso.title')}</h1>
         <p className="text-slate-500 mt-1">{t('nuevo_ingreso.subtitle')}</p>
@@ -705,7 +708,7 @@ const NuevoIngreso: React.FC = () => {
               <div className="p-4 grid grid-cols-2 md:grid-cols-3 gap-4">
                 {ChecklistItems.map(item => {
                   const isChecked = !!checklist[item.id];
-                  const label = i18n.language === 'en' && item.en_label ? item.en_label : item.label;
+                  const label = t(`ui.checklist.${item.id}`);
                   return (
                     <div 
                       key={item.id} 

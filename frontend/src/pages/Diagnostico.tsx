@@ -51,16 +51,16 @@ const FALLAS_COMUNES: Record<string, string[]> = {
 };
 
 const SISTEMAS = [
-  { key: 'rodamientos', label: 'Rodamientos' },
-  { key: 'frenos', label: 'Frenos' },
-  { key: 'motor', label: 'Motor' },
-  { key: 'suspension', label: 'Suspensión' },
-  { key: 'direccion', label: 'Dirección' },
-  { key: 'pintura', label: 'Pintura' },
-  { key: 'interior_y_accesorios', label: 'Interior y Accesorios' },
-  { key: 'aire_acondicionado', label: 'Aire Acondicionado' },
-  { key: 'lavado', label: 'Lavado y Estética' },
-  { key: 'lubricacion', label: 'Lubricación y Fluidos' }
+  { key: 'rodamientos', nombre: 'Rodamientos' },
+  { key: 'frenos', nombre: 'Frenos' },
+  { key: 'motor', nombre: 'Motor' },
+  { key: 'suspension', nombre: 'Suspensión' },
+  { key: 'direccion', nombre: 'Dirección' },
+  { key: 'pintura', nombre: 'Pintura' },
+  { key: 'interior_y_accesorios', nombre: 'Interior y Accesorios' },
+  { key: 'aire_acondicionado', nombre: 'Aire Acondicionado' },
+  { key: 'lavado', nombre: 'Lavado y Estética' },
+  { key: 'lubricacion', nombre: 'Lubricación y Fluidos' }
 ];
 
 const Diagnostico: React.FC = () => {
@@ -218,7 +218,7 @@ const Diagnostico: React.FC = () => {
       updateItem(itemKey, 'fotos', [...currentPhotos, ...data.urls]);
       
     } catch (err: any) {
-      setError(`Error subiendo fotos para ${itemKey}`);
+      setError(appI18n.t("ui.Diagnostico.could_not_upload_photos_for", { value1: itemKey }));
     } finally {
       setUploadingItem(null);
       e.target.value = '';
@@ -465,7 +465,7 @@ const Diagnostico: React.FC = () => {
                     </button>
                   )}
                   <h3 className={`font-bold text-lg ${isEditMode && !isVisible ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                    {t(`diagnostico.sistemas.${sys.key}`) || sys.label}
+                    {t(`diagnostico.sistemas.${sys.key}`) || sys.nombre}
                   </h3>
                 </div>
                 
@@ -569,7 +569,7 @@ const Diagnostico: React.FC = () => {
                         onChange={(texto) => updateItem(sys.key, 'notas', texto)}
                         contexto={{
                           tipo: 'Diagnóstico técnico',
-                          sistema: sys.label,
+                          sistema: sys.nombre,
                           vehiculo: [ingreso.taller_vehiculos?.marca, ingreso.taller_vehiculos?.linea].filter(Boolean).join(' '),
                         }}
                       />

@@ -1,4 +1,5 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Printer, CheckSquare, Loader2, ArrowLeft, Plus, Trash2, Package, Wrench, MessageCircle, ThumbsUp, Edit2, Check, X, Car, Phone, FileText, AlertTriangle, Users, FileEdit, Gauge, Fuel, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -84,6 +85,7 @@ function normalizarParaFiltro(texto: string): string {
 }
 
 const Checkout: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const { id, slug } = useParams<{ id: string, slug: string }>();
   const navigate = useNavigate();
   const { empresaNombre } = useAuth();
@@ -381,14 +383,14 @@ const Checkout: React.FC = () => {
     }
   };
 
-  const agregarItem = () => {
+  const agregarItem = async () => {
     const precioNumerico = leerPrecio(nuevoPrecio);
     if (!nuevoDesc.trim() || cantidadNuevaStock <= 0 || Math.abs(nuevoCant * 1000 - Math.round(nuevoCant * 1000)) > 0.000001 || isNaN(precioNumerico) || precioNumerico < 0) return;
     let tipoFinal = nuevoTipo;
     if (tipoFinal === 'repuesto' && !sugerenciaAplicada?.inventario && pareceManoObra(nuevoDesc)) {
-      const cambiar = window.confirm(
-        `"${nuevoDesc.trim()}" parece MANO DE OBRA, pero está marcado como REPUESTO.\n\n` +
-        'Aceptar = guardarlo como Mano de obra\nCancelar = dejarlo como Repuesto'
+      const cambiar = await ask(
+        appI18n.t("ui.Checkout.looks_like_labor_but_is_marked_as", { value1: nuevoDesc.trim() }) + "\n\n" +
+        appI18n.t("ui.Checkout.confirm_to_save_as_labor_cancel_to")
       );
       if (cambiar) tipoFinal = 'mano_obra';
     }
@@ -413,10 +415,10 @@ const Checkout: React.FC = () => {
     setShowForm(false);
   };
 
-  const eliminarItem = (itemId: string) => {
+  const eliminarItem = async (itemId: string) => {
     const tieneGastos = gastos.some(g => g.item_id === itemId);
     if (tieneGastos) {
-      const confirma = window.confirm(t('gastos.confirm_eliminar_item_con_gastos'));
+      const confirma = await ask(t('gastos.confirm_eliminar_item_con_gastos'));
       if (!confirma) return;
       // Inmediatamente desvincular del ítem en el estado local para que pase a costos generales sin esperar recarga
       setGastos(prev => prev.map(g => g.item_id === itemId ? { ...g, item_id: null } : g));
@@ -484,15 +486,15 @@ const Checkout: React.FC = () => {
     }
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editingItemId) return;
     const precioNumerico = leerPrecio(editPrecio);
     if (!editDesc.trim() || editCant <= 0 || Math.abs(editCant * 1000 - Math.round(editCant * 1000)) > 0.000001 || isNaN(precioNumerico) || precioNumerico < 0) return;
     let tipoFinal = editTipo;
     if (tipoFinal === 'repuesto' && !items.find(item => item.id === editingItemId)?.inventario_item_id && pareceManoObra(editDesc)) {
-      const cambiar = window.confirm(
-        `"${editDesc.trim()}" parece MANO DE OBRA, pero está marcado como REPUESTO.\n\n` +
-        'Aceptar = guardarlo como Mano de obra\nCancelar = dejarlo como Repuesto'
+      const cambiar = await ask(
+        appI18n.t("ui.Checkout.looks_like_labor_but_is_marked_as", { value1: editDesc.trim() }) + "\n\n" +
+        appI18n.t("ui.Checkout.confirm_to_save_as_labor_cancel_to")
       );
       if (cambiar) tipoFinal = 'mano_obra';
     }
@@ -561,7 +563,7 @@ const Checkout: React.FC = () => {
       const v = ingreso?.taller_vehiculos;
       cargarCatalogoItems(v?.marca, v?.linea);
     } catch (err) {
-      setError(isAxiosError(err) ? err.response?.data?.error || appI18n.t('ui.Checkout.could_not_save_the_order') : appI18n.t('ui.Checkout.could_not_save_the_order'));
+      setError(isAxiosError(err) ? localizedApiError(err.response?.data?.error, appI18n.t('ui.Checkout.could_not_save_the_order')) : appI18n.t('ui.Checkout.could_not_save_the_order'));
     } finally {
       setSaving(false);
     }
@@ -723,7 +725,7 @@ const Checkout: React.FC = () => {
         });
 
         if (res.data?.inventario_faltantes?.length) {
-          window.alert(`Vehículo entregado. Quedó pendiente el descuento de stock de ${res.data.inventario_faltantes.join(', ')}.`);
+          await ask(appI18n.t("ui.Checkout.vehicle_delivered_stock_deduction_is_still_pending", { value1: res.data.inventario_faltantes.join(', ') }), false);
         }
 
         // Si la orden califica para Renting y no está sincronizada, abrir modal de confirmación
@@ -743,7 +745,7 @@ const Checkout: React.FC = () => {
         navigate(`/${slug}`);
       }
     } catch (error) {
-      setError(isAxiosError(error) ? error.response?.data?.error || appI18n.t('ui.Checkout.could_not_mark_the_vehicle_as_delivered') : appI18n.t('ui.Checkout.could_not_mark_the_vehicle_as_delivered'));
+      setError(isAxiosError(error) ? localizedApiError(error.response?.data?.error, appI18n.t('ui.Checkout.could_not_mark_the_vehicle_as_delivered')) : appI18n.t('ui.Checkout.could_not_mark_the_vehicle_as_delivered'));
     } finally {
       setEntregando(false);
       setShowConfirmEntregarSinTecnico(false);
@@ -772,7 +774,8 @@ const Checkout: React.FC = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-12">
-      <ModalConfirmacion isOpen={mostrarWhatsApp} title={appI18n.t("ui.Checkout.whatsapp_preview")} tipo="info" confirmText="Abrir WhatsApp"
+      {dialog}
+      <ModalConfirmacion isOpen={mostrarWhatsApp} title={appI18n.t("ui.Checkout.whatsapp_preview")} tipo="info" confirmText={appI18n.t("ui.Checkout.open_whatsapp")}
         onClose={() => setMostrarWhatsApp(false)} onConfirm={() => { setMostrarWhatsApp(false); void handleNotificarCliente(); }}>
         <pre className="max-h-[52vh] overflow-y-auto whitespace-pre-wrap rounded-lg bg-emerald-50 p-3 font-sans text-sm">{mostrarWhatsApp ? mensajeCotizacion() : ''}</pre>
       </ModalConfirmacion>
@@ -1195,14 +1198,14 @@ const Checkout: React.FC = () => {
                   </>}
                 </div>
                 <div className="flex-[2]">
-                  <label className="text-xs text-slate-500 mb-0.5 block">{granelNuevo ? `Precio por ${unidadCaptura} (COP)` : t('checkout.precio_unitario')}</label>
+                  <label className="text-xs text-slate-500 mb-0.5 block">{granelNuevo ? appI18n.t("ui.Checkout.price_per", { unit: appI18n.t(`ui.units.${unidadCaptura}`) }) : t('checkout.precio_unitario')}</label>
                   <input type="text" placeholder="0" value={nuevoPrecio} onChange={handlePrecioChange} className="w-full border border-slate-200 bg-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
                   {sugerenciaAplicada?.inventario && stockInsuficiente(sugerenciaAplicada.inventario, cantidadNuevaStock) && (
                     <p role="status" className="mt-1 text-xs text-amber-800">{appI18n.t("ui.Checkout.insufficient_stock_on_hand_for_the_requested_quantity")}</p>
                   )}
                   {sugerenciaAplicada && !sugerenciaAplicada.inventario && (
                     <p className="text-[11px] text-indigo-600 mt-1">
-                      {appI18n.t("ui.Checkout.suggested_price")}{sugerenciaAplicada.vehiculo_match && ingreso?.taller_vehiculos?.linea ? ` para ${ingreso.taller_vehiculos.linea}` : ''} ({appI18n.t("ui.Checkout.record_count", { count: sugerenciaAplicada.ocurrencias })}{appI18n.t("ui.Checkout.editable")}
+                      {appI18n.t("ui.Checkout.suggested_price")}{sugerenciaAplicada.vehiculo_match && ingreso?.taller_vehiculos?.linea ? appI18n.t("ui.Checkout.for", { value1: ingreso.taller_vehiculos.linea }) : ''} ({appI18n.t("ui.Checkout.record_count", { count: sugerenciaAplicada.ocurrencias })}{appI18n.t("ui.Checkout.editable")}
                     </p>
                   )}
                 </div>

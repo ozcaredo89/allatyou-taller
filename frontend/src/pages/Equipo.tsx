@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UserPlus, ShieldCheck, Clock, Loader2, X, Mail, Lock, Wrench, Users, Pencil, Trash2 } from 'lucide-react';
@@ -68,7 +68,7 @@ const Equipo: React.FC = () => {
       setNuevoPassword('');
       await cargarEquipo();
     } catch (err: any) {
-      setErrorUsuario(err.response?.data?.error || 'Error creando usuario.');
+      setErrorUsuario(localizedApiError(err.response?.data?.error, appI18n.t("ui.Equipo.could_not_create_the_user")));
     } finally {
       setSavingUsuario(false);
     }
@@ -112,7 +112,7 @@ const Equipo: React.FC = () => {
       setTecnicoEditando(null);
       await cargarTecnicos();
     } catch (err: any) {
-      setErrorTecnico(err.response?.data?.error || 'Error guardando técnico.');
+      setErrorTecnico(localizedApiError(err.response?.data?.error, appI18n.t("ui.Equipo.could_not_save_the_technician")));
     } finally {
       setSavingTecnico(false);
     }

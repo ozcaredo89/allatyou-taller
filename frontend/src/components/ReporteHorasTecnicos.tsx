@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { Wrench, Clock, Loader2, AlertTriangle, ChevronDown, ChevronUp, Users, Car, Settings2 } from 'lucide-react';
 import api from '../services/api';
@@ -89,7 +89,7 @@ const ReporteHorasTecnicos: React.FC<ReporteHorasTecnicosProps> = ({ startDate, 
         setData(res.data);
       } catch (err: any) {
         if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
-        setError(err?.response?.data?.error || 'No se pudo cargar el reporte de horas por mecánico.');
+        setError(localizedApiError(err?.response?.data?.error, appI18n.t("ui.ReporteHorasTecnicos.could_not_load_technician_hours")));
       } finally {
         setLoading(false);
       }

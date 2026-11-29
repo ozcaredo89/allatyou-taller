@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -77,7 +77,7 @@ export const ModalVincularMasivo: React.FC<ModalVincularMasivoProps> = ({
       await onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err?.response?.data?.error || t('gastos.masivo_error'));
+      setError(localizedApiError(err?.response?.data?.error, t('gastos.masivo_error')));
     } finally {
       setGuardando(false);
     }

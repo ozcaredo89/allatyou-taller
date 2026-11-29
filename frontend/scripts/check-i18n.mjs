@@ -42,11 +42,11 @@ for (const key of new Set([...es.keys(), ...en.keys()])) {
   }
 }
 
-const textAttributes = new Set(['alt', 'aria-description', 'aria-label', 'label', 'placeholder', 'title']);
+const textAttributes = new Set(['alt', 'aria-description', 'aria-label', 'label', 'placeholder', 'title', 'confirmText', 'cancelText', 'description']);
 // Units, input examples, and product names shared across languages.
 const neutralText = new Set([
   'h', 'km', 'L', 'L)', '5W-30', 'API SP', 'gal ·', 'USD', 'CSV', 'JSON', 'x', 'WA', '💬 WA', 'WhatsApp', 'ABC123',
-  'taller@ejemplo.com', 'admin@taller.com', 'usuario@taller.com',
+  'TallerPro', 'N/A', '( s)', '( d)', '( / d)', 'taller@ejemplo.com', 'admin@taller.com', 'usuario@taller.com', 'COP',
 ]);
 
 function requiresTranslation(text) {
@@ -64,7 +64,9 @@ function checkSource(file) {
   }
 
   function checkText(node, value) {
-    if (requiresTranslation(value)) report(node, `use a translation key for ${JSON.stringify(value.trim())}`);
+    if (requiresTranslation(value) && !/^(?:https?:|data:|\/)[^\s]+$/.test(value.trim())) {
+      report(node, `use a translation key for ${JSON.stringify(value.trim())}`);
+    }
   }
 
   function checkExpression(node) {
@@ -74,6 +76,19 @@ function checkSource(file) {
     if (ts.isConditionalExpression(node)) {
       checkExpression(node.whenTrue);
       checkExpression(node.whenFalse);
+    }
+    if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+      if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.PlusToken].includes(operator)) {
+        checkExpression(node.left);
+      }
+      if ([ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.PlusToken].includes(operator)) {
+        checkExpression(node.right);
+      }
+    }
+    if (ts.isTemplateExpression(node)) {
+      const text = [node.head.text, ...node.templateSpans.map(span => span.literal.text)].join(' ').trim();
+      if (!/[<>{}]/.test(text)) checkText(node, text);
     }
   }
 
@@ -95,6 +110,12 @@ function checkSource(file) {
       if (key && ts.isStringLiteralLike(key) && !es.has(key.text) && !es.has(`${key.text}_other`)) {
         report(key, `missing translation key ${key.text}`);
       }
+    }
+    if (ts.isCallExpression(node) && /^(?:(?:window\.)?(?:alert|confirm|prompt)|ask|set(?:\w*Error\w*|Mensaje\w*|Exito\w*))$/.test(node.expression.getText(source))) {
+      checkExpression(node.arguments[0]);
+    }
+    if (ts.isPropertyAssignment(node) && node.name.getText(source) === 'label') {
+      checkExpression(node.initializer);
     }
     ts.forEachChild(node, visit);
   }

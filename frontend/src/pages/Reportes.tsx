@@ -1534,7 +1534,7 @@ const Reportes: React.FC = () => {
   };
 
   const formatearDinero = (monto: number) =>
-    new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
+    new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
   const formatearTiempo = (mins: number): string => {
     if (mins < 1) return '<1m';
     const h = Math.floor(mins / 60);

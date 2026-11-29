@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Clock, CheckCircle2, XCircle, Loader2, TrendingDown, Layers, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 import api from '../services/api';
@@ -101,7 +101,7 @@ const ReportePostmortem: React.FC<ReportePostmortemProps> = ({ startDate, endDat
         setData(res.data);
       } catch (err: any) {
         if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
-        setError(err?.response?.data?.error || 'No se pudo cargar el reporte de historial y tiempos.');
+        setError(localizedApiError(err?.response?.data?.error, appI18n.t("ui.ReportePostmortem.could_not_load_order_history_and_durations")));
       } finally {
         setLoading(false);
       }
@@ -164,7 +164,7 @@ const ReportePostmortem: React.FC<ReportePostmortemProps> = ({ startDate, endDat
           </p>
           <p className="text-xs text-slate-500 mt-1">
             {resumen.conPromesaCount > 0
-              ? `De ${resumen.conPromesaCount} con fecha estimada`
+              ? appI18n.t("ui.ReportePostmortem.estimated_date_count", { count: resumen.conPromesaCount })
               : appI18n.t('ui.ReportePostmortem.set_an_estimated_date_during_diagnosis')}
           </p>
         </div>
@@ -238,7 +238,7 @@ const ReportePostmortem: React.FC<ReportePostmortemProps> = ({ startDate, endDat
                         <span className="text-xs text-slate-400">· {ord.cliente}</span>
                       </div>
                       <p className="text-xs text-slate-500 truncate max-w-xl mt-0.5">
-                        {ord.motivo_visita || 'Sin motivo registrado'}
+                        {ord.motivo_visita || appI18n.t("ui.ReportePostmortem.no_reason_recorded")}
                       </p>
                     </div>
                   </div>
@@ -318,7 +318,7 @@ const ReportePostmortem: React.FC<ReportePostmortemProps> = ({ startDate, endDat
                       ) : (
                         <p className="text-slate-400 italic">
                           {ord.motivo_demora_actual
-                            ? `Último reporte: ${ord.motivo_demora_actual}`
+                            ? appI18n.t("ui.ReportePostmortem.last_update", { value1: ord.motivo_demora_actual })
                             : appI18n.t('ui.ReportePostmortem.no_progress_updates_were_recorded_for_this_order')}
                         </p>
                       )}

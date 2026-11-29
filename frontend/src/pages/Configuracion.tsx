@@ -366,7 +366,7 @@ const Configuracion: React.FC = () => {
                 tabIA === tab ? 'bg-white text-violet-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
-              {tab === 'config' ? appI18n.t('ui.Configuracion.settings') : `📋 Prospectos (${leads.filter(l => l.estado === 'nuevo').length})`}
+              {tab === 'config' ? appI18n.t('ui.Configuracion.settings') : appI18n.t("ui.Configuracion.leads", { value1: leads.filter(l => l.estado === 'nuevo').length })}
             </button>
           ))}
         </div>
@@ -531,7 +531,7 @@ const Configuracion: React.FC = () => {
                   <div key={lead.id} className="bg-white border border-slate-100 rounded-2xl p-4 flex items-center gap-4">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="font-semibold text-slate-800 text-sm">{lead.nombre ?? 'Sin nombre'}</span>
+                        <span className="font-semibold text-slate-800 text-sm">{lead.nombre ?? appI18n.t("ui.Configuracion.no_name")}</span>
                         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${ESTADO_COLORS[lead.estado]}`}>
                           {lead.estado}
                         </span>

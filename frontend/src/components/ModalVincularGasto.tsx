@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Check, Loader2, Upload, AlertCircle, Plus, Link, Package } from 'lucide-react';
@@ -22,7 +22,7 @@ const formatearMonto = (v: string) => {
 };
 
 const formatearDinero = (monto: number) =>
-  new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
+  new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
 
 export const ModalVincularGasto: React.FC<Props> = ({
   isOpen,
@@ -177,7 +177,7 @@ export const ModalVincularGasto: React.FC<Props> = ({
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error al registrar el gasto.');
+      setError(localizedApiError(err?.response?.data?.error, appI18n.t("ui.ModalVincularGasto.could_not_record_the_expense")));
     } finally {
       setSaving(false);
     }
@@ -195,7 +195,7 @@ export const ModalVincularGasto: React.FC<Props> = ({
       onSuccess();
       onClose();
     } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error al vincular el gasto.');
+      setError(localizedApiError(err?.response?.data?.error, appI18n.t("ui.ModalVincularGasto.could_not_link_the_expense")));
     } finally {
       setSaving(false);
     }

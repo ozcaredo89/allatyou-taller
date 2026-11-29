@@ -1,4 +1,4 @@
-import appI18n, { displayLocale } from '../i18n';
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   DollarSign, Wrench, CalendarDays, ChevronDown, Loader2, AlertCircle,
@@ -36,7 +36,7 @@ type Tab = 'pendiente' | 'liquidado';
 // ── Utilidades ────────────────────────────────────────────────────────────────
 
 const formatCOP = (val: number) =>
-  new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val);
+  new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(val);
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(displayLocale(), { day: '2-digit', month: 'short', year: 'numeric' });
@@ -107,7 +107,7 @@ const ModalLiquidar: React.FC<ModalLiquidarProps> = ({
       const msg = e instanceof Error
         ? e.message
         : (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      setError(msg || t('liquidaciones.error_liquidar'));
+      setError(localizedApiError(msg, t('liquidaciones.error_liquidar')));
     } finally {
       setProcesando(false);
     }
@@ -263,7 +263,7 @@ const ReporteLiquidaciones: React.FC = () => {
       setSelectedIds(new Set());
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      setError(msg || 'Error al cargar las liquidaciones.');
+      setError(localizedApiError(msg, appI18n.t("ui.ReporteLiquidaciones.could_not_load_commission_payments")));
     } finally {
       setLoading(false);
     }
@@ -401,7 +401,7 @@ const ReporteLiquidaciones: React.FC = () => {
       setTimeout(() => setBulkSuccess(false), 3000);
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
-      setError(msg || t('liquidaciones.error_masiva'));
+      setError(localizedApiError(msg, t('liquidaciones.error_masiva')));
     } finally {
       setBulkSaving(false);
     }

@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useRef, useState } from 'react';
 import { X, Clock, CalendarClock, Loader2, CheckCircle2, AlertTriangle } from 'lucide-react';
 import api from '../services/api';
@@ -56,7 +56,7 @@ const ModalSeguimientoIngreso: React.FC<ModalSeguimientoIngresoProps> = ({
   function agregarEvidencias(archivos: FileList) {
     const seleccion = [...evidencias, ...Array.from(archivos)];
     if (seleccion.length > 4 || seleccion.some(archivo => archivo.size > 25 * 1024 * 1024)) {
-      setError('Adjunta hasta 4 archivos de máximo 25 MB cada uno.');
+      setError(appI18n.t("ui.ModalSeguimientoIngreso.attach_up_to_4_files_of_25"));
       return;
     }
     setEvidencias(seleccion);
@@ -96,7 +96,7 @@ const ModalSeguimientoIngreso: React.FC<ModalSeguimientoIngresoProps> = ({
       }
       onSuccess(submitter?.getAttribute('value') === 'bitacora');
     } catch (err: any) {
-      setError(err?.response?.data?.error || appI18n.t('ui.ModalSeguimientoIngreso.save_error'));
+      setError(localizedApiError(err?.response?.data?.error, appI18n.t('ui.ModalSeguimientoIngreso.save_error')));
       setSaving(false);
       setProgreso(undefined);
     }
@@ -113,7 +113,7 @@ const ModalSeguimientoIngreso: React.FC<ModalSeguimientoIngresoProps> = ({
             <div>
               <h3 className="font-bold text-slate-900 text-base">{appI18n.t("ui.ModalSeguimientoIngreso.update_vehicle_status")}</h3>
               <p className="text-xs text-slate-500">
-                {appI18n.t("ui.ModalSeguimientoIngreso.plate")} <strong>{ingreso.taller_vehiculos?.placa || 'S/P'}</strong>
+                {appI18n.t("ui.ModalSeguimientoIngreso.plate")} <strong>{ingreso.taller_vehiculos?.placa || appI18n.t("ui.ModalSeguimientoIngreso.no_plate")}</strong>
                 {ingreso.horas_sin_actualizacion !== undefined && (
                   <> {appI18n.t("ui.ModalSeguimientoIngreso.no_update_for")} <strong>{ingreso.horas_sin_actualizacion}h</strong></>
                 )}
@@ -236,7 +236,7 @@ const ModalSeguimientoIngreso: React.FC<ModalSeguimientoIngresoProps> = ({
                 {evidencias.map((archivo, indice) => (
                   <li key={indice} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-sm">
                     <span className="min-w-0 truncate">{archivo.name}</span>
-                    <button type="button" className="shrink-0 text-indigo-800" aria-label={`Quitar ${archivo.name}`}
+                    <button type="button" className="shrink-0 text-indigo-800" aria-label={appI18n.t("ui.ModalSeguimientoIngreso.remove_attachment", { file: archivo.name })}
                       onClick={() => setEvidencias(prev => prev.filter((_, i) => i !== indice))}>{appI18n.t("ui.ModalSeguimientoIngreso.remove")}</button>
                   </li>
                 ))}
@@ -245,7 +245,7 @@ const ModalSeguimientoIngreso: React.FC<ModalSeguimientoIngresoProps> = ({
           </fieldset>
           {saving && evidencias.length > 0 && (
             <p role="status" className="text-sm text-indigo-800">
-              {progreso === 100 ? appI18n.t("ui.ModalSeguimientoIngreso.compressing_and_saving_attachments") : `Subiendo evidencias${progreso === undefined ? '' : ` (${progreso} %)`}…`}
+              {progreso === 100 ? appI18n.t("ui.ModalSeguimientoIngreso.compressing_and_saving_attachments") : appI18n.t("ui.ModalSeguimientoIngreso.uploading_attachments", { value1: progreso === undefined ? '' : ` (${progreso} %)` })}
             </p>
           )}
           <div className="flex flex-wrap justify-end gap-2 pt-2">

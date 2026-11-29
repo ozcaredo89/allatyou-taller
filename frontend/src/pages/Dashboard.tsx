@@ -1,4 +1,4 @@
-import appI18n, { displayLocale } from '../i18n';
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import { mostrarCantidadInventario } from '../utils/volumenInventario';
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { Car, CalendarDays, CalendarClock, BellRing, Key, FileText, CheckCircle2, Wrench, Receipt, XCircle, Loader2, AlertTriangle, History, MessageCircle, FileSearch, RotateCcw, Eye, FilePenLine, CheckSquare, Search, Phone, X, Activity, FileEdit, Clock } from 'lucide-react';
@@ -382,7 +382,7 @@ const Dashboard: React.FC = () => {
         setShowRentingModal(true);
       }
     } catch (err: any) {
-      setEntregaError(err.response?.data?.error || 'No se pudo entregar el vehículo. Revisa la conexión e inténtalo de nuevo.');
+      setEntregaError(localizedApiError(err.response?.data?.error, appI18n.t('ui.Dashboard.deliver_error')));
     } finally {
       setEntregando(false);
     }
@@ -944,7 +944,7 @@ const Dashboard: React.FC = () => {
               <div className="bg-slate-50 p-4 rounded-full mb-4"><Search size={48} className="text-slate-300" /></div>
               <h3 className="text-xl font-medium text-slate-900">
                 {searchTerm
-                  ? `No encontramos resultados para '${searchTerm}'`
+                  ? appI18n.t("ui.Dashboard.no_results_found_for", { value1: searchTerm })
                   : t('dashboard.no_encontrados_estado', 'No hay vehículos en este estado')}
               </h3>
               <p className="text-slate-500 mt-2 mb-4">
@@ -1026,7 +1026,7 @@ const Dashboard: React.FC = () => {
                           {ingreso.taller_vehiculos?.taller_clientes?.nombre_completo}
                         </span>
                         <span className="text-slate-500 text-xs mt-1 flex items-center gap-1.5 bg-slate-50 px-2 py-1 rounded-md border border-slate-100 self-start">
-                          <Phone size={12} className="text-slate-400" /> {ingreso.taller_vehiculos?.taller_clientes?.telefono || 'Sin teléfono'}
+                          <Phone size={12} className="text-slate-400" /> {ingreso.taller_vehiculos?.taller_clientes?.telefono || appI18n.t("ui.Dashboard.no_phone_number")}
                         </span>
                       </div>
                     </div>
@@ -1082,7 +1082,7 @@ const Dashboard: React.FC = () => {
                         <BellRing size={12} />
                         <span>
                           {ingreso.requiere_actualizacion
-                            ? `Reportar avance (${ingreso.horas_sin_actualizacion}h)`
+                            ? appI18n.t("ui.Dashboard.post_update_h", { value1: ingreso.horas_sin_actualizacion })
                             : appI18n.t('ui.Dashboard.report_progress')}
                         </span>
                       </button>

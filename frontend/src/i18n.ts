@@ -49,3 +49,9 @@ export default i18n;
 export function displayLocale() {
   return i18n.resolvedLanguage === 'en' ? 'en-US' : 'es-CO';
 }
+
+export function localizedApiError(message: unknown, fallback: string) {
+  return i18n.resolvedLanguage === 'es' && typeof message === 'string' && message.trim()
+    ? message
+    : fallback;
+}

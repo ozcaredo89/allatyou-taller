@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { displayLocale } from '../i18n';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -25,7 +25,7 @@ interface Props {
 }
 
 const formatearDinero = (monto: number) =>
-  new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
+  new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
 
 export const RentabilidadRepuestos: React.FC<Props> = ({
   itemsFactura,

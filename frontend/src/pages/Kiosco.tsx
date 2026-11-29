@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Car, QrCode, CheckCircle2, ChevronRight, Loader2, MessageCircle, Wrench, SkipForward } from 'lucide-react';
@@ -104,7 +104,7 @@ const Kiosco: React.FC = () => {
       });
       setStep('exito');
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.error || 'Error al registrar. Intenta de nuevo.');
+      setErrorMsg(localizedApiError(err.response?.data?.error, appI18n.t("ui.Kiosco.could_not_check_in_the_vehicle_try")));
     } finally {
       setSubmitting(false);
     }
