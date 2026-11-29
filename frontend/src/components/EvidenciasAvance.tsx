@@ -69,7 +69,7 @@ function Archivo({ evidencia, ingresoId, token, numero }: {
     };
   }, [intento, token, ingresoId, evidencia.id]);
 
-  const etiqueta = video ? 'Video ' + numero : 'Foto ' + numero;
+  const etiqueta = appI18n.t(video ? 'ui.EvidenciasAvance.video_number' : 'ui.EvidenciasAvance.photo_number', { number: numero });
   return (
     <div ref={contenedor} className="rounded-lg bg-slate-100">
       {actual?.url ? (

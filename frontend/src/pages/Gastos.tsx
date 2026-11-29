@@ -1,3 +1,4 @@
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -72,6 +73,7 @@ const formatearMonto = (v: string) => {
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 const Gastos: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
@@ -414,7 +416,7 @@ const Gastos: React.FC = () => {
 
   // ── Eliminar / Desactivar plantilla recurrente ──
   const handleEliminarRecurrente = async (id: string) => {
-    if (!window.confirm(t('gastos.confirm_eliminar_plantilla', '¿Desactivar/eliminar esta plantilla de gasto programado? Los pagos ya registrados en el historial se conservarán.'))) return;
+    if (!await ask(t('gastos.confirm_eliminar_plantilla', '¿Desactivar/eliminar esta plantilla de gasto programado? Los pagos ya registrados en el historial se conservarán.'))) return;
     try {
       await api.delete(`/gastos/recurrentes/${id}`);
       setRecurrentes(prev => prev.filter(r => r.id !== id));
@@ -451,7 +453,7 @@ const Gastos: React.FC = () => {
 
   // ── Eliminar gasto ──
   const handleEliminar = async (id: string) => {
-    if (!window.confirm(t('gastos.confirm_eliminar'))) return;
+    if (!await ask(t('gastos.confirm_eliminar'))) return;
     try {
       await api.delete(`/gastos/${id}`);
       setGastos(g => g.filter(x => x.id !== id));
@@ -533,6 +535,7 @@ const Gastos: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
+      {dialog}
 
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -405,7 +405,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         ...prev,
         {
           role: 'model',
-          parts: [{ text: `✅ ¡Perfecto! Hemos registrado tu solicitud de cita. El equipo de **${workshopName}** te contactará pronto al número ${form.telefono}.\n\n¿Tienes alguna otra pregunta sobre tu vehículo?` }],
+          parts: [{ text: appI18n.t('ui.PublicAIChatbot.appointment_requested', { workshop: workshopName, phone: form.telefono }) }],
           timestamp: new Date(),
         },
       ]);
