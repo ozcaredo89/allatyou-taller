@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { answerChat, closeChat, escalateChat, inspectChat, limitChatPolling, linkChat, listChats, lookupChatRecords, pollChat, sendHumanChat } from '../controllers/chatSession.controller';
 import {
   chatConAsistente,
   chatPublicoCotizacion,
@@ -18,6 +19,15 @@ import { tenantGuard } from '../middlewares/tenantGuard.middleware';
 import { budgetGuard } from '../middlewares/budgetGuard.middleware';
 
 const router = Router();
+router.get('/public/sesion/:token/mensajes', limitChatPolling, tenantGuard, pollChat);
+router.post('/public/sesion/:token/escalar', turnstileGuard, distributedRateLimiter, tenantGuard, escalateChat);
+router.post('/public/sesion/:token/mensajes', turnstileGuard, distributedRateLimiter, tenantGuard, sendHumanChat);
+router.get('/admin/bandeja', requireAuth, listChats);
+router.get('/admin/bandeja/coincidencias', requireAuth, lookupChatRecords);
+router.put('/admin/bandeja/:id/vinculo', requireAuth, linkChat);
+router.get('/admin/bandeja/:id', requireAuth, inspectChat);
+router.post('/admin/bandeja/:id/responder', requireAuth, answerChat);
+router.post('/admin/bandeja/:id/cerrar', requireAuth, closeChat);
 
 // ─── Rutas Privadas (Administrador Interno — requiere JWT) ────────────────────
 router.post('/chat', requireAuth, chatConAsistente);
