@@ -535,7 +535,8 @@
     "password_too_short": "La contraseña debe tener al menos 6 caracteres.",
     "reset_code_sent": "Hemos enviado un código a",
     "resend_code": "Reenviar código",
-    "change_email": "Cambiar correo"
+    "change_email": "Cambiar correo",
+    "password_updated": "¡Contraseña actualizada! Ya puedes iniciar sesión."
   },
   "equipo": {
     "title": "Gestión de Equipo",
@@ -638,7 +639,9 @@
     "modal_liquidar_procesando": "Procesando...",
     "liquidar_exito": "Liquidación registrada correctamente",
     "liquidar_exito_desc": "Se generó un gasto en la categoría Nómina.",
-    "error_liquidar": "Error al procesar la liquidación."
+    "error_liquidar": "Error al procesar la liquidación.",
+    "selected_technician": "Técnico seleccionado",
+    "confirm_date_range": "{{from}} a {{to}}"
   },
   "configuracion": {
     "titulo": "Dispositivos Vinculados",
@@ -1849,7 +1852,8 @@
       "connection_failed": "Error de conexión.",
       "no_response": "No se recibió respuesta.",
       "unavailable": "El asistente no está disponible en este momento. 😔\n\n{{contact}}",
-      "contact_phone": "Contáctanos directamente al **{{phone}}**."
+      "contact_phone": "Contáctanos directamente al **{{phone}}**.",
+      "appointment_requested": "✅ ¡Perfecto! Hemos registrado tu solicitud de cita. El equipo de **{{workshop}}** te contactará pronto al número {{phone}}.\n\n¿Tienes alguna otra pregunta sobre tu vehículo?"
     },
     "useSeguimientoCompartido": {
       "load_error": "No se pudo cargar el seguimiento compartido.",
@@ -1881,10 +1885,13 @@
       "e_g_85400": "Ej: 85400",
       "odometer_reading_2": "Kilometraje:",
       "recorded_at_check_in_the_reading_is_reported": "Registrado en la recepción. Se reporta a Renting por el cambio de aceite.",
-      "deliver_vehicle": "Entregar vehículo"
+      "deliver_vehicle": "Entregar vehículo",
+      "invalid_odometer": "Ingresa el kilometraje en km, mayor a cero."
     },
     "EvidenciasAvance": {
-      "for_this_update": " del avance"
+      "for_this_update": " del avance",
+      "video_number": "Video {{number}}",
+      "photo_number": "Foto {{number}}"
     },
     "units": {
       "tambor": "caneca",

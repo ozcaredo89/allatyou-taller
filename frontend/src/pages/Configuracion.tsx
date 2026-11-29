@@ -1,3 +1,4 @@
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { displayLocale } from '../i18n';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -90,6 +91,7 @@ const ESTADO_COLORS: Record<string, string> = {
 
 // ─── Component ───────────────────────────────────────────────────────────
 const Configuracion: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
 
   const [dispositivos, setDispositivos] = useState<Dispositivo[]>([]);
@@ -175,7 +177,7 @@ const Configuracion: React.FC = () => {
       ? t('configuracion.confirm_revocar_actual')
       : `${t('configuracion.confirm_revocar')} "${displayName}"?`;
 
-    if (!window.confirm(confirmMsg)) return;
+    if (!await ask(confirmMsg)) return;
 
     setRevoking(id);
     try {
@@ -191,6 +193,7 @@ const Configuracion: React.FC = () => {
   // ─── Render ────────────────────────────────────────────────────────────
   return (
     <div className="max-w-2xl mx-auto">
+      {dialog}
       {/* Header */}
       <div className="flex items-start justify-between mb-8">
         <div>

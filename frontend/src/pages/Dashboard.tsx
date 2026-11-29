@@ -15,7 +15,7 @@ import ModalSeguimientoIngreso from '../components/ModalSeguimientoIngreso';
 import TimelineDrawer from '../components/TimelineDrawer';
 import { RentingSyncModal, type RentingSyncItem } from '../components/RentingSyncModal';
 import { esCambioAceite, kilometrajeRecepcion, parseKilometraje } from '../services/rentingOdometer';
-import { CampoKilometrajeEntrega, ERROR_KILOMETRAJE, KilometrajeRecepcionInfo } from '../components/KilometrajeEntrega';
+import { CampoKilometrajeEntrega, KilometrajeRecepcionInfo } from '../components/KilometrajeEntrega';
 import { useDashboardCentinela } from '../hooks/useDashboardCentinela';
 
 interface Cliente {
@@ -351,7 +351,7 @@ const Dashboard: React.FC = () => {
     const kilometrajeEntrega = requiereOdometro
       ? kilometrajeRecepcion(entregarTarget) ?? parseKilometraje(kmEntrega)
       : undefined;
-    if (kilometrajeEntrega === null) { setKmEntregaError(ERROR_KILOMETRAJE); return; }
+    if (kilometrajeEntrega === null) { setKmEntregaError(t('ui.KilometrajeEntrega.invalid_odometer')); return; }
     try {
       setEntregando(true);
       setEntregaError('');
@@ -361,7 +361,7 @@ const Dashboard: React.FC = () => {
       });
       const faltantes: string[] = res.data?.inventario_faltantes ?? [];
       setAvisoInventario(faltantes.length
-        ? `Vehículo entregado. Quedó pendiente el descuento de stock de ${faltantes.join(', ')}.`
+        ? t('ui.Checkout.vehicle_delivered_stock_deduction_is_still_pending', { value1: faltantes.join(', ') })
         : '');
       fetchIngresos();
       

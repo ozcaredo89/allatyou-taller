@@ -136,7 +136,7 @@ const Login: React.FC = () => {
         empresa_id: selectedEmpresa.id,
         email: resetEmail.trim()
       });
-      setResetSuccess(data.message || t('login.reset_code_sent') + ` ${resetEmail.trim()}`);
+      setResetSuccess(localizedApiError(data.message, t('login.reset_code_sent') + ` ${resetEmail.trim()}`));
       setResetStep(2);
       setResendCooldown(60);
     } catch (err: any) {
@@ -176,7 +176,7 @@ const Login: React.FC = () => {
         login(data.token, data.empresa.id, data.empresa.slug, data.empresa.nombre, resetEmail.trim());
         navigate(`/${data.empresa.slug}`);
       } else {
-        setResetSuccess('¡Contraseña actualizada! Ya puedes iniciar sesión.');
+        setResetSuccess(t('login.password_updated'));
         setLoginMode('password');
         setEmail(resetEmail);
         setPassword('');

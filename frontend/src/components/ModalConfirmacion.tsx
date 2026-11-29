@@ -96,7 +96,7 @@ export const ModalConfirmacion: React.FC<ModalConfirmacionProps> = ({
             {tipoConfig.icon}
           </div>
           <div className="pr-6">
-            <h3 id={tituloId} className="text-lg font-bold text-slate-900 tracking-tight leading-snug">
+            <h3 id={tituloId} className="text-lg font-bold text-slate-900 tracking-tight leading-snug whitespace-pre-line">
               {title}
             </h3>
             {description && (

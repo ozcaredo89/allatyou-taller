@@ -53,7 +53,6 @@ export const KilometrajeRecepcionInfo: React.FC<{ km: number }> = ({ km }) => (
   </div>
 );
 
-export const ERROR_KILOMETRAJE = 'Ingresa el kilometraje en km, mayor a cero.';
 
 interface ModalProps {
   placa?: string;
@@ -69,7 +68,7 @@ export const ModalKilometrajeEntrega: React.FC<ModalProps> = ({ placa, loading, 
 
   const confirmar = () => {
     const km = parseKilometraje(lectura);
-    if (km === null) { setError(ERROR_KILOMETRAJE); return; }
+    if (km === null) { setError(appI18n.t('ui.KilometrajeEntrega.invalid_odometer')); return; }
     onConfirm(km);
   };
 

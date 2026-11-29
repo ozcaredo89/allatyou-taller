@@ -1,3 +1,4 @@
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -209,6 +210,7 @@ const ModalLiquidar: React.FC<ModalLiquidarProps> = ({
 // ── Componente Principal ──────────────────────────────────────────────────────
 
 const ReporteLiquidaciones: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
 
   // Filtros
@@ -359,14 +361,14 @@ const ReporteLiquidaciones: React.FC = () => {
 
     const { desde: d, hasta: h } = getRangoFechas(rangoRapido, desde, hasta);
     const nombreTecnico = tecnicoId
-      ? (tecnicos.find(t => t.id === tecnicoId)?.nombre ?? 'Técnico seleccionado')
+      ? (tecnicos.find(t => t.id === tecnicoId)?.nombre ?? t('liquidaciones.selected_technician'))
       : t('liquidaciones.todos_tecnicos');
     const periodoLabel = rangoRapido === 'hoy' ? t('liquidaciones.hoy')
       : rangoRapido === 'semana' ? t('liquidaciones.semana')
       : rangoRapido === 'mes' ? t('liquidaciones.mes')
-      : `${d} a ${h}`;
+      : t('liquidaciones.confirm_date_range', { from: d, to: h });
 
-    const ok = window.confirm(
+    const ok = await ask(
       `${t('liquidaciones.confirm_title')}\n\n` +
       `${t('liquidaciones.confirm_pct')} ${pct}%\n` +
       `${t('liquidaciones.confirm_tecnico')} ${nombreTecnico}\n` +
@@ -414,6 +416,7 @@ const ReporteLiquidaciones: React.FC = () => {
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
     <>
+      {dialog}
       {modalOpen && filasSeleccionadas.length > 0 && (
         <ModalLiquidar
           filasSeleccionadas={filasSeleccionadas}

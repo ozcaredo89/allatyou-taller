@@ -535,7 +535,8 @@
     "password_too_short": "Password must be at least 6 characters long.",
     "reset_code_sent": "We have sent a code to",
     "resend_code": "Resend code",
-    "change_email": "Change email"
+    "change_email": "Change email",
+    "password_updated": "Password updated. You can now sign in."
   },
   "equipo": {
     "title": "Team Management",
@@ -638,7 +639,9 @@
     "modal_liquidar_procesando": "Processing...",
     "liquidar_exito": "Commission payment recorded",
     "liquidar_exito_desc": "A payroll expense was created.",
-    "error_liquidar": "Could not process the commission payment."
+    "error_liquidar": "Could not process the commission payment.",
+    "selected_technician": "Selected technician",
+    "confirm_date_range": "{{from}} to {{to}}"
   },
   "configuracion": {
     "titulo": "Linked Devices",
@@ -1849,7 +1852,8 @@
       "connection_failed": "Connection error.",
       "no_response": "No response received.",
       "unavailable": "The assistant is unavailable right now. 😔\n\n{{contact}}",
-      "contact_phone": "Contact us directly at **{{phone}}**."
+      "contact_phone": "Contact us directly at **{{phone}}**.",
+      "appointment_requested": "✅ We received your appointment request. The team at **{{workshop}}** will contact you soon at {{phone}}.\n\nDo you have another question about your vehicle?"
     },
     "useSeguimientoCompartido": {
       "load_error": "Could not load the shared tracking link.",
@@ -1881,10 +1885,13 @@
       "e_g_85400": "E.g. 85400",
       "odometer_reading_2": "Odometer reading:",
       "recorded_at_check_in_the_reading_is_reported": "Recorded at check-in. The reading is reported to Renting for the oil change.",
-      "deliver_vehicle": "Deliver vehicle"
+      "deliver_vehicle": "Deliver vehicle",
+      "invalid_odometer": "Enter an odometer reading greater than zero in kilometers."
     },
     "EvidenciasAvance": {
-      "for_this_update": "for this update"
+      "for_this_update": "for this update",
+      "video_number": "Video {{number}}",
+      "photo_number": "Photo {{number}}"
     },
     "units": {
       "tambor": "drum",

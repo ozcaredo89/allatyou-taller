@@ -1,3 +1,4 @@
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +18,7 @@ interface Tecnico {
 }
 
 const Equipo: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'usuarios' | 'tecnicos'>('usuarios');
 
@@ -119,7 +121,7 @@ const Equipo: React.FC = () => {
   };
 
   const eliminarTecnico = async (id: string) => {
-    if (!window.confirm(t('equipo.confirmar_borrar'))) return;
+    if (!await ask(t('equipo.confirmar_borrar'))) return;
     try {
       await api.delete('/tecnicos/' + id);
       await cargarTecnicos();
@@ -130,6 +132,7 @@ const Equipo: React.FC = () => {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-12">
+      {dialog}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{t('equipo.title')}</h1>

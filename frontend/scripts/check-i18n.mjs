@@ -1,8 +1,20 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { relative } from 'node:path';
 import ts from 'typescript';
 
 const sourceDir = new URL('../src/', import.meta.url);
+const sourcePath = fileURLToPath(sourceDir);
+const files = readdirSync(sourceDir, { recursive: true })
+  .filter(file => /\.tsx?$/.test(file))
+  .map(file => fileURLToPath(new URL(file.replaceAll('\\', '/'), sourceDir)));
+const program = ts.createProgram(files, {
+  noLib: true,
+  types: [],
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+});
+const symbols = program.getTypeChecker();
 const languages = ['es', 'en'];
 const errors = [];
 
@@ -46,7 +58,7 @@ const textAttributes = new Set(['alt', 'aria-description', 'aria-label', 'label'
 // Units, input examples, and product names shared across languages.
 const neutralText = new Set([
   'h', 'km', 'L', 'L)', '5W-30', 'API SP', 'gal ·', 'USD', 'CSV', 'JSON', 'x', 'WA', '💬 WA', 'WhatsApp', 'ABC123',
-  'TallerPro', 'N/A', '( s)', '( d)', '( / d)', 'taller@ejemplo.com', 'admin@taller.com', 'usuario@taller.com', 'COP',
+  'TallerPro', 'T', 'N/A', '( s)', '( d)', '( / d)', 'taller@ejemplo.com', 'admin@taller.com', 'usuario@taller.com', 'COP',
 ]);
 
 function requiresTranslation(text) {
@@ -54,13 +66,28 @@ function requiresTranslation(text) {
   return /\p{L}/u.test(value) && !neutralText.has(value) && !/^https:\/\//.test(value);
 }
 
-function checkSource(file) {
-  const path = fileURLToPath(new URL(file.replaceAll('\\', '/'), sourceDir));
-  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
+function chatbotPart(node) {
+  const object = node.parent;
+  const array = object.parent;
+  return ts.isObjectLiteralExpression(object) && ts.isArrayLiteralExpression(array)
+    && ts.isPropertyAssignment(array.parent) && array.parent.name.getText() === 'parts';
+}
+
+function nativeDialog(expression) {
+  if (ts.isIdentifier(expression)) return /^(alert|confirm|prompt)$/.test(expression.text);
+  if (!ts.isPropertyAccessExpression(expression) && !ts.isElementAccessExpression(expression)) return false;
+  if (!ts.isIdentifier(expression.expression) || !/^(window|globalThis|self)$/.test(expression.expression.text)) return false;
+  const method = ts.isPropertyAccessExpression(expression) ? expression.name : expression.argumentExpression;
+  return (ts.isIdentifier(method) || ts.isStringLiteralLike(method)) && /^(alert|confirm|prompt)$/.test(method.text);
+}
+
+function checkSource(source) {
+  const checkedExpressions = new Set();
 
   function report(node, message) {
-    const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
-    errors.push(`${file}:${line + 1}: ${message}`);
+    const location = node.getSourceFile();
+    const { line } = location.getLineAndCharacterOfPosition(node.getStart(location));
+    errors.push(`${relative(sourcePath, location.fileName)}:${line + 1}: ${message}`);
   }
 
   function checkText(node, value) {
@@ -70,7 +97,17 @@ function checkSource(file) {
   }
 
   function checkExpression(node) {
-    if (!node) return;
+    if (!node || checkedExpressions.has(node)) return;
+    checkedExpressions.add(node);
+    if (ts.isIdentifier(node)) {
+      const symbol = symbols.getSymbolAtLocation(node);
+      const declaration = (symbol?.flags & ts.SymbolFlags.Alias
+        ? symbols.getAliasedSymbol(symbol)
+        : symbol)?.valueDeclaration;
+      if (declaration && ts.isVariableDeclaration(declaration) && (declaration.parent.flags & ts.NodeFlags.Const)) {
+        checkExpression(declaration.initializer);
+      }
+    }
     if (ts.isStringLiteralLike(node)) checkText(node, node.text);
     if (ts.isParenthesizedExpression(node)) checkExpression(node.expression);
     if (ts.isConditionalExpression(node)) {
@@ -111,20 +148,22 @@ function checkSource(file) {
         report(key, `missing translation key ${key.text}`);
       }
     }
-    if (ts.isCallExpression(node) && /^(?:(?:window\.)?(?:alert|confirm|prompt)|ask|set(?:\w*Error\w*|Mensaje\w*|Exito\w*))$/.test(node.expression.getText(source))) {
+    if (ts.isCallExpression(node) && nativeDialog(node.expression)) {
+      report(node, 'use an application modal instead of a native browser dialog');
+    }
+    if (ts.isCallExpression(node) && /^(?:ask|set(?:\w*(?:Error|Success|Aviso)\w*|Mensaje\w*|Exito\w*))$/.test(node.expression.getText(source))) {
       checkExpression(node.arguments[0]);
     }
-    if (ts.isPropertyAssignment(node) && node.name.getText(source) === 'label') {
-      checkExpression(node.initializer);
+    if (ts.isPropertyAssignment(node)) {
+      const name = node.name.getText(source);
+      if (name === 'label' || (name === 'text' && chatbotPart(node))) checkExpression(node.initializer);
     }
     ts.forEachChild(node, visit);
   }
   visit(source);
 }
 
-for (const file of readdirSync(sourceDir, { recursive: true })) {
-  if (/\.tsx?$/.test(file)) checkSource(file);
-}
+for (const file of files) checkSource(program.getSourceFile(file));
 
 if (errors.length) {
   console.error(errors.join('\n'));
