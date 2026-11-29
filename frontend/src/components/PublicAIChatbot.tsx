@@ -1,3 +1,4 @@
+import MulkiyaScan from './MulkiyaScan';
 import { preferredLanguage } from '../i18n';
 import { parseRegional, regionalDefaults } from '../utils/regional';
 import { useTranslation } from 'react-i18next';
@@ -525,6 +526,11 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
     <>
       {/* ── Estilos del Widget ── */}
       <style>{`
+        .ocr-scan { margin: 0 16px 8px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; max-height: min(230px, 35dvh); overflow: auto; }
+        .ocr-scan label { display: block; margin: 6px 0; }
+        .ocr-scan button { margin: 4px; }
+        .ocr-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        .ocr-fields input { display: block; width: 100%; }
         .ai-chatbot-fab {
           position: fixed;
           bottom: 24px;
@@ -1016,6 +1022,13 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               ➤
             </button>
           </form>
+          {sessionToken && chatState !== 'cerrado' && landingRegion.timezone === 'Asia/Dubai' && <MulkiyaScan
+            apiUrl={apiUrl} slug={empresaSlug} session={sessionToken} language={language}
+            turnstileToken={turnstileToken} resetTurnstile={() => {
+              setTurnstileToken(null);
+              try { turnstileRef.current?.reset(); } catch {}
+            }}
+          />}
           {sessionToken && chatState === 'bot' && <button type="button" disabled={cargando} onClick={askForAdvisor}>{t('asesor.request')}</button>}
           {(chatState === 'escalado' || chatState === 'humano') && <p role="status">{t('asesor.queued')}</p>}
           {chatState === 'cerrado' && <>

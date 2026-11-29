@@ -1,3 +1,4 @@
+import { GEMINI_MODEL, GEMINI_PRICES_PER_MILLION } from './geminiModels';
 import { GoogleGenerativeAI, Content } from '@google/generative-ai';
 
 // ============================================================
@@ -9,7 +10,7 @@ import { GoogleGenerativeAI, Content } from '@google/generative-ai';
 //   OpenAI: https://platform.openai.com/pricing
 // ============================================================
 const PRECIOS: Record<string, { input: number; output: number }> = {
-  gemini: { input: 0.075, output: 0.300 },  // gemini-2.5-flash
+  gemini: GEMINI_PRICES_PER_MILLION,
   openai: { input: 0.150, output: 0.600 },  // gpt-4o-mini
 };
 
@@ -70,11 +71,11 @@ export class GeminiProvider implements IAiProvider {
     if (!this.client) throw new Error('Gemini API key no configurada.');
 
     const model = this.client.getGenerativeModel({
-      model: 'gemini-2.5-flash',
+      model: GEMINI_MODEL,
       generationConfig: {
         temperature: 0.3,
         maxOutputTokens: 400,
-        thinkingConfig: { thinkingBudget: 0 },
+        thinkingConfig: { thinkingLevel: 'minimal' },
       } as any,
     });
 

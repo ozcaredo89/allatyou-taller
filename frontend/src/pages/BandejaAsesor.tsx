@@ -24,7 +24,8 @@ interface Records {
 interface Thread {
   mensajes: Message[];
   contacto: { telefono?: string; nombre?: string };
-  vehiculo: { vin?: string; placa?: string; marca?: string; linea?: string; modelo?: string };
+  vehiculo: { vin?: string; placa?: string; marca?: string; linea?: string; modelo?: string;
+    placa_emirato?: string; placa_codigo?: string; placa_numero?: string };
   cliente_id: string | null;
   vehiculo_id: string | null;
 }
@@ -91,7 +92,11 @@ function ChatRecords({ id, thread }: { id: string; thread: Thread }) {
       <label>{t('asesor.model')} <input className="w-full rounded border" value={model} onChange={e => setModel(e.target.value)} /></label>
       <label>{t('asesor.year')} <input className="w-full rounded border" type="number" value={year} onChange={e => setYear(e.target.value)} /></label>
       <button type="button" disabled={busy || !client || !plate.trim() || !make.trim() || !model.trim() || !year} onClick={() => void run(async () => {
-        const { data } = await api.post<Records['vehiculos'][number]>('/vehiculos', { cliente_id: client, placa: plate.trim(), marca: make.trim(), linea: model.trim(), modelo_anio: Number(year) });
+        const { data } = await api.post<Records['vehiculos'][number]>('/vehiculos', {
+          cliente_id: client, placa: plate.trim(), marca: make.trim(), linea: model.trim(), modelo_anio: Number(year),
+          vin: vin.trim(), placa_emirato: thread.vehiculo.placa_emirato, placa_codigo: thread.vehiculo.placa_codigo,
+          placa_numero: thread.vehiculo.placa_numero,
+        });
         setRecords(current => ({ ...current, vehiculos: [...current.vehiculos, data] }));
         setVehicle(data.id);
       })}>{t('asesor.createVehicle')}</button>

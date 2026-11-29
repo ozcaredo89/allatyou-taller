@@ -39,6 +39,21 @@ export const getVehiculoByPlaca = async (req: Request, res: Response): Promise<v
 export const createVehiculo = async (req: Request, res: Response): Promise<void> => {
   try {
     const { cliente_id, placa, marca, linea, modelo_anio, color } = req.body;
+    const { vin, placa_emirato, placa_codigo, placa_numero } = req.body;
+    const normalizedVin = typeof vin === 'string' ? vin.trim().toUpperCase() : '';
+    if (normalizedVin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(normalizedVin)) {
+      res.status(400).json({ error: 'VIN inválido' });
+      return;
+    }
+    const registration = Object.fromEntries(Object.entries({ placa_emirato, placa_codigo, placa_numero })
+      .filter(([, value]) => typeof value === 'string' && value.trim())
+      .map(([key, value]) => [key, (value as string).trim().slice(0, 160)]));
+    if (normalizedVin || Object.keys(registration).length) {
+      const { data: client, error } = await supabase.from('taller_clientes').select('id')
+        .eq('empresa_id', req.empresa_id).eq('id', cliente_id).maybeSingle();
+      if (error) throw error;
+      if (!client) { res.sendStatus(404); return; }
+    }
     
     const { data: existing } = await supabase
       .from('taller_vehiculos')
@@ -61,6 +76,8 @@ export const createVehiculo = async (req: Request, res: Response): Promise<void>
         linea, 
         modelo_anio, 
         color,
+        ...registration,
+        ...(normalizedVin ? { vin: normalizedVin } : {}),
         empresa_id: req.empresa_id
       }])
       .select()

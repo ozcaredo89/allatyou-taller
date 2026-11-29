@@ -1,4 +1,26 @@
 {
+  "ocr": {
+    "title": "Vehicle registration (Mulkiya)",
+    "notice": "I agree that the workshop may use this image to read vehicle details. The image is sent to Gemini and is not stored in AllAtYou.",
+    "photo": "Registration card photo",
+    "scan": "Scan card",
+    "manual": "Enter details manually",
+    "confirm": "Confirm vehicle",
+    "loading": "Processing…",
+    "missing": "Please provide: {{fields}}.",
+    "saved": "Vehicle details confirmed.",
+    "error": "We could not process the registration card. Check the details or try again.",
+    "fields": {
+      "vin": "VIN",
+      "marca": "Make",
+      "linea": "Model",
+      "modelo": "Year",
+      "motor": "Engine",
+      "placa_emirato": "Emirate",
+      "placa_codigo": "Plate code",
+      "placa_numero": "Plate number"
+    }
+  },
   "asesor": {
     "restart": "Start a conversation",
     "records": "Customer and vehicle",
