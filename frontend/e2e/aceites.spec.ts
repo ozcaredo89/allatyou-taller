@@ -163,6 +163,8 @@ test('Gastos conserva la fecha de Dubái al recargar y respeta el idioma elegido
   }));
   await page.goto('/taller-demo/gastos');
   await expect(page.locator('input[type=date]').nth(1)).toHaveValue('2026-11-30');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.evaluate(() => localStorage.setItem('taller_language_choice', 'es'));
   regionalAvailable = false;
   await page.reload();
   await expect(page.locator('input[type=date]').nth(1)).toHaveValue('2026-11-30');

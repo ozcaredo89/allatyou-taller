@@ -13,7 +13,8 @@ const resources = {
   }
 };
 
-const languagePreference = 'taller_language';
+// La clave anterior también guardaba el idioma automático al iniciar.
+const languagePreference = 'taller_language_choice';
 
 export function preferredLanguage(): 'es' | 'en' | undefined {
   try {
