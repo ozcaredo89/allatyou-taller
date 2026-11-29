@@ -145,7 +145,8 @@ const ModalLead: React.FC<{
   primaryColor: string;
   loading: boolean;
   language: 'es' | 'en';
-}> = ({ onClose, onSubmit, workshopName, primaryColor, loading, language }) => {
+  colombia: boolean;
+}> = ({ onClose, onSubmit, workshopName, primaryColor, loading, language, colombia }) => {
   const { t } = useTranslation(undefined, { lng: language });
   const [form, setForm] = useState<LeadForm>({
     nombre: '',
@@ -231,9 +232,11 @@ const ModalLead: React.FC<{
               required
             />
             <span>
-              {t("ui.PublicAIChatbot.i_consent_to_the_use_of_my_personal")}{' '}
-              <strong>{t("ui.PublicAIChatbot.law_1581_of_2012")}</strong> {t("ui.PublicAIChatbot.and_the_privacy_policy_of")}{' '}
-              {workshopName} {t("ui.PublicAIChatbot.so_i_can_be_contacted_about_this_service")}{' '}
+              {colombia ? <>
+                {t("ui.PublicAIChatbot.i_consent_to_the_use_of_my_personal")}{' '}
+                <strong>{t("ui.PublicAIChatbot.law_1581_of_2012")}</strong>{' '}{t("ui.PublicAIChatbot.and_the_privacy_policy_of")}{' '}
+                {workshopName} {t("ui.PublicAIChatbot.so_i_can_be_contacted_about_this_service")}
+              </> : t('asesor.consent', { workshop: workshopName })}
               <span className="ai-required">*</span>
             </span>
           </label>
@@ -264,20 +267,24 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   apiUrl = API_URL_DEFAULT,
   primaryColor = '#4f46e5',
 }) => {
-  const [landingLocale, setLandingLocale] = useState(regionalDefaults.locale);
-  const language = preferredLanguage() ?? (landingLocale === 'en-AE' ? 'en' : 'es');
+  const [landingRegion, setLandingRegion] = useState(regionalDefaults);
+  const language = preferredLanguage() ?? (landingRegion.locale === 'en-AE' ? 'en' : 'es');
   const { t } = useTranslation(undefined, { lng: language });
   useEffect(() => {
     let active = true;
     fetch(`${apiUrl}/auth/regional/public/${encodeURIComponent(empresaSlug)}`)
       .then(response => response.ok ? response.json() : null)
       .then(regional => {
-        if (active) setLandingLocale((parseRegional(regional) ?? regionalDefaults).locale);
+        if (active) setLandingRegion(parseRegional(regional) ?? regionalDefaults);
       }).catch(() => {});
     return () => { active = false; };
   }, [apiUrl, empresaSlug]);
 
   const [abierto, setAbierto] = useState(false);
+  const storageKey = `taller_chat:${empresaSlug}`;
+  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [chatState, setChatState] = useState<'bot' | 'escalado' | 'humano' | 'cerrado'>('bot');
+  const [advisorError, setAdvisorError] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [input, setInput] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -292,6 +299,42 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const turnstileRef = useRef<any>(null);
+
+  useEffect(() => {
+    try { setSessionToken(localStorage.getItem(storageKey)); } catch { setSessionToken(null); }
+    setChatState('bot');
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    const controller = new AbortController();
+    async function poll() {
+      try {
+        const response = await fetch(`${apiUrl}/ai/public/sesion/${sessionToken}/mensajes?empresa_slug=${encodeURIComponent(empresaSlug)}`, {
+          signal: controller.signal,
+        });
+        if (response.status === 404) {
+          try { localStorage.removeItem(storageKey); } catch {}
+          setSessionToken(null);
+          setChatState('bot');
+          setMensajes([]);
+          return;
+        }
+        if (!response.ok) return;
+        const data = await response.json();
+        if (controller.signal.aborted || !Array.isArray(data.mensajes)) return;
+        setChatState(data.estado);
+        setMensajes(data.mensajes.map((message: { autor: string; contenido: string; created_at: string }): Mensaje => ({
+          role: message.autor === 'cliente' ? 'user' : 'model',
+          parts: [{ text: message.contenido }],
+          timestamp: new Date(message.created_at),
+        })));
+      } catch { /* The next poll can recover. */ }
+    }
+    void poll();
+    const timer = chatState === 'escalado' || chatState === 'humano' ? setInterval(poll, 5000) : undefined;
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [apiUrl, empresaSlug, sessionToken, chatState, storageKey]);
 
   const scrollBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -314,7 +357,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   }, [abierto, mensajes.length, workshopName]);
 
   const enviarMensaje = useCallback(async (texto: string) => {
-    if (!texto.trim() || cargando) return;
+    if (!texto.trim() || cargando || chatState === 'cerrado') return;
 
     const mensajeUsuario: Mensaje = {
       role: 'user',
@@ -331,11 +374,16 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (turnstileToken) headers['cf-turnstile-token'] = turnstileToken;
 
-      const response = await fetch(`${apiUrl}/ai/public/chat`, {
+      const human = sessionToken && (chatState === 'escalado' || chatState === 'humano');
+      const route = human ? `/ai/public/sesion/${sessionToken}/mensajes` : '/ai/public/chat';
+      const response = await fetch(`${apiUrl}${route}`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
           empresa_slug: empresaSlug,
+          persistir: true,
+          sesion_token: sessionToken ?? undefined,
+          contenido: texto.trim(),
           messages: historialActualizado.map(m => ({ role: m.role, parts: m.parts })),
         }),
       });
@@ -348,7 +396,19 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         throw new Error(language === 'es' && typeof data.error === 'string' && data.error.trim() ? data.error : t('ui.PublicAIChatbot.connection_failed'));
       }
 
+      if (response.status === 202) {
+        if (!human) {
+          const data = await response.json();
+          if (data.estado) setChatState(data.estado);
+        }
+        return;
+      }
       const data = await response.json();
+      if (typeof data.sesion_token === 'string') {
+        try { localStorage.setItem(storageKey, data.sesion_token); } catch {}
+        setSessionToken(data.sesion_token);
+      }
+      if (data.estado) setChatState(data.estado);
 
       // Guardar el teléfono del taller si viene en la respuesta
       if (data.telefono_taller) setTelefonoTaller(data.telefono_taller);
@@ -391,12 +451,32 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       setTurnstileToken(null);
       try { turnstileRef.current?.reset(); } catch {}
     }
-  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, leadExito, language, t]);
+  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, leadExito, language, t, sessionToken, chatState, storageKey]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     enviarMensaje(input);
   };
+
+  async function askForAdvisor() {
+    if (!sessionToken || cargando) return;
+    setCargando(true);
+    setAdvisorError(false);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (turnstileToken) headers['cf-turnstile-token'] = turnstileToken;
+      const response = await fetch(`${apiUrl}/ai/public/sesion/${sessionToken}/escalar`, {
+        method: 'POST', headers, body: JSON.stringify({ empresa_slug: empresaSlug }),
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      setChatState(data.estado);
+    } catch { setAdvisorError(true); } finally {
+      setCargando(false);
+      setTurnstileToken(null);
+      try { turnstileRef.current?.reset(); } catch {}
+    }
+  }
 
   const handleLead = async (form: LeadForm) => {
     setLeadLoading(true);
@@ -406,6 +486,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           empresa_slug: empresaSlug,
+          sesion_token: sessionToken ?? undefined,
           nombre: form.nombre,
           telefono: form.telefono,
           vehiculo_marca: form.vehiculo_marca,
@@ -922,19 +1003,31 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               value={input}
               onChange={e => setInput(e.target.value)}
               placeholder={t("ui.PublicAIChatbot.describe_your_vehicle_s_issue")}
-              disabled={cargando}
+              disabled={cargando || chatState === 'cerrado'}
               aria-label={t("ui.PublicAIChatbot.type_your_message")}
               maxLength={500}
             />
             <button
               type="submit"
-              disabled={!input.trim() || cargando}
+              disabled={!input.trim() || cargando || chatState === 'cerrado'}
               style={{ background: primaryColor }}
               aria-label={t("ui.PublicAIChatbot.send_message")}
             >
               ➤
             </button>
           </form>
+          {sessionToken && chatState === 'bot' && <button type="button" disabled={cargando} onClick={askForAdvisor}>{t('asesor.request')}</button>}
+          {(chatState === 'escalado' || chatState === 'humano') && <p role="status">{t('asesor.queued')}</p>}
+          {chatState === 'cerrado' && <>
+            <p role="status">{t('asesor.closed')}</p>
+            <button type="button" onClick={() => {
+              try { localStorage.removeItem(storageKey); } catch {}
+              setSessionToken(null);
+              setChatState('bot');
+              setMensajes([]);
+            }}>{t('asesor.restart')}</button>
+          </>}
+          {advisorError && <p role="alert">{t('asesor.error')}</p>}
           <p className="ai-powered">{t("ui.PublicAIChatbot.estimated_quotes")} {workshopName} {t("ui.PublicAIChatbot.powered_by_ai")}</p>
         </div>
       </div>
@@ -957,6 +1050,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       {showLead && !leadExito && (
         <ModalLead
           language={language}
+          colombia={landingRegion.timezone === 'America/Bogota'}
           onClose={() => setShowLead(false)}
           onSubmit={handleLead}
           workshopName={workshopName}

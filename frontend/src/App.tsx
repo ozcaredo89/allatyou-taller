@@ -1,3 +1,5 @@
+import BandejaAsesor from './pages/BandejaAsesor';
+import PublicAIChatbot from './components/PublicAIChatbot';
 import appI18n, { chooseLanguage } from "./i18n";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, Outlet, useParams } from 'react-router-dom';
 import SeguimientoCliente from './pages/SeguimientoCliente';
@@ -100,6 +102,10 @@ const ProfileMenu = () => {
 
           {/* Menu items */}
           <div className="py-1.5">
+            <Link to={`/${slug}/bandeja`} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white">
+              <MessageSquarePlus size={16} className="shrink-0" />
+              <span>{t('asesor.title')}</span>
+            </Link>
             {/* Dispositivos Vinculados */}
             <Link
               to={`/${slug}/configuracion`}
@@ -428,6 +434,16 @@ const ProtectedLayout = () => {
   );
 };
 
+function PublicChatLanding() {
+  const { slug } = useParams<{ slug: string }>();
+  if (!slug) return null;
+  const workshopName = slug.split('-').filter(Boolean).map(part => part[0].toUpperCase() + part.slice(1)).join(' ');
+  return <main className="mx-auto max-w-2xl p-8">
+    <h1 className="text-2xl font-bold">{workshopName}</h1>
+    <PublicAIChatbot key={slug} empresaSlug={slug} workshopName={workshopName} />
+  </main>;
+}
+
 function App() {
   // Refresh route elements and their localized labels on language changes.
   useTranslation();
@@ -442,6 +458,7 @@ function App() {
           <Route path="/seguimiento/visita" element={<SeguimientoCliente />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/kiosco/:slug" element={<Kiosco />} />
+          <Route path="/chat/:slug" element={<PublicChatLanding />} />
 
           <Route path="/:slug" element={<ProtectedLayout />}>
             <Route index element={<Dashboard />} />
@@ -454,6 +471,7 @@ function App() {
             <Route path="equipo" element={<Equipo />} />
             <Route path="liquidaciones" element={<ReporteLiquidaciones />} />
             <Route path="crm" element={<CRM />} />
+            <Route path="bandeja" element={<BandejaAsesor />} />
             <Route path="configuracion" element={<Configuracion />} />
             <Route path="gastos" element={<Gastos />} />
             <Route path="inventario" element={<Inventario />} />
