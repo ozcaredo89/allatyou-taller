@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { 
   X, 
@@ -152,14 +152,14 @@ export const RentingSyncModal: React.FC<RentingSyncModalProps> = ({
         return;
       }
       if (typeof it.amount !== 'number' || isNaN(it.amount) || it.amount <= 0) {
-        setError(`El ítem "${it.item || 'sin nombre'}" debe tener un valor mayor a cero`);
+        setError(appI18n.t("ui.RentingSyncModal.item_must_have_a_value_greater_than", { value1: it.item || 'sin nombre' }));
         return;
       }
     }
 
     const kilometraje = Number(lectura);
     if (mostrarOdometro && (!Number.isFinite(kilometraje) || kilometraje <= 0)) {
-      setError('Ingresa el kilometraje del tablero en km, mayor a cero.');
+      setError(appI18n.t("ui.RentingSyncModal.enter_an_odometer_reading_over_zero_in_kilometers"));
       return;
     }
     setLoading(true);
@@ -194,7 +194,7 @@ export const RentingSyncModal: React.FC<RentingSyncModalProps> = ({
         onClose();
       }, 1500);
     } catch (err: any) {
-      const serverMsg = err.response?.data?.error || err.message || 'Error al conectar con Renting';
+      const serverMsg = localizedApiError(err.response?.data?.error, appI18n.t('ui.RentingSyncModal.connection_error'));
       setError(serverMsg);
     } finally {
       setLoading(false);

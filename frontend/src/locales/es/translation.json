@@ -841,7 +841,9 @@
       "license_plate": "Placa",
       "you_can_correct_typos_in_the_license_plate": "Si hubo un error de digitación en la placa, marca o datos del propietario, puedes ajustarlos directamente aquí.",
       "edit_this_field_to_correct_a_mistake_in": "Modifica este campo si hubo una equivocación al registrar la visita (por ejemplo, corrección de diagnóstico o servicio inicial).",
-      "loading_visit_details": "Cargando datos del ingreso..."
+      "loading_visit_details": "Cargando datos del ingreso...",
+      "radio": "Radio",
+      "could_not_load_check_in_details": "Error al cargar los datos de la entrada."
     },
     "ModalSeguimientoIngreso": {
       "save_and_open_activity_log": "Guardar y abrir bitácora",
@@ -870,7 +872,11 @@
       "progress_photos_and_videos": "Fotos y videos del avance",
       "up_to_4_files_of_25_mb_each": "Hasta 4 archivos de 25 MB cada uno. Máximo 2 videos de 20 segundos.",
       "remove": "Quitar",
-      "compressing_and_saving_attachments": "Comprimiendo y guardando evidencias…"
+      "compressing_and_saving_attachments": "Comprimiendo y guardando evidencias…",
+      "attach_up_to_4_files_of_25": "Adjunta hasta 4 archivos de máximo 25 MB cada uno.",
+      "no_plate": "S/P",
+      "uploading_attachments": "Subiendo evidencias{{value1}}…",
+      "remove_attachment": "Quitar {{file}}"
     },
     "ModalVincularGasto": {
       "available": "disponibles)",
@@ -885,7 +891,9 @@
       "item": "Ítem:",
       "order_expense": "Gasto para la Orden",
       "part_purchase_cost": "Costo de Compra del Repuesto",
-      "could_not_upload_the_receipt": "Error subiendo comprobante."
+      "could_not_upload_the_receipt": "Error subiendo comprobante.",
+      "could_not_record_the_expense": "Error al registrar el gasto.",
+      "could_not_link_the_expense": "Error al vincular el gasto."
     },
     "ModalVincularMasivo": {
       "sale": "(Venta:"
@@ -953,7 +961,9 @@
       "add_at_least_one_item": "Debes incluir al menos un ítem",
       "enter_an_expense_description": "Ingresa una descripción del gasto",
       "select_a_valid_date_yyyy_mm_dd": "Selecciona una fecha válida (YYYY-MM-DD)",
-      "keep_at_least_one_item": "Debes conservar al menos un ítem"
+      "keep_at_least_one_item": "Debes conservar al menos un ítem",
+      "item_must_have_a_value_greater_than": "El ítem \"{{value1}}\" debe tener un valor mayor a cero",
+      "connection_error": "Error al conectar con Renting."
     },
     "ReporteHorasTecnicos": {
       "r": "· R:",
@@ -982,7 +992,8 @@
       "mon_fri": "Lun–Vie:",
       "business_hours_used_only_diagnosis_and_repair_stages": "Horario laboral aplicado (solo cuenta etapas de Diagnóstico y Reparación):",
       "vehicle_count_one": "{{count}} carro",
-      "vehicle_count_other": "{{count}} carros"
+      "vehicle_count_other": "{{count}} carros",
+      "could_not_load_technician_hours": "No se pudo cargar el reporte de horas por mecánico."
     },
     "ReporteIngresosDiarios": {
       "exact_number_of_vehicles_received_by_calendar_date": "Cantidad exacta de vehículos recibidos por fecha calendario.",
@@ -1010,7 +1021,8 @@
       "previous_day": "Día anterior",
       "1_vehicle": "1 vehículo",
       "next_day": "Día siguiente",
-      "no_vehicles_checked_in_on_this_day": "Sin vehículos recibidos este día."
+      "no_vehicles_checked_in_on_this_day": "Sin vehículos recibidos este día.",
+      "vehicles": "{{value1}} vehículos"
     },
     "ReportePostmortem": {
       "update_and_rescheduling_history": "Historial de seguimiento y reprogramaciones",
@@ -1039,7 +1051,11 @@
       "analyzing_delivery_times_and_bottlenecks": "Analizando tiempos de entrega y cuellos de botella...",
       "no_progress_updates_were_recorded_for_this_order": "Sin reportes de seguimiento registrados durante esta orden.",
       "set_an_estimated_date_during_diagnosis": "Define fecha estimada al diagnosticar",
-      "no_data": "Sin datos"
+      "no_data": "Sin datos",
+      "could_not_load_order_history_and_durations": "No se pudo cargar el reporte de historial y tiempos.",
+      "no_reason_recorded": "Sin motivo registrado",
+      "last_update": "Último reporte: {{value1}}",
+      "estimated_date_count": "De {{count}} con fecha estimada"
     },
     "ReporteRepuestos": {
       "view_order": "Ver orden",
@@ -1089,7 +1105,9 @@
       "loading_2": "Cargando…",
       "delivery_date": "Fecha entrega",
       "license_plate": "Placa",
-      "vehicle": "Vehículo"
+      "vehicle": "Vehículo",
+      "margin_3": "Margen {{value1}}%",
+      "view_all": "Ver todos ({{value1}})"
     },
     "SeguimientoCompartido": {
       "unpublish": "Retirar publicación",
@@ -1112,7 +1130,9 @@
       "prepare": "Preparar para el cliente",
       "this_update_will_be_published_with_its": "Este avance se publicará con sus",
       "attachment": "archivo adjunto",
-      "attachments": "archivos adjuntos"
+      "attachments": "archivos adjuntos",
+      "generate_another_link_the_previous_link_will": "¿Generar otro enlace? El enlace anterior dejará de funcionar.",
+      "revoke_the_customer_link": "¿Revocar el enlace del cliente?"
     },
     "TimelineDrawer": {
       "events_will_appear_here_as_the_order_progresses": "Los eventos aparecerán aquí a medida que avance la orden.",
@@ -1154,7 +1174,8 @@
         "Se removieron todos los técnicos de esta orden": "Se removieron todos los técnicos de esta orden."
       },
       "progress": "Seguimiento de Avance: {{status}}",
-      "reschedule": "Seguimiento y Reprogramación: {{status}}"
+      "reschedule": "Seguimiento y Reprogramación: {{status}}",
+      "event_for_this_visit": "{{value1}} evento{{value2}} en esta visita"
     },
     "Checkout": {
       "save_the_order_to_link_expenses": "(Guarda la orden para vincular)",
@@ -1213,7 +1234,13 @@
       "gallons": "Galones",
       "l_in_inventory": "L de inventario",
       "container": "/ tarro",
-      "unlink_expense": "Desvincular gasto"
+      "unlink_expense": "Desvincular gasto",
+      "looks_like_labor_but_is_marked_as": "\"{{value1}}\" parece MANO DE OBRA, pero está marcado como REPUESTO.\n\n",
+      "confirm_to_save_as_labor_cancel_to": "Aceptar = guardarlo como Mano de obra\nCancelar = dejarlo como Repuesto",
+      "vehicle_delivered_stock_deduction_is_still_pending": "Vehículo entregado. Quedó pendiente el descuento de stock de {{value1}}.",
+      "for": " para {{value1}}",
+      "price_per": "Precio por {{unit}} (COP)",
+      "open_whatsapp": "Abrir WhatsApp"
     },
     "Configuracion": {
       "customers_who_leave_their_details_in_the_chatbot": "Los clientes que dejen sus datos en el chatbot aparecerán aquí.",
@@ -1240,7 +1267,9 @@
       "save": "💾 Guardar Configuración",
       "saving": "Guardando...",
       "paused": "Pausado",
-      "active": "Activo"
+      "active": "Activo",
+      "leads": "📋 Prospectos ({{value1}})",
+      "no_name": "Sin nombre"
     },
     "Dashboard": {
       "create_service_order": "Generar Orden de Servicio",
@@ -1296,7 +1325,11 @@
       "empty_stage": "No hay vehículos actualmente en esta etapa del proceso.",
       "report_progress": "Reportar avance",
       "profit": " · Utilidad ",
-      "revenue": " · Ingresos "
+      "revenue": " · Ingresos ",
+      "no_results_found_for": "No encontramos resultados para '{{value1}}'",
+      "no_phone_number": "Sin teléfono",
+      "post_update_h": "Reportar avance ({{value1}}h)",
+      "deliver_error": "No se pudo entregar el vehículo. Revisa la conexión e inténtalo de nuevo."
     },
     "Diagnostico": {
       "clear": "Limpiar",
@@ -1313,7 +1346,8 @@
       "show_system": "Mostrar sistema",
       "hide_system": "Ocultar sistema",
       "could_not_save_diagnosis_settings": "Error guardando la configuración de diagnóstico.",
-      "could_not_complete_the_diagnosis": "Error al finalizar el diagnóstico."
+      "could_not_complete_the_diagnosis": "Error al finalizar el diagnóstico.",
+      "could_not_upload_photos_for": "Error subiendo fotos para {{value1}}"
     },
     "Equipo": {
       "e_g_juan_p_rez": "Ej. Juan Pérez",
@@ -1321,7 +1355,9 @@
       "could_not_remove_the_technician": "Error eliminando técnico.",
       "could_not_load_technicians": "Error cargando técnicos.",
       "could_not_approve_the_user": "Error aprobando usuario.",
-      "could_not_load_the_team": "Error cargando equipo."
+      "could_not_load_the_team": "Error cargando equipo.",
+      "could_not_create_the_user": "Error creando usuario.",
+      "could_not_save_the_technician": "Error guardando técnico."
     },
     "Gastos": {
       "linked_item": "Ítem vinculado",
@@ -1337,7 +1373,10 @@
       "last_30_days": "Últimos 30 días",
       "could_not_upload_the_receipt": "Error subiendo comprobante.",
       "range": "Rango",
-      "total": "Total"
+      "total": "Total",
+      "could_not_load_data": "Error cargando datos. ",
+      "could_not_record_the_expense": "Error registrando gasto.",
+      "date": " · Fecha: {{value1}}"
     },
     "Historial": {
       "renting_pending": "Renting pendiente ⚠️",
@@ -1483,7 +1522,19 @@
       "equivalent_to": "Equivale a",
       "equivalent_to_2": "· equivale a",
       "parts": "Repuestos",
-      "pending_deductions": "Descuentos pendientes"
+      "pending_deductions": "Descuentos pendientes",
+      "of_sales": "{{value1}} % de lo vendido",
+      "purchase_must_be_at_least_0_001": "La compra debe equivaler al menos a 0,001 litros.",
+      "add_missing_details": "Completar datos",
+      "the_expense_generated_by_this_purchase_will": " También se anulará el gasto generado por esta compra.",
+      "dipstick_reading": "Nivel medido con varilla ({{value1}})",
+      "used_on_open_orders": "Usados en órdenes abiertas ({{value1}})",
+      "quantity_in": "Cantidad en {{value1}}",
+      "stock_volume": "{{reversal}}{{amount}} {{unit}} ({{liters}} L de stock)",
+      "reversal_of": "Reversión de ",
+      "container_volume": "Tarro · {{volume}}",
+      "cost_per": "Costo por {{unit}} (COP)",
+      "price_per": "Precio por {{unit}} (COP)"
     },
     "Kiosco": {
       "check_in_another_vehicle": "Registrar otro vehículo",
@@ -1504,7 +1555,8 @@
       "vehicle_self_check_in": "Auto-Registro de Vehículo",
       "invalid_link": "Enlace no válido",
       "could_not_check_the_license_plate_try_again": "Error verificando la placa. Intenta de nuevo.",
-      "could_not_load_workshop_information_check_the_link": "No se pudo cargar la información del taller. Verifica el enlace."
+      "could_not_load_workshop_information_check_the_link": "No se pudo cargar la información del taller. Verifica el enlace.",
+      "could_not_check_in_the_vehicle_try": "Error al registrar. Intenta de nuevo."
     },
     "Login": {
       "or": "o",
@@ -1518,7 +1570,12 @@
       "could_not_load_the_list_of_workshops": "No se pudo cargar la lista de empresas.",
       "select_a_workshop": "Selecciona un taller…",
       "last_used_on_this_device": "Último acceso en este dispositivo",
-      "branch_label": "Sucursal"
+      "branch_label": "Sucursal",
+      "could_not_request_the_code": "Error solicitando código.",
+      "could_not_request_the_recovery_code": "Error al solicitar el código de recuperación.",
+      "could_not_reset_the_password": "Error al restablecer la contraseña.",
+      "invalid_credentials": "Credenciales inválidas.",
+      "invalid_code": "Código inválido."
     },
     "NuevoIngreso": {
       "save_changes": "Guardar Cambios",
@@ -1542,7 +1599,14 @@
       "edit_vehicle": "Editar vehículo",
       "searching": "Buscando...",
       "could_not_reassign_the_vehicle_to_the_customer": "Error al reasignar el vehículo al cliente.",
-      "id_and_full_name_are_required": "El documento y el nombre completo no pueden quedar en blanco."
+      "id_and_full_name_are_required": "El documento y el nombre completo no pueden quedar en blanco.",
+      "radio": "Radio",
+      "you_are_changing_the_primary_identifier_license": "Estás modificando el identificador principal (Placa). Verifica que estás corrigiendo un error de digitación y no reemplazando la identidad de otro vehículo. ¿Deseas continuar?",
+      "could_not_update_the_vehicle": "Error al actualizar el vehículo",
+      "you_are_changing_the_primary_identifier_id": "Estás modificando el identificador principal (Documento). Verifica que estás corrigiendo un error de digitación y no reemplazando la identidad de otro cliente. ¿Deseas continuar?",
+      "the_id_belongs_to_assign_this_vehicle": "El documento está registrado al cliente {{value1}}. ¿Deseas asignar este vehículo al cliente {{value2}}?",
+      "could_not_update_the_customer": "Error al actualizar el cliente",
+      "could_not_process_check_in": "Error procesando el registro."
     },
     "Registro": {
       "to_open_the_dashboard_for": "para entrar al tablero de",
@@ -1556,12 +1620,15 @@
       "workshop_name": "Nombre de tu Taller",
       "sign_up_for_free_and_start_managing_your": "Regístrate gratis y comienza a gestionar en minutos.",
       "create_your_workshop": "Crea tu Taller",
-      "verify_code": "Validar Entrada"
+      "verify_code": "Validar Entrada",
+      "could_not_create_the_account": "No se pudo crear el registro.",
+      "invalid_code": "Código inválido."
     },
     "ReporteLiquidaciones": {
       "click_to_edit_the_percentage": "Clic para editar el porcentaje",
       "total_paid": "Total Liquidado",
-      "payment_date_is_required": "La fecha de pago es obligatoria."
+      "payment_date_is_required": "La fecha de pago es obligatoria.",
+      "could_not_load_commission_payments": "Error al cargar las liquidaciones."
     },
     "Reportes": {
       "profit": "Utilidad",
@@ -1717,7 +1784,31 @@
       "more_services_other": "Ver {{count}} servicios más",
       "reminder_services_one": "Enviar recordatorio ({{count}} servicio)",
       "reminder_services_other": "Enviar recordatorio ({{count}} servicios)",
-      "delivered_today": "Entregado hoy"
+      "delivered_today": "Entregado hoy",
+      "could_not_discard_the_review_request": "Error al descartar la reseña: ",
+      "could_not_discard_the_selected_review_requests": "Error al descartar las reseñas seleccionadas: ",
+      "could_not_update_the_customer": "Error al actualizar cliente: ",
+      "no_phone_number": "Sin teléfono",
+      "confirmed_4": "{{value1}} confirmadas",
+      "discard_review_count": "¿Descartar {{count}} solicitudes de reseña?",
+      "discard_reasons": {
+        "No tiene WhatsApp": "No tiene WhatsApp",
+        "Número equivocado o inactivo": "Número equivocado o inactivo",
+        "Cliente no desea ser contactado": "Cliente no desea ser contactado",
+        "Inconformidad o reclamo pendiente": "Inconformidad o reclamo pendiente",
+        "Vehículo de empresa / flota": "Vehículo de empresa / flota",
+        "Descarte masivo / No aplica": "Descarte masivo / No aplica"
+      },
+      "maintenance_aceite": "Cambio de Aceite",
+      "maintenance_frenos": "Revisión de Frenos",
+      "maintenance_aire": "Aire Acondicionado",
+      "maintenance_general": "Mantenimiento General",
+      "discard_review_description": "Esta orden se retirará de las reseñas pendientes porque no se va a solicitar.",
+      "discard_confirm": "Sí, descartar",
+      "go_back": "Volver",
+      "discard_reviews_description": "Estas órdenes se retirarán de las reseñas pendientes porque no se van a solicitar.",
+      "confirm_opt_out": "Confirmar baja",
+      "discard_confirm_count": "Sí, descartar ({{count}})"
     },
     "PublicAIChatbot": {
       "powered_by_ai": "· Powered by IA",
@@ -1751,14 +1842,22 @@
       "request_a_callback": "📞 Solicitar que me contacten",
       "a_phone_number_is_required": "El número de teléfono es obligatorio.",
       "consent_to_data_processing_is_required_to_continue": "Debes aceptar el tratamiento de datos para continuar.",
-      "sending": "Enviando..."
+      "sending": "Enviando...",
+      "chat_with": "Chat con {{value1}}",
+      "get_an_estimate_with": "Cotiza con {{value1}}",
+      "welcome": "¡Hola! 👋 Soy el Asesor Virtual de **{{workshop}}**.\n\n¿En qué problema del vehículo te puedo ayudar hoy? Cuéntame los síntomas y te daré una estimación de costos.\n[SUGERENCIA: ¿Cuánto cuesta un cambio de pastillas de freno?]\n[SUGERENCIA: ¿Cuánto vale un cambio de aceite para un Renault Sandero?]",
+      "connection_failed": "Error de conexión.",
+      "no_response": "No se recibió respuesta.",
+      "unavailable": "El asistente no está disponible en este momento. 😔\n\n{{contact}}",
+      "contact_phone": "Contáctanos directamente al **{{phone}}**."
     },
     "useSeguimientoCompartido": {
       "load_error": "No se pudo cargar el seguimiento compartido.",
       "action_error": "No se pudo completar la acción. Intenta de nuevo."
     },
     "ModalAsignarTecnicos": {
-      "could_not_load_technicians": "Error al cargar técnicos."
+      "could_not_load_technicians": "Error al cargar técnicos.",
+      "could_not_assign_technicians": "Error al asignar técnicos."
     },
     "FeedbackModal": {
       "send_feedback": "Enviar sugerencia",
@@ -1768,7 +1867,13 @@
       "tell_us_what_you_would_change_what_is": "Cuéntanos qué cambiarías, qué falla o qué te gusta.",
       "avoid_including_customer_details_such_as_license_plates": "No incluyas datos de clientes (placas, teléfonos, nombres).",
       "could_not_send_your_message_try_again_later": "No pudimos enviar tu mensaje. Intenta de nuevo más tarde.",
-      "send": "Enviar"
+      "send": "Enviar",
+      "idea": "Idea",
+      "idea_placeholder": "¿Qué te gustaría que hiciera el sistema?",
+      "problema": "Problema",
+      "problema_placeholder": "¿Qué falló o qué te hizo perder tiempo?",
+      "me_gusta": "Me gusta",
+      "me_gusta_placeholder": "¿Qué es lo que más te sirve?"
     },
     "KilometrajeEntrega": {
       "odometer_reading": "Kilometraje del tablero",
@@ -1777,6 +1882,35 @@
       "odometer_reading_2": "Kilometraje:",
       "recorded_at_check_in_the_reading_is_reported": "Registrado en la recepción. Se reporta a Renting por el cambio de aceite.",
       "deliver_vehicle": "Entregar vehículo"
+    },
+    "EvidenciasAvance": {
+      "for_this_update": " del avance"
+    },
+    "units": {
+      "tambor": "caneca",
+      "tambor_one": "caneca",
+      "tambor_other": "canecas",
+      "galón": "galón",
+      "galón_one": "galón",
+      "galón_other": "galones",
+      "cuarto": "cuarto",
+      "cuarto_one": "cuarto",
+      "cuarto_other": "cuartos",
+      "litro": "litro",
+      "litro_one": "litro",
+      "litro_other": "litros"
+    },
+    "checklist": {
+      "tiene_gato": "Gato",
+      "llanta_repuesto": "Llanta de repuesto",
+      "herramienta": "Herramienta",
+      "documentos": "Documentos",
+      "radio": "Radio"
+    },
+    "dialog": {
+      "confirm": "Confirmar",
+      "close": "Cerrar",
+      "cancel": "Cancelar"
     }
   }
 }

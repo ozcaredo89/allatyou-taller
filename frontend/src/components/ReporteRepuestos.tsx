@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { displayLocale } from '../i18n';
 import { mostrarCantidadInventario, type CapturaVolumen } from '../utils/volumenInventario';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -63,9 +63,9 @@ interface Props {
 }
 
 const dinero = (n: number) =>
-  new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n || 0);
+  new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n || 0);
 
-const fmtNum = (n: number) => new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 }).format(n || 0);
+const fmtNum = (n: number) => new Intl.NumberFormat(displayLocale(), { maximumFractionDigits: 2 }).format(n || 0);
 
 const fmtFecha = (s: string) => {
   const [y, m, d] = s.split('-');
@@ -211,7 +211,7 @@ const ReporteRepuestos: React.FC<Props> = ({ start, end, slug, disabled, filtros
               <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wider"><TrendingUp size={14} /> {appI18n.t("ui.ReporteRepuestos.parts_profit")}</div>
               <p className={`text-2xl font-bold mt-1 ${(resumen?.utilidad || 0) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{dinero(resumen?.utilidad || 0)}</p>
               <p className={`text-xs mt-0.5 font-semibold ${margenColor(resumen && resumen.lineasConCosto > 0 ? resumen.margenPct : null)}`}>
-                {resumen && resumen.lineasConCosto > 0 ? `Margen ${resumen.margenPct.toFixed(1)}%` : appI18n.t('ui.ReporteRepuestos.no_recorded_costs')}
+                {resumen && resumen.lineasConCosto > 0 ? appI18n.t("ui.ReporteRepuestos.margin_3", { value1: resumen.margenPct.toFixed(1) }) : appI18n.t('ui.ReporteRepuestos.no_recorded_costs')}
               </p>
             </div>
           </div>
@@ -395,7 +395,7 @@ const ReporteRepuestos: React.FC<Props> = ({ start, end, slug, disabled, filtros
                 {!search && lista.length > 20 && (
                   <div className="p-3 border-t border-slate-100 text-center">
                     <button onClick={() => setVerTodos((v) => !v)} className="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
-                      {verTodos ? appI18n.t('ui.ReporteRepuestos.show_only_the_top_20') : `Ver todos (${lista.length})`}
+                      {verTodos ? appI18n.t('ui.ReporteRepuestos.show_only_the_top_20') : appI18n.t("ui.ReporteRepuestos.view_all", { value1: lista.length })}
                     </button>
                   </div>
                 )}

@@ -1,9 +1,9 @@
-import appI18n, { displayLocale } from '../i18n';
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isAxiosError } from 'axios';
 import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
-import { aLitros, factorLitros, litrosPorTarro, mostrarCuartos, pluralVolumen, type UnidadVolumen } from '../utils/volumenInventario';
+import { aLitros, factorLitros, litrosPorTarro, mostrarCuartos, type UnidadVolumen } from '../utils/volumenInventario';
 import { bogotaToday } from '../utils/dateUtils';
 
 export interface ProductoInventario {
@@ -67,14 +67,14 @@ type Modal = { tipo: 'producto'; producto?: ProductoInventario }
 const campo = 'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2';
 const boton = 'rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-50 disabled:opacity-50';
 const principal = 'rounded-lg bg-indigo-600 px-3 py-2 font-medium text-white hover:bg-indigo-700 disabled:opacity-50';
-const numero = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 3 });
-const moneda = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 2 });
+const numero = (value: number) => new Intl.NumberFormat(displayLocale(), { maximumFractionDigits: 3 }).format(value);
+const moneda = (value: number) => new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', maximumFractionDigits: 2 }).format(value);
 const fecha = (date: Date) => new Intl.DateTimeFormat(displayLocale(), { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' }).format(date);
 const basesAceite: Record<string, string> = { mineral: 'Mineral', semisintetico: 'Semisintético', sintetico: 'Sintético' };
 
 function formatoMedicion(litros: number, unidad: UnidadVolumen) {
   const valor = Math.round(litros / factorLitros[unidad] * 1000) / 1000 || 0;
-  return `${numero.format(valor)} ${Math.abs(valor) === 1 ? unidad : pluralVolumen[unidad]}`;
+  return `${numero(valor)} ${appI18n.t(`ui.units.${unidad}`, { count: Math.abs(valor) })}`;
 }
 
 function precioPorUnidad(precioLitro: number, unidad: UnidadVolumen) {
@@ -115,12 +115,12 @@ function ResumenDeAceites() {
     {error ? <p role="alert">{error}</p> : !desde || !hasta || desde > hasta ? <p>{appI18n.t("ui.Inventario.select_a_valid_date_range")}</p>
       : !resumen ? <p role="status">{appI18n.t("ui.Inventario.loading_summary")}</p> : <>
         <div className="grid gap-2 sm:grid-cols-2">
-          <div className="rounded-lg bg-amber-50 p-3">{appI18n.t("ui.Inventario.inventory_loss")} <strong>{numero.format(Number(resumen.merma_cuartos))} {appI18n.t("ui.Inventario.quarts")}</strong><div className="text-sm">{resumen.merma_pct == null ? appI18n.t("ui.Inventario.no_sales_for_comparison") : `${numero.format(Number(resumen.merma_pct))} % de lo vendido`}</div></div>
-          <div className="rounded-lg bg-emerald-50 p-3">{appI18n.t("ui.Inventario.average_margin_per_oil_change")} <strong>{resumen.margen_promedio == null ? '—' : moneda.format(Number(resumen.margen_promedio))}</strong><div className="text-sm">{resumen.ordenes_con_costo} {appI18n.t("ui.Inventario.orders_with_complete_costs")}</div></div>
+          <div className="rounded-lg bg-amber-50 p-3">{appI18n.t("ui.Inventario.inventory_loss")} <strong>{numero(Number(resumen.merma_cuartos))} {appI18n.t("ui.Inventario.quarts")}</strong><div className="text-sm">{resumen.merma_pct == null ? appI18n.t("ui.Inventario.no_sales_for_comparison") : appI18n.t("ui.Inventario.of_sales", { value1: numero(Number(resumen.merma_pct)) })}</div></div>
+          <div className="rounded-lg bg-emerald-50 p-3">{appI18n.t("ui.Inventario.average_margin_per_oil_change")} <strong>{resumen.margen_promedio == null ? '—' : moneda(Number(resumen.margen_promedio))}</strong><div className="text-sm">{resumen.ordenes_con_costo} {appI18n.t("ui.Inventario.orders_with_complete_costs")}</div></div>
         </div>
         <table className="w-full text-left text-sm [&_td]:py-2 [&_th]:py-2">
           <thead><tr><th>{appI18n.t("ui.Inventario.viscosity")}</th><th>{appI18n.t("ui.Inventario.orders_quarts")}</th><th>{appI18n.t("ui.Inventario.counter_sales_quarts")}</th></tr></thead>
-          <tbody>{resumen.viscosidades.map(v => <tr key={v.viscosidad} className="border-t"><td>{v.viscosidad}</td><td>{numero.format(v.ordenes)}</td><td>{numero.format(v.mostrador)}</td></tr>)}</tbody>
+          <tbody>{resumen.viscosidades.map(v => <tr key={v.viscosidad} className="border-t"><td>{v.viscosidad}</td><td>{numero(v.ordenes)}</td><td>{numero(v.mostrador)}</td></tr>)}</tbody>
         </table>
       </>}
   </section>;
@@ -143,7 +143,7 @@ function Campo({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function mensaje(error: unknown) {
-  return isAxiosError(error) ? error.response?.data?.error || appI18n.t('ui.Inventario.access_error') : appI18n.t('ui.Inventario.access_error');
+  return isAxiosError(error) ? localizedApiError(error.response?.data?.error, appI18n.t('ui.Inventario.access_error')) : appI18n.t('ui.Inventario.access_error');
 }
 
 interface DescuentoPendiente {
@@ -184,8 +184,8 @@ function DescuentosPendientes() {
             <thead className="bg-slate-50"><tr><th>{appI18n.t("ui.Inventario.product")}</th><th>{appI18n.t("crm.estado_pendiente")}</th><th>{appI18n.t("ui.Inventario.stock_on_hand_2")}</th><th>{appI18n.t("ui.Inventario.order")}</th></tr></thead>
             <tbody className="divide-y divide-slate-100">{data.pendientes.map(pendiente => (
               <tr key={`${pendiente.ingreso_id}-${pendiente.linea_id}`}>
-                <td>{pendiente.producto}</td><td>{numero.format(pendiente.cantidad)}</td>
-                <td>{numero.format(pendiente.stock_actual)}</td>
+                <td>{pendiente.producto}</td><td>{numero(pendiente.cantidad)}</td>
+                <td>{numero(pendiente.stock_actual)}</td>
                 <td><Link className="font-medium text-indigo-700 underline" to={`/${slug}/checkout/${pendiente.ingreso_id}?edit=true`}>{appI18n.t("ui.Inventario.open_order")}</Link></td>
               </tr>
             ))}</tbody>
@@ -316,7 +316,7 @@ export default function Inventario() {
           : ventaGranel && presentacion !== 'tambor' ? aLitros(cantidadCapturada, presentacion) : cantidadCapturada;
         const costoCapturado = valor('costo_unitario') === '' ? undefined : importe('costo_unitario');
         if (compraGranel && cantidad <= 0) {
-          setErrorModal('La compra debe equivaler al menos a 0,001 litros.');
+          setErrorModal(appI18n.t("ui.Inventario.purchase_must_be_at_least_0_001"));
           return;
         }
         await api.post('/inventario/movimientos', {
@@ -402,8 +402,8 @@ export default function Inventario() {
                       <td>{fecha(new Date(m.created_at))}</td><td>{m.taller_inventario_items.nombre}<div className="text-xs text-slate-500">{m.taller_inventario_items.codigo}</div></td>
                       <td>{appI18n.t(`ui.Inventario.${m.tipo}`)}{m.anulado && <div className="text-xs text-slate-500">{appI18n.t("ui.Inventario.voided")}</div>}</td>
                       <td>{m.presentacion && m.cantidad_presentacion != null
-                        ? `${m.tipo === 'ANULACION' ? 'Reversión de ' : ''}${numero.format(m.cantidad_presentacion)} ${m.cantidad_presentacion === 1 ? m.presentacion : pluralVolumen[m.presentacion]} (${numero.format(m.cantidad)} L de stock)`
-                        : numero.format(m.cantidad)}</td><td>{moneda.format(m.costo_unitario)}</td><td>{m.precio_unitario === null ? '—' : moneda.format(m.precio_unitario)}</td>
+                        ? appI18n.t("ui.Inventario.stock_volume", { reversal: m.tipo === "ANULACION" ? appI18n.t("ui.Inventario.reversal_of") : "", amount: numero(m.cantidad_presentacion), unit: appI18n.t(`ui.units.${m.presentacion}`, { count: m.cantidad_presentacion }), liters: numero(m.cantidad) })
+                        : numero(m.cantidad)}</td><td>{moneda(m.costo_unitario)}</td><td>{m.precio_unitario === null ? '—' : moneda(m.precio_unitario)}</td>
                       <td><div>{m.usuario_email}</div><div className="text-xs text-slate-500">{[m.proveedor, m.factura_ref, m.notas, m.gasto_id && (m.anulado || m.tipo === 'ANULACION' ? appI18n.t('ui.Inventario.expense_voided') : appI18n.t('ui.Inventario.expense_linked'))].filter(Boolean).join(' · ')}</div></td>
                       <td>{!m.anulado && !['ANULACION', 'SALIDA_ORDEN'].includes(m.tipo) && <button className={boton} onClick={() => abrir({ tipo: 'ANULACION', movimiento: m })}>{appI18n.t("ui.Inventario.void")}</button>}</td>
                     </tr>
@@ -443,15 +443,15 @@ export default function Inventario() {
                 <tbody className="divide-y divide-slate-100">{visibles.map(item => (
                   <tr key={item.id}>
                     <td><div className="font-semibold">{item.nombre}</div><div className="text-xs text-slate-500">{[item.codigo, item.categoria, !item.activo && 'Inactivo'].filter(Boolean).join(' · ')}</div></td>
-                    {tab === 'Aceites' && <><td>{item.viscosidad || 'Completar datos'}</td><td>{basesAceite[item.base_aceite ?? ''] ?? '—'}</td><td>{item.marca || '—'}</td><td>{item.es_granel ? appI18n.t("ui.Inventario.bulk") : `Tarro · ${mostrarCuartos(item.contenido_litros ?? 0)}`}</td></>}
+                    {tab === 'Aceites' && <><td>{item.viscosidad || appI18n.t("ui.Inventario.add_missing_details")}</td><td>{basesAceite[item.base_aceite ?? ''] ?? '—'}</td><td>{item.marca || '—'}</td><td>{item.es_granel ? appI18n.t("ui.Inventario.bulk") : appI18n.t("ui.Inventario.container_volume", { volume: mostrarCuartos(item.contenido_litros ?? 0) })}</td></>}
                     <td className={stockCritico(item) ? 'font-semibold text-amber-800' : ''}>{item.tipo_producto === 'aceite' ? <>
                       <strong>{mostrarCuartos(item.es_granel ? item.stock_actual : item.stock_actual * litrosPorTarro(item.contenido_litros ?? 0))}</strong>
-                      <div className="text-xs text-slate-500">{numero.format((item.es_granel ? item.stock_actual : item.stock_actual * litrosPorTarro(item.contenido_litros ?? 0)) / factorLitros['galón'])} gal · {numero.format(item.es_granel ? item.stock_actual : item.stock_actual * (item.contenido_litros ?? 0))} L</div>
-                    </> : <>{numero.format(item.stock_actual)} {item.unidad}</>}
+                      <div className="text-xs text-slate-500">{numero((item.es_granel ? item.stock_actual : item.stock_actual * litrosPorTarro(item.contenido_litros ?? 0)) / factorLitros['galón'])} gal · {numero(item.es_granel ? item.stock_actual : item.stock_actual * (item.contenido_litros ?? 0))} L</div>
+                    </> : <>{numero(item.stock_actual)} {item.unidad}</>}
                       {!!item.es_granel && !!item.capacidad_envase && <NivelGranel stock={item.stock_actual} capacidad={item.capacidad_envase} />}
                     </td>
-                    <td>{item.es_granel ? mostrarCuartos(item.stock_comprometido) : numero.format(item.stock_comprometido)}</td><td>{item.es_granel ? mostrarCuartos(item.stock_minimo) : numero.format(item.stock_minimo)}</td>
-                    <td>{moneda.format(item.costo_promedio)}</td><td>{moneda.format(item.precio_venta)}</td>
+                    <td>{item.es_granel ? mostrarCuartos(item.stock_comprometido) : numero(item.stock_comprometido)}</td><td>{item.es_granel ? mostrarCuartos(item.stock_minimo) : numero(item.stock_minimo)}</td>
+                    <td>{moneda(item.costo_promedio)}</td><td>{moneda(item.precio_venta)}</td>
                     <td><div className="flex flex-wrap gap-2">
                       <button className={boton} onClick={() => abrir({ tipo: 'producto', producto: item })}>{appI18n.t("ui.Inventario.edit")}</button>
                       {item.activo && <button className={boton} onClick={() => abrir({ tipo: 'ENTRADA', producto: item })}>{appI18n.t("ui.Inventario.purchase")}</button>}
@@ -501,27 +501,27 @@ export default function Inventario() {
           </> : <>
             {modal.tipo === 'ANULACION' ? (
               <p>{appI18n.t("ui.Inventario.a_reversing_movement_will_be_recorded_for")} {modal.movimiento.taller_inventario_items.nombre}.
-                {modal.movimiento.gasto_id && ' También se anulará el gasto generado por esta compra.'}</p>
+                {modal.movimiento.gasto_id && appI18n.t("ui.Inventario.the_expense_generated_by_this_purchase_will")}</p>
             ) : modal.tipo === 'MEDICION' ? <>
-              <p>{modal.producto.nombre} {appI18n.t("ui.Inventario.recorded_stock")} <strong>{formatoMedicion(modal.producto.stock_actual, unidadMedicion)}</strong> <span className="text-sm text-slate-500">({numero.format(modal.producto.stock_actual)} L)</span></p>
+              <p>{modal.producto.nombre} {appI18n.t("ui.Inventario.recorded_stock")} <strong>{formatoMedicion(modal.producto.stock_actual, unidadMedicion)}</strong> <span className="text-sm text-slate-500">({numero(modal.producto.stock_actual)} L)</span></p>
               <Campo label={appI18n.t("ui.Inventario.measurement_unit")}><select className={campo} value={unidadMedicion} onChange={e => {
                 const unidad = e.target.value as UnidadVolumen;
                 const convertir = (valor: string) => valor === '' ? '' : String(Number((Number(valor) * factorLitros[unidadMedicion] / factorLitros[unidad]).toFixed(6)));
                 setMedido(convertir(medido)); setDespachado(convertir(despachado)); setUnidadMedicion(unidad);
               }}><option value="cuarto">{appI18n.t("ui.Inventario.quarts_2")}</option><option value="galón">{appI18n.t("ui.Inventario.gallons")}</option><option value="litro">{appI18n.t("ui.Inventario.liters_advanced")}</option></select></Campo>
-              <Campo label={`Nivel medido con varilla (${pluralVolumen[unidadMedicion]})`}><input required className={campo} type="number" min="0" step="any" value={medido} onChange={e => setMedido(e.target.value)} /></Campo>
+              <Campo label={appI18n.t("ui.Inventario.dipstick_reading", { value1: appI18n.t(`ui.units.${unidadMedicion}`, { count: 2 }) })}><input required className={campo} type="number" min="0" step="any" value={medido} onChange={e => setMedido(e.target.value)} /></Campo>
               {porDescontar > 0 && <>
-                <p className="text-sm text-amber-900">{appI18n.t("ui.Inventario.pending_deduction_on_open_orders")} {formatoMedicion(abierto, unidadMedicion)} <span className="text-slate-500">({numero.format(abierto)} L)</span>.</p>
-                {pendienteEntregado > 0 && <p className="text-sm font-medium">{appI18n.t("ui.Inventario.pending_deliveries_included")} {formatoMedicion(pendienteEntregado, unidadMedicion)} <span className="text-slate-500">({numero.format(pendienteEntregado)} L)</span>.</p>}
-                {abierto > 0 && <Campo label={`Usados en órdenes abiertas (${pluralVolumen[unidadMedicion]})`}><input required className={campo} type="number" min="0" max={(abierto + 0.000499) / factorLitros[unidadMedicion]} step="any" value={despachado} onChange={e => setDespachado(e.target.value)} /></Campo>}
+                <p className="text-sm text-amber-900">{appI18n.t("ui.Inventario.pending_deduction_on_open_orders")} {formatoMedicion(abierto, unidadMedicion)} <span className="text-slate-500">({numero(abierto)} L)</span>.</p>
+                {pendienteEntregado > 0 && <p className="text-sm font-medium">{appI18n.t("ui.Inventario.pending_deliveries_included")} {formatoMedicion(pendienteEntregado, unidadMedicion)} <span className="text-slate-500">({numero(pendienteEntregado)} L)</span>.</p>}
+                {abierto > 0 && <Campo label={appI18n.t("ui.Inventario.used_on_open_orders", { value1: appI18n.t(`ui.units.${unidadMedicion}`, { count: 2 }) })}><input required className={campo} type="number" min="0" max={(abierto + 0.000499) / factorLitros[unidadMedicion]} step="any" value={despachado} onChange={e => setDespachado(e.target.value)} /></Campo>}
                 <p className="text-xs text-slate-600">{appI18n.t("ui.Inventario.enter_only_what_has_already_been_used_on")}</p>
               </>}
-              {variacion !== null && <p role="status" className="text-sm">{appI18n.t("ui.Inventario.adjustment_to_record")} {variacion > 0 ? '+' : ''}{formatoMedicion(variacion, unidadMedicion)} <span className="text-slate-500">({numero.format(variacion)} L)</span>
-                {' · '}{modal.producto.stock_actual > 0 ? `${numero.format(100 * variacion / modal.producto.stock_actual)} %` : appI18n.t("ui.Inventario.no_baseline_for_calculating_the_percentage")}</p>}
+              {variacion !== null && <p role="status" className="text-sm">{appI18n.t("ui.Inventario.adjustment_to_record")} {variacion > 0 ? '+' : ''}{formatoMedicion(variacion, unidadMedicion)} <span className="text-slate-500">({numero(variacion)} L)</span>
+                {' · '}{modal.producto.stock_actual > 0 ? `${numero(100 * variacion / modal.producto.stock_actual)} %` : appI18n.t("ui.Inventario.no_baseline_for_calculating_the_percentage")}</p>}
             </> : <>
               <p>{modal.producto.nombre} {appI18n.t("ui.Inventario.stock_on_hand")} {ventaGranel
-                ? <>{formatoMedicion(modal.producto.stock_actual, unidadVenta)} <span className="text-sm text-slate-500">({numero.format(modal.producto.stock_actual)} L)</span></>
-                : `${numero.format(modal.producto.stock_actual)} ${modal.producto.unidad}`}</p>
+                ? <>{formatoMedicion(modal.producto.stock_actual, unidadVenta)} <span className="text-sm text-slate-500">({numero(modal.producto.stock_actual)} L)</span></>
+                : `${numero(modal.producto.stock_actual)} ${modal.producto.unidad}`}</p>
               {compraGranel && <Campo label={appI18n.t("ui.Inventario.purchase_packaging")}><select className={campo} value={presentacion} onChange={e => setPresentacion(e.target.value as typeof presentacion)}>
                 <option value="tambor">{appI18n.t("ui.Inventario.drum_2")}</option><option value="galón">{appI18n.t("ui.Inventario.gallon")}</option><option value="cuarto">{appI18n.t("ui.Inventario.quart")}</option><option value="litro">{appI18n.t("ui.Inventario.liter_advanced")}</option>
               </select></Campo>}
@@ -531,11 +531,11 @@ export default function Inventario() {
               }}>
                 <option value="cuarto">{appI18n.t("ui.Inventario.quart")}</option><option value="galón">{appI18n.t("ui.Inventario.gallon")}</option><option value="litro">{appI18n.t("ui.Inventario.liter_advanced")}</option>
               </select></Campo>}
-              <Campo label={modal.tipo === 'AJUSTE' ? appI18n.t("ui.Inventario.adjustment_quantity") : compraGranel || ventaGranel ? `Cantidad en ${pluralVolumen[presentacion]}` : appI18n.t("ui.Inventario.quantity")}>
+              <Campo label={modal.tipo === 'AJUSTE' ? appI18n.t("ui.Inventario.adjustment_quantity") : compraGranel || ventaGranel ? appI18n.t("ui.Inventario.quantity_in", { value1: appI18n.t(`ui.units.${presentacion}`, { count: 2 }) }) : appI18n.t("ui.Inventario.quantity")}>
                 <input required className={campo} name="cantidad" type="number" step="0.001" min={modal.tipo === 'AJUSTE' ? undefined : '0.001'} value={compraGranel || ventaGranel ? cantidadCompra : undefined} onChange={compraGranel || ventaGranel ? e => setCantidadCompra(e.target.value) : undefined} />
               </Campo>
-              {compraGranel && <p role="status" className="text-sm font-medium">{appI18n.t("ui.Inventario.equivalent_to")} {mostrarCuartos(litrosCompra)} · {numero.format(litrosCompra / factorLitros['galón'])} gal · {numero.format(litrosCompra)} L</p>}
-              {modal.tipo !== 'SALIDA_VENTA' && <Campo label={modal.tipo === 'AJUSTE' ? appI18n.t("ui.Inventario.increase_unit_cost") : compraGranel ? `Costo por ${presentacion === 'tambor' ? 'caneca' : presentacion} (COP)` : appI18n.t("ui.Inventario.invoice_unit_cost")}>
+              {compraGranel && <p role="status" className="text-sm font-medium">{appI18n.t("ui.Inventario.equivalent_to")} {mostrarCuartos(litrosCompra)} · {numero(litrosCompra / factorLitros['galón'])} gal · {numero(litrosCompra)} L</p>}
+              {modal.tipo !== 'SALIDA_VENTA' && <Campo label={modal.tipo === 'AJUSTE' ? appI18n.t("ui.Inventario.increase_unit_cost") : compraGranel ? appI18n.t("ui.Inventario.cost_per", { unit: appI18n.t(`ui.units.${presentacion}`) }) : appI18n.t("ui.Inventario.invoice_unit_cost")}>
                 <input required={modal.tipo === 'ENTRADA'} className={campo} name="costo_unitario" type="number" min="0" step="0.000001" />
               </Campo>}
               {modal.tipo === 'ENTRADA' && <>
@@ -543,8 +543,8 @@ export default function Inventario() {
                 <label className="flex items-center gap-2"><input name="registrar_gasto" type="checkbox" /> {appI18n.t("ui.Inventario.record_as_a_parts_expense")}</label>
               </>}
               {modal.tipo === 'SALIDA_VENTA' && (ventaGranel ? <>
-                <Campo label={`Precio por ${unidadVenta} (COP)`}><input required className={campo} name="precio_unitario" type="number" min="0" step="0.01" value={precioVenta} onChange={e => setPrecioVenta(e.target.value)} /></Campo>
-                <p role="status" className="rounded-lg bg-indigo-50 p-3 font-semibold">{appI18n.t("ui.ReportePostmortem.total")} {moneda.format(totalVenta)} {appI18n.t("ui.Inventario.equivalent_to_2")} {numero.format(litrosVenta)} L</p>
+                <Campo label={appI18n.t("ui.Inventario.price_per", { unit: appI18n.t(`ui.units.${unidadVenta}`) })}><input required className={campo} name="precio_unitario" type="number" min="0" step="0.01" value={precioVenta} onChange={e => setPrecioVenta(e.target.value)} /></Campo>
+                <p role="status" className="rounded-lg bg-indigo-50 p-3 font-semibold">{appI18n.t("ui.ReportePostmortem.total")} {moneda(totalVenta)} {appI18n.t("ui.Inventario.equivalent_to_2")} {numero(litrosVenta)} L</p>
               </> : <Campo label={appI18n.t("ui.Inventario.unit_price_cop")}><input required className={campo} name="precio_unitario" type="number" min="0" step="0.01" defaultValue={modal.producto.precio_venta} /></Campo>)}
               {modal.tipo !== 'AJUSTE' && <Campo label={appI18n.t("ui.Inventario.invoice_reference")}><input className={campo} name="factura_ref" /></Campo>}
             </>}

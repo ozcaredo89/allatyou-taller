@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -93,7 +93,7 @@ const Login: React.FC = () => {
     try {
       await api.post('/auth/request-otp', { empresa_id: empresa.id });
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error solicitando código.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.could_not_request_the_code")));
     } finally {
       setLoading(false);
     }
@@ -108,7 +108,7 @@ const Login: React.FC = () => {
       await api.post('/auth/request-otp', { empresa_id: selectedEmpresa.id });
       setLoginMode('otp');
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error solicitando código.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.could_not_request_the_code")));
     } finally {
       setLoading(false);
     }
@@ -140,7 +140,7 @@ const Login: React.FC = () => {
       setResetStep(2);
       setResendCooldown(60);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error al solicitar el código de recuperación.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.could_not_request_the_recovery_code")));
     } finally {
       setLoading(false);
     }
@@ -182,7 +182,7 @@ const Login: React.FC = () => {
         setPassword('');
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error al restablecer la contraseña.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.could_not_reset_the_password")));
     } finally {
       setLoading(false);
     }
@@ -199,7 +199,7 @@ const Login: React.FC = () => {
       saveLastEmpresaId(selectedEmpresa.id);
       navigate(`/${result.slug}`);
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Credenciales inválidas.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.invalid_credentials")));
     } finally {
       setLoading(false);
     }
@@ -224,7 +224,7 @@ const Login: React.FC = () => {
         navigate(`/${data.empresa.slug}`);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Código inválido.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.invalid_code")));
     } finally {
       setLoading(false);
     }

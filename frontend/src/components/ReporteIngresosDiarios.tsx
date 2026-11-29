@@ -1,4 +1,4 @@
-import appI18n, { displayLocale } from "../i18n";
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -31,13 +31,13 @@ interface IngresoDia {
   hora: string;
 }
 
-const ESTADOS: Record<string, { label: string; cls: string }> = {
-  recepcion: { label: 'Recepción', cls: 'bg-slate-100 text-slate-700' },
-  diagnostico: { label: 'Diagnóstico', cls: 'bg-sky-50 text-sky-700' },
-  cotizacion: { label: 'Cotización', cls: 'bg-violet-50 text-violet-700' },
-  esperando_aprobacion: { label: 'Esp. aprobación', cls: 'bg-amber-50 text-amber-700' },
-  en_reparacion: { label: 'En reparación', cls: 'bg-indigo-50 text-indigo-700' },
-  entregado: { label: 'Entregado', cls: 'bg-emerald-50 text-emerald-700' }
+const ESTADOS: Record<string, { cls: string }> = {
+  recepcion: { cls: 'bg-slate-100 text-slate-700' },
+  diagnostico: { cls: 'bg-sky-50 text-sky-700' },
+  cotizacion: { cls: 'bg-violet-50 text-violet-700' },
+  esperando_aprobacion: { cls: 'bg-amber-50 text-amber-700' },
+  en_reparacion: { cls: 'bg-indigo-50 text-indigo-700' },
+  entregado: { cls: 'bg-emerald-50 text-emerald-700' }
 };
 
 interface IngresosDiariosResponse {
@@ -79,7 +79,7 @@ const ReporteIngresosDiarios: React.FC<ReporteIngresosDiariosProps> = ({ startDa
         setDiaIdx(ultimo);
       } catch (err: any) {
         if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
-        setError(err?.response?.data?.error || appI18n.t('ui.ReporteIngresosDiarios.could_not_load_the_daily_check_in_report'));
+        setError(localizedApiError(err?.response?.data?.error, appI18n.t('ui.ReporteIngresosDiarios.could_not_load_the_daily_check_in_report')));
       } finally {
         setLoading(false);
       }
@@ -284,7 +284,7 @@ const ReporteIngresosDiarios: React.FC<ReporteIngresosDiariosProps> = ({ startDa
                 <div className="text-center min-w-0">
                   <p className="text-sm font-bold text-slate-900">{shortWeekday.format(new Date(diaSel.fecha))} {shortDate.format(new Date(diaSel.fecha))}</p>
                   <p className="text-xs text-slate-500">
-                    {diaSel.cantidad === 1 ? appI18n.t("ui.ReporteIngresosDiarios.1_vehicle") : `${diaSel.cantidad} vehículos`}
+                    {diaSel.cantidad === 1 ? appI18n.t("ui.ReporteIngresosDiarios.1_vehicle") : appI18n.t("ui.ReporteIngresosDiarios.vehicles", { value1: diaSel.cantidad })}
                   </p>
                 </div>
                 <button
@@ -303,7 +303,7 @@ const ReporteIngresosDiarios: React.FC<ReporteIngresosDiariosProps> = ({ startDa
               ) : (
                 <ul className="mt-2 divide-y divide-slate-100 max-h-72 overflow-y-auto">
                   {ingresosDia.map((ing) => {
-                    const est = ESTADOS[ing.estado] || { label: ing.estado, cls: 'bg-slate-100 text-slate-700' };
+                    const est = ESTADOS[ing.estado] || { cls: 'bg-slate-100 text-slate-700' };
                     return (
                       <li key={ing.id}>
                         <Link
@@ -315,7 +315,7 @@ const ReporteIngresosDiarios: React.FC<ReporteIngresosDiariosProps> = ({ startDa
                             {ing.vehiculo || '—'} · {ing.hora}
                           </span>
                           <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 ${est.cls}`}>
-                            {est.label}
+                            {appI18n.t(`estado.${ing.estado}`, { defaultValue: ing.estado })}
                           </span>
                           <ChevronRight size={16} className="text-slate-400 shrink-0" />
                         </Link>

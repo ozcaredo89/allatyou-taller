@@ -1,4 +1,5 @@
-import appI18n, { displayLocale } from '../i18n';
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
+import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Target, Search, Phone, Loader2, MessageCircle,
@@ -201,6 +202,7 @@ export function construirMensajeResena(
 // ─── Componente Principal ─────────────────────────────────────────────────────
 
 const CRM: React.FC = () => {
+  const { ask, dialog } = useLocalizedDialog();
   const { empresaNombre } = useAuth();
 
   const [tab, setTab] = useState<Tab>('resenas');
@@ -400,7 +402,7 @@ const CRM: React.FC = () => {
       cargarStats();
     } catch (e: any) {
       console.error('[CRM] Error descartando reseña:', e);
-      alert('Error al descartar la reseña: ' + (e.response?.data?.error || e.message));
+      void ask(localizedApiError(e.response?.data?.error, appI18n.t("ui.CRM.could_not_discard_the_review_request")), false);
     } finally {
       setModalLoading(false);
       setUpdatingId(null);
@@ -472,7 +474,7 @@ const CRM: React.FC = () => {
       cargarStats();
     } catch (e: any) {
       console.error('[CRM] Error al descartar reseñas en lote:', e);
-      alert('Error al descartar las reseñas seleccionadas: ' + (e.response?.data?.error || e.message));
+      void ask(localizedApiError(e.response?.data?.error, appI18n.t("ui.CRM.could_not_discard_the_selected_review_requests")), false);
     } finally {
       setBulkLoading(false);
     }
@@ -493,7 +495,7 @@ const CRM: React.FC = () => {
       setClienteANoContactar(null);
     } catch (e: any) {
       console.error('[CRM] Error actualizando no contactar:', e);
-      alert('Error al actualizar cliente: ' + (e.response?.data?.error || e.message));
+      void ask(localizedApiError(e.response?.data?.error, appI18n.t("ui.CRM.could_not_update_the_customer")), false);
     } finally {
       setModalLoading(false);
     }
@@ -557,6 +559,7 @@ const CRM: React.FC = () => {
   if (loading) {
     return (
       <div className="flex justify-center py-20">
+      {dialog}
         <Loader2 className="animate-spin text-indigo-500 w-10 h-10" />
       </div>
     );
@@ -684,9 +687,9 @@ const CRM: React.FC = () => {
         loading={modalLoading}
         tipo="danger"
         title={appI18n.t("ui.CRM.discard_review_request_2")}
-        description="Esta orden se retirará de las reseñas pendientes porque no se va a solicitar."
-        confirmText="Sí, descartar"
-        cancelText="Volver"
+        description={appI18n.t("ui.CRM.discard_review_description")}
+        confirmText={appI18n.t("ui.CRM.discard_confirm")}
+        cancelText={appI18n.t("ui.CRM.go_back")}
       >
         {ingresoADescartar && (
           <div className="space-y-3.5 my-2">
@@ -698,7 +701,7 @@ const CRM: React.FC = () => {
                     {ingresoADescartar.taller_vehiculos.taller_clientes.nombre_completo}
                   </p>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    {ingresoADescartar.taller_vehiculos.taller_clientes.telefono || 'Sin teléfono'}
+                    {ingresoADescartar.taller_vehiculos.taller_clientes.telefono || appI18n.t("ui.CRM.no_phone_number")}
                   </p>
                 </div>
                 <span className="font-mono font-black text-slate-900 text-sm tracking-widest bg-white border border-slate-200 px-3 py-1 rounded-xl shadow-xs">
@@ -737,7 +740,7 @@ const CRM: React.FC = () => {
                           : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-800'
                       }`}
                     >
-                      {opcion}
+                      {appI18n.t(`ui.CRM.discard_reasons.${opcion}`, { defaultValue: opcion })}
                     </button>
                   );
                 })}
@@ -773,10 +776,10 @@ const CRM: React.FC = () => {
         onConfirm={handleConfirmarBulkDescarte}
         loading={bulkLoading}
         tipo="danger"
-        title={`¿Descartar ${selectedIds.size} solicitudes de reseña?`}
-        description="Estas órdenes se retirarán de las reseñas pendientes porque no se van a solicitar."
-        confirmText={`Sí, descartar (${selectedIds.size})`}
-        cancelText="Volver"
+        title={appI18n.t("ui.CRM.discard_review_count", { count: selectedIds.size })}
+        description={appI18n.t("ui.CRM.discard_reviews_description")}
+        confirmText={appI18n.t("ui.CRM.discard_confirm_count", { count: selectedIds.size })}
+        cancelText={appI18n.t("ui.CRM.go_back")}
       >
         <div className="space-y-3.5 my-2">
           {/* Resumen de órdenes seleccionadas */}
@@ -824,7 +827,7 @@ const CRM: React.FC = () => {
                         : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-800'
                     }`}
                   >
-                    {opcion}
+                    {appI18n.t(`ui.CRM.discard_reasons.${opcion}`, { defaultValue: opcion })}
                   </button>
                 );
               })}
@@ -863,8 +866,8 @@ const CRM: React.FC = () => {
             </span>
           ) : undefined
         }
-        confirmText="Confirmar baja"
-        cancelText="Cancelar"
+        confirmText={appI18n.t("ui.CRM.confirm_opt_out")}
+        cancelText={appI18n.t("ui.CRM.cancel")}
       />
 
       {/* ── Modal Config ─────────────────────────────────────────────────────── */}
@@ -1066,7 +1069,7 @@ const ResenasHistorialDiario: React.FC<{ stats: ResenasStats | null; loading: bo
                     <div
                       className="w-full bg-emerald-500 transition-all"
                       style={{ height: `${alturaConfirmadasPct}%` }}
-                      title={`${dia.confirmadas} confirmadas`}
+                      title={appI18n.t("ui.CRM.confirmed_4", { value1: dia.confirmadas })}
                     />
                   )}
                 </div>
@@ -1441,7 +1444,7 @@ const TarjetaResena: React.FC<TarjetaResenaProps> = ({
           <div>
             <h3 className="font-bold text-slate-800">{cliente.nombre_completo}</h3>
             <p className="text-slate-500 text-xs flex items-center gap-1 mt-0.5">
-              <Phone size={12} /> {cliente.telefono || 'Sin teléfono'}
+              <Phone size={12} /> {cliente.telefono || appI18n.t("ui.CRM.no_phone_number")}
             </p>
           </div>
         </div>
@@ -1583,7 +1586,7 @@ const TarjetaResena: React.FC<TarjetaResenaProps> = ({
                 <AlertCircle size={12} /> {appI18n.t("ui.CRM.reason_for_discarding")}
               </p>
               <p className="text-xs text-amber-900 mt-0.5 font-medium leading-snug">
-                {ingreso.resena_descarte_motivo}
+                {appI18n.t(`ui.CRM.discard_reasons.${ingreso.resena_descarte_motivo}`, { defaultValue: ingreso.resena_descarte_motivo })}
               </p>
             </div>
           ) : (
@@ -1705,7 +1708,7 @@ const TarjetaRetencion: React.FC<TarjetaRetencionProps> = ({
         <div>
           <h3 className="font-bold text-slate-800">{prospecto.cliente_nombre}</h3>
           <p className="text-slate-500 text-xs flex items-center gap-1 mt-0.5">
-            <Phone size={12} /> {prospecto.cliente_telefono || 'Sin teléfono'}
+            <Phone size={12} /> {prospecto.cliente_telefono || appI18n.t("ui.CRM.no_phone_number")}
           </p>
         </div>
         <span className="font-black text-slate-800 text-sm tracking-widest bg-slate-100 px-2 py-1 rounded-lg">
@@ -1724,7 +1727,7 @@ const TarjetaRetencion: React.FC<TarjetaRetencionProps> = ({
           <div key={s.categoria} className="bg-slate-50 rounded-xl p-3 border border-slate-100">
             <div className="flex justify-between items-center mb-1">
               <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${categoriaBadgeColor[s.categoria] || categoriaBadgeColor.general}`}>
-                {categoriaLabel[s.categoria] || s.categoria}
+                {appI18n.t(`ui.CRM.maintenance_${s.categoria}`, { defaultValue: categoriaLabel[s.categoria] || s.categoria })}
               </span>
               {s.is_vencido
                 ? <span className="text-xs font-bold text-red-600">{appI18n.t("ui.CRM.overdue")}</span>

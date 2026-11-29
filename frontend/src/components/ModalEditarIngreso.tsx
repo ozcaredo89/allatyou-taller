@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useState, useEffect } from 'react';
 import { 
   X, 
@@ -28,17 +28,17 @@ interface Props {
 }
 
 const CHECKLIST_ITEMS = [
-  { id: 'tiene_gato', label: 'Gato', en_label: 'Jack' },
-  { id: 'llanta_repuesto', label: 'Llanta de repuesto', en_label: 'Spare Tire' },
-  { id: 'herramienta', label: 'Herramienta', en_label: 'Tools' },
-  { id: 'radio', label: 'Radio', en_label: 'Radio' },
-  { id: 'documentos', label: 'Documentos', en_label: 'Documents' },
+  { id: 'tiene_gato' },
+  { id: 'llanta_repuesto' },
+  { id: 'herramienta' },
+  { id: 'radio' },
+  { id: 'documentos' },
 ];
 
 const NIVELES_GASOLINA = ['Reserva', '1/4', '1/2', '3/4', 'Lleno'];
 
 export const ModalEditarIngreso: React.FC<Props> = ({ ingresoId, onClose, onSuccess }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -116,7 +116,7 @@ export const ModalEditarIngreso: React.FC<Props> = ({ ingresoId, onClose, onSucc
         }
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error al cargar los datos de la entrada.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.ModalEditarIngreso.could_not_load_check_in_details")));
     } finally {
       setLoading(false);
     }
@@ -186,7 +186,7 @@ export const ModalEditarIngreso: React.FC<Props> = ({ ingresoId, onClose, onSucc
       }, 350);
     } catch (err: any) {
       console.error('[ModalEditarIngreso] Error:', err);
-      setError(err.response?.data?.error || t('editar_ingreso.error_guardar', 'Error al guardar los cambios.'));
+      setError(localizedApiError(err.response?.data?.error, t('editar_ingreso.error_guardar', 'Error al guardar los cambios.')));
     } finally {
       setSaving(false);
     }
@@ -361,7 +361,7 @@ export const ModalEditarIngreso: React.FC<Props> = ({ ingresoId, onClose, onSucc
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {CHECKLIST_ITEMS.map((item) => {
                     const isChecked = !!checklist[item.id];
-                    const label = i18n.language === 'en' ? item.en_label : item.label;
+                    const label = t(`ui.checklist.${item.id}`);
                     return (
                       <button
                         key={item.id}

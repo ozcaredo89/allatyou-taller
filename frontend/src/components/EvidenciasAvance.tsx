@@ -75,7 +75,7 @@ function Archivo({ evidencia, ingresoId, token, numero }: {
       {actual?.url ? (
         video ? <video src={actual.url} controls playsInline aria-label={etiqueta} className="w-full rounded-lg" />
           : <a href={actual.url} target="_blank" rel="noreferrer">
-            <img src={actual.url} alt={etiqueta + ' del avance'} className="max-h-80 w-full rounded-lg object-contain" />
+            <img src={actual.url} alt={etiqueta + appI18n.t("ui.EvidenciasAvance.for_this_update")} className="max-h-80 w-full rounded-lg object-contain" />
           </a>
       ) : intento && !actual ? (
         <p role="status" className="p-3 text-sm text-slate-600">{appI18n.t("ui.ReporteRepuestos.loading")} {etiqueta.toLowerCase()}…</p>

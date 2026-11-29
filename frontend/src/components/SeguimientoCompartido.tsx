@@ -1,3 +1,4 @@
+import { useLocalizedDialog } from './useLocalizedDialog';
 import appI18n, { displayLocale } from '../i18n';
 import { useState } from 'react';
 import type { useSeguimientoCompartido } from './useSeguimientoCompartido';
@@ -6,11 +7,13 @@ type Seguimiento = ReturnType<typeof useSeguimientoCompartido>;
 const accion = 'rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-800 disabled:opacity-50';
 
 export function CompartirSeguimiento({ seguimiento }: { seguimiento: Seguimiento }) {
+  const { ask, dialog } = useLocalizedDialog();
   const { enlace, cargando, ocupado, error, copiado } = seguimiento;
   const url = enlace ? new URL('/seguimiento/visita#' + enlace.token, window.location.origin).href : '';
 
   return (
     <section className="mb-5 space-y-2 rounded-xl border border-slate-200 p-3">
+      {dialog}
       <h3 className="font-semibold">{appI18n.t("ui.SeguimientoCompartido.customer_tracking")}</h3>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {cargando ? <p role="status" className="text-sm">{appI18n.t("ui.SeguimientoCompartido.loading_link")}</p> : (
@@ -36,13 +39,13 @@ export function CompartirSeguimiento({ seguimiento }: { seguimiento: Seguimiento
                 </a>
               </>
             )}
-            <button type="button" className={accion} disabled={ocupado} onClick={() => {
-              if (!enlace || window.confirm('¿Generar otro enlace? El enlace anterior dejará de funcionar.')) {
+            <button type="button" className={accion} disabled={ocupado} onClick={async () => {
+              if (!enlace || await ask(appI18n.t("ui.SeguimientoCompartido.generate_another_link_the_previous_link_will"))) {
                 void seguimiento.generar();
               }
             }}>{enlace ? appI18n.t("ui.SeguimientoCompartido.new_link") : appI18n.t("ui.SeguimientoCompartido.generate")}</button>
-            {enlace && <button type="button" className={accion} disabled={ocupado} onClick={() => {
-              if (window.confirm('¿Revocar el enlace del cliente?')) void seguimiento.revocar();
+            {enlace && <button type="button" className={accion} disabled={ocupado} onClick={async () => {
+              if (await ask(appI18n.t("ui.SeguimientoCompartido.revoke_the_customer_link"))) void seguimiento.revocar();
             }}>{appI18n.t("ui.SeguimientoCompartido.revoke_link")}</button>}
           </div>
         </>

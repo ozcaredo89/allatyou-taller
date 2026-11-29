@@ -17,6 +17,8 @@
 7. **Frontend:** llamadas por `src/services/api.ts` (inyecta JWT, maneja 401/403); sesión con `useAuth()`, no `localStorage` directo. Rutas bajo `/:slug/*` en `src/App.tsx`.
 8. **Estados de ingreso:** `recepcion → diagnostico → cotizacion → esperando_aprobacion → en_reparacion → entregado` / `cancelado`. Cada cambio registra en `taller_ingresos_tiempos` y `taller_ingresos_bitacora`; las comisiones se recalculan en `entregado`. Todo en `updateIngreso`.
 
+9. **i18n:** usa `t('clave')` para todo texto de interfaz, con claves en ambos catálogos. Ejecuta `npm run check:i18n` y verifica el flujo en ES y EN. Consulta [el spec de i18n](docs/specs/i18n.md).
+
 ## Mapa: dónde vive cada cosa
 
 Rutas en `backend/src/routes/<x>.routes.ts`, lógica en `backend/src/controllers/<x>.controller.ts`, montadas en `backend/src/index.ts` como `/api/<x>`.

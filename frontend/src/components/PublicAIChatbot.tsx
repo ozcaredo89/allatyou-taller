@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { generarLinkWhatsApp } from '../utils/whatsapp';
@@ -288,7 +288,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       setMensajes([{
         role: 'model',
         parts: [{
-          text: `¡Hola! 👋 Soy el Asesor Virtual de **${workshopName}**.\n\n¿En qué problema del vehículo te puedo ayudar hoy? Cuéntame los síntomas y te daré una estimación de costos.\n[SUGERENCIA: ¿Cuánto cuesta un cambio de pastillas de freno?]\n[SUGERENCIA: ¿Cuánto vale un cambio de aceite para un Renault Sandero?]`,
+          text: appI18n.t('ui.PublicAIChatbot.welcome', { workshop: workshopName }),
         }],
         timestamp: new Date(),
       }]);
@@ -328,7 +328,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         if (data.fallback) {
           setFallback(true);
         }
-        throw new Error(data.error || 'Error de conexión');
+        throw new Error(localizedApiError(data.error, appI18n.t('ui.PublicAIChatbot.connection_failed')));
       }
 
       const data = await response.json();
@@ -346,7 +346,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         ...prev,
         {
           role: 'model',
-          parts: [{ text: data.text ?? 'No se recibió respuesta.' }],
+          parts: [{ text: data.text ?? appI18n.t('ui.PublicAIChatbot.no_response') }],
           timestamp: new Date(),
         },
       ]);
@@ -363,7 +363,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           role: 'model',
           parts: [{
             text: fallback || err.message?.includes('servicio')
-              ? `Lo siento, el asistente no está disponible en este momento. 😔\n\n${telefonoTaller ? `Contáctanos directamente al **${telefonoTaller}** y con gusto te atendemos.` : appI18n.t('ui.PublicAIChatbot.contact_us_directly_for_a_quote')}`
+              ? appI18n.t('ui.PublicAIChatbot.unavailable', { contact: telefonoTaller ? appI18n.t('ui.PublicAIChatbot.contact_phone', { phone: telefonoTaller }) : appI18n.t('ui.PublicAIChatbot.contact_us_directly_for_a_quote') })
               : appI18n.t('ui.PublicAIChatbot.connection_error_please_try_again_in_a_moment'),
           }],
           timestamp: new Date(),
@@ -846,7 +846,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       )}
 
       {/* ── Ventana de Chat ── */}
-      <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} role="dialog" aria-label={`Chat con ${workshopName}`}>
+      <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} role="dialog" aria-label={appI18n.t("ui.PublicAIChatbot.chat_with", { value1: workshopName })}>
         {/* Header */}
         <div className="ai-chatbot-header" style={{ background: primaryColor }}>
           <div className="ai-header-icon">🔧</div>
@@ -928,7 +928,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         style={{ background: primaryColor }}
         onClick={() => setAbierto(prev => !prev)}
         aria-label={abierto ? appI18n.t('ui.PublicAIChatbot.close_virtual_assistant') : appI18n.t('ui.PublicAIChatbot.open_virtual_assistant')}
-        title={`Cotiza con ${workshopName}`}
+        title={appI18n.t("ui.PublicAIChatbot.get_an_estimate_with", { value1: workshopName })}
       >
         {abierto ? '✕' : '💬'}
         {mensajesNoVistos > 0 && !abierto && (

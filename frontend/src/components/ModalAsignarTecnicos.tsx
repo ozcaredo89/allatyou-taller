@@ -1,4 +1,4 @@
-import appI18n from '../i18n';
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, Loader2, CheckSquare, Square, Wrench } from 'lucide-react';
@@ -60,7 +60,7 @@ const ModalAsignarTecnicos: React.FC<Props> = ({ ingresoId, tecnicosAsignadosIds
       });
       onSuccess();
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error al asignar técnicos.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.ModalAsignarTecnicos.could_not_assign_technicians")));
     } finally {
       setSaving(false);
     }

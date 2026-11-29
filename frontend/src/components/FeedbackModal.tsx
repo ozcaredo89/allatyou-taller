@@ -9,10 +9,10 @@ interface FeedbackModalProps {
   onClose: () => void;
 }
 
-const TIPOS: { id: FeedbackTipo; label: string; icon: typeof Lightbulb; placeholder: string }[] = [
-  { id: 'idea', label: 'Idea', icon: Lightbulb, placeholder: '¿Qué te gustaría que hiciera el sistema?' },
-  { id: 'problema', label: 'Problema', icon: Bug, placeholder: '¿Qué falló o qué te hizo perder tiempo?' },
-  { id: 'me_gusta', label: 'Me gusta', icon: Heart, placeholder: '¿Qué es lo que más te sirve?' },
+const TIPOS: { id: FeedbackTipo; labelKey: string; icon: typeof Lightbulb; placeholderKey: string }[] = [
+  { id: 'idea', labelKey: 'ui.FeedbackModal.idea', icon: Lightbulb, placeholderKey: 'ui.FeedbackModal.idea_placeholder' },
+  { id: 'problema', labelKey: 'ui.FeedbackModal.problema', icon: Bug, placeholderKey: 'ui.FeedbackModal.problema_placeholder' },
+  { id: 'me_gusta', labelKey: 'ui.FeedbackModal.me_gusta', icon: Heart, placeholderKey: 'ui.FeedbackModal.me_gusta_placeholder' },
 ];
 
 export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose: onCloseProp }) => {
@@ -94,7 +94,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose: o
             </div>
 
             <div className="grid grid-cols-3 gap-2 mb-3">
-              {TIPOS.map(({ id, label, icon: Icon }) => (
+              {TIPOS.map(({ id, labelKey, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
@@ -106,7 +106,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose: o
                   }`}
                 >
                   <Icon size={15} />
-                  {label}
+                  {appI18n.t(labelKey)}
                 </button>
               ))}
             </div>
@@ -114,7 +114,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ isOpen, onClose: o
             <textarea
               value={mensaje}
               onChange={e => setMensaje(e.target.value)}
-              placeholder={tipoActual.placeholder}
+              placeholder={appI18n.t(tipoActual.placeholderKey)}
               rows={5}
               maxLength={2000}
               autoFocus

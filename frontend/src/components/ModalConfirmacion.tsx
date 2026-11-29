@@ -24,8 +24,8 @@ export const ModalConfirmacion: React.FC<ModalConfirmacionProps> = ({
   onConfirm,
   title,
   description,
-  confirmText = 'Confirmar',
-  cancelText = 'Cancelar',
+  confirmText = appI18n.t('ui.dialog.confirm'),
+  cancelText = appI18n.t('ui.dialog.cancel'),
   tipo = 'danger',
   loading = false,
   icon,
@@ -112,6 +112,7 @@ export const ModalConfirmacion: React.FC<ModalConfirmacionProps> = ({
 
         {/* Botones de acción */}
         <div className="flex items-center gap-3 pt-2">
+          {cancelText && (
           <button
             type="button"
             onClick={onClose}
@@ -120,6 +121,7 @@ export const ModalConfirmacion: React.FC<ModalConfirmacionProps> = ({
           >
             {cancelText}
           </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}

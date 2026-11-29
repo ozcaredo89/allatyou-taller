@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -34,7 +34,7 @@ const Registro: React.FC = () => {
         setStep(2);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'No se pudo crear el registro.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Registro.could_not_create_the_account")));
     } finally {
       setLoading(false);
     }
@@ -57,7 +57,7 @@ const Registro: React.FC = () => {
         navigate(`/${data.empresa.slug}`);
       }
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Código inválido.');
+      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Registro.invalid_code")));
     } finally {
       setLoading(false);
     }

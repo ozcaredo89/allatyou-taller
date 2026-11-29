@@ -341,7 +341,7 @@ const TimelineDrawer: React.FC<TimelineDrawerProps> = ({ ingresoId, vehiculoInfo
         <div className="shrink-0 px-5 py-3 border-t border-slate-100 flex items-center justify-between gap-3">
           <span className="text-xs text-slate-400">
             {!loading && eventos.length > 0
-              ? `${eventos.length} evento${eventos.length !== 1 ? 's' : ''} en esta visita`
+              ? appI18n.t("ui.TimelineDrawer.event_for_this_visit", { value1: eventos.length, value2: eventos.length !== 1 ? 's' : '' })
               : ''}
           </span>
           <button

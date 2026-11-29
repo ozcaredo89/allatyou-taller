@@ -1,4 +1,4 @@
-import appI18n from "../i18n";
+import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +62,7 @@ interface Recurrente {
 const FRECUENCIA_VALUES = ['diario', 'semanal', 'quincenal', 'mensual', 'anual'];
 
 const formatearDinero = (monto: number) =>
-  new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
+  new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
 
 const formatearMonto = (v: string) => {
   const d = v.replace(/\D/g, '');
@@ -175,7 +175,7 @@ const Gastos: React.FC = () => {
       setPendientes(pendRes.data || []);
       await cargarGastos();
     } catch (err: any) {
-      setError('Error cargando datos. ' + (err?.response?.data?.error || ''));
+      setError(appI18n.t("ui.Gastos.could_not_load_data") + (localizedApiError(err?.response?.data?.error, '')));
     } finally {
       setLoading(false);
     }
@@ -326,7 +326,7 @@ const Gastos: React.FC = () => {
       }
       await cargarGastos();
     } catch (err: any) {
-      setError(err?.response?.data?.error || t('gastos.error_monto'));
+      setError(localizedApiError(err?.response?.data?.error, t('gastos.error_monto')));
     } finally {
       setSaving(false);
     }
@@ -359,7 +359,7 @@ const Gastos: React.FC = () => {
       resetForm();
       await cargarTodo();
     } catch (err: any) {
-      setError(err?.response?.data?.error || t('gastos.error_monto'));
+      setError(localizedApiError(err?.response?.data?.error, t('gastos.error_monto')));
     } finally {
       setSaving(false);
     }
@@ -443,7 +443,7 @@ const Gastos: React.FC = () => {
       setConfirmRecurrente(null);
       await cargarTodo();
     } catch (err: any) {
-      setError(err?.response?.data?.error || 'Error registrando gasto.');
+      setError(localizedApiError(err?.response?.data?.error, appI18n.t("ui.Gastos.could_not_record_the_expense")));
     } finally {
       setSaving(false);
     }
@@ -620,7 +620,7 @@ const Gastos: React.FC = () => {
                   <p className="text-xs text-slate-400">
                     <span className="capitalize">{t(`gastos.frecuencia_${p.frecuencia}`, p.frecuencia)}</span>
                     {' · '} {appI18n.t("ui.Gastos.estimated")} {formatearDinero(p.monto_estimado)}
-                    {p.proxima_fecha && ` · Fecha: ${p.proxima_fecha}`}
+                    {p.proxima_fecha && appI18n.t("ui.Gastos.date", { value1: p.proxima_fecha })}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
