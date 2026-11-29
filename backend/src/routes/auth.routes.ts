@@ -5,6 +5,8 @@ import {
   getEquipo, crearMiembroEquipo, aprobarMiembro,
   getDispositivos, revocarDispositivo, logout
 } from '../controllers/auth.controller';
+import { tenantGuard } from '../middlewares/tenantGuard.middleware';
+import { distributedRateLimiter } from '../middlewares/distributedRateLimiter.middleware';
 import { requireAuth } from '../middlewares/auth.middleware';
 
 import { getRegional, getPublicRegional, putRegional } from '../controllers/regional.controller';
@@ -12,7 +14,7 @@ import { getRegional, getPublicRegional, putRegional } from '../controllers/regi
 const router = Router();
 router.get('/regional', requireAuth, getRegional);
 router.put('/regional', requireAuth, putRegional);
-router.get('/regional/public/:slug', getPublicRegional);
+router.get('/regional/public/:slug', distributedRateLimiter, tenantGuard, getPublicRegional);
 
 router.get('/empresas', getEmpresas);
 router.patch('/empresas/:id/config', updateEmpresaConfig);

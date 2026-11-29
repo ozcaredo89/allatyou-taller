@@ -81,7 +81,7 @@ function normalizarParaFiltro(texto: string): string {
 
 const Checkout: React.FC = () => {
   const { regional } = useRegional();
-  const format = regionalFormat(regional);
+  const format = regionalFormat(regional, 2);
   const decimal = regional.locale === 'es-CO' ? ',' : '.';
   const grouping = decimal === ',' ? '.' : ',';
   const leerPrecio = (texto: string) => Number(texto.split(grouping).join('').replace(decimal, '.')) || 0;

@@ -19,6 +19,7 @@ async function captura(page: Page, archivo: string) {
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-26T16:00:00Z'));
   await page.addInitScript(() => {
+    if (localStorage.getItem('taller_auth')) return;
     localStorage.setItem('taller_auth', JSON.stringify({
       token: 'demo-token', empresaId: '40000000-0000-4000-8000-000000000001',
       empresaNombre: 'Taller Demo', empresaSlug: 'taller-demo', email: 'operario@example.com',
@@ -27,6 +28,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/**', async route => {
     const url = new URL(route.request().url());
     const ruta = url.pathname.slice('/api'.length);
+    if (ruta === '/auth/regional') return route.fulfill({ json: { timezone: 'America/Bogota', locale: 'es-CO', moneda: 'COP' } });
     if (ruta === '/inventario/items') return route.fulfill({ json: fixture.productos });
     if (ruta === '/inventario/aceites/resumen') return route.fulfill({ json: fixture.resumen });
     if (ruta === '/inventario/aceites/sugerencia') {
@@ -37,7 +39,9 @@ test.beforeEach(async ({ page }) => {
     if (ruta === `/ingresos/${fixture.orden.id}`) return route.fulfill({
       json: route.request().method() === 'PUT' ? { ...fixture.orden, ...route.request().postDataJSON() } : fixture.orden,
     });
-    if (ruta === '/gastos') return route.fulfill({ json: [] });
+    if (ruta === '/gastos') return route.fulfill({ json: { gastos: [], totalMonto: 0 } });
+    if (ruta === '/gastos/categorias') return route.fulfill({ json: [{ id: 'cat', nombre: 'Repuestos' }] });
+    if (ruta === '/gastos/recurrentes' || ruta === '/gastos/recurrentes/pendientes') return route.fulfill({ json: [] });
     if (ruta === '/ingresos/catalogo-items') return route.fulfill({ json: { items: [] } });
     return route.fulfill({ json: {} });
   });
@@ -142,4 +146,27 @@ test('catálogo de Aceites en móvil', async ({ page }, info) => {
   await expect(tarjeta.getByRole('progressbar')).toHaveAttribute('aria-label', 'Nivel de la caneca en uso');
   await expect(page.getByRole('article').filter({ hasText: /^Aceite 5W-30 sintético/ }).first()).toContainText('Sintético ·');
   await captura(page, '09-movil-inventario');
+});
+
+test('Checkout usa los valores de Colombia si la respuesta regional está incompleta', async ({ page }) => {
+  await page.route('**/api/auth/regional', route => route.fulfill({ json: {} }));
+  await page.goto(`/taller-demo/checkout/${fixture.orden.id}`);
+  await expect(page.getByRole('button', { name: /Último cambio: 5W-30/ })).toBeVisible();
+});
+
+test('Gastos conserva la fecha de Dubái al recargar y respeta el idioma elegido', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-29T20:30:00Z'));
+  await page.addInitScript(() => localStorage.setItem('taller_language', 'es'));
+  let regionalAvailable = true;
+  await page.route('**/api/auth/regional', route => route.fulfill({
+    json: regionalAvailable ? { timezone: 'Asia/Dubai', locale: 'en-AE', moneda: 'AED' } : {},
+  }));
+  await page.goto('/taller-demo/gastos');
+  await expect(page.locator('input[type=date]').nth(1)).toHaveValue('2026-11-30');
+  regionalAvailable = false;
+  await page.reload();
+  await expect(page.locator('input[type=date]').nth(1)).toHaveValue('2026-11-30');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await page.getByRole('button', { name: 'Nuevo Gasto', exact: true }).click();
+  await expect(page.locator('input[type=date]').last()).toHaveValue('2026-11-30');
 });

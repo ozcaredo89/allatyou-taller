@@ -28,7 +28,7 @@ export const getRegional = async (req: Request, res: Response): Promise<void> =>
 };
 
 export const getPublicRegional = async (req: Request, res: Response): Promise<void> => {
-  const { data, error } = await supabase.from('taller_empresas').select(columns).eq('slug', req.params.slug).maybeSingle();
+  const { data, error } = await supabase.from('taller_empresas').select(columns).eq('id', (req as Request & { tenantId: string }).tenantId).maybeSingle();
   if (error) { res.sendStatus(500); return; }
   if (!data) { res.sendStatus(404); return; }
   res.json(data);

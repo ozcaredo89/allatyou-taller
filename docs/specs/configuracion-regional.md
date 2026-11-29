@@ -16,10 +16,11 @@ ALTER TABLE taller_empresas
 ```
 
 ## 3. Contratos de API
-* GET /api/auth/regional y GET /api/auth/regional/public/:slug devuelven `{ timezone, locale, moneda }`. PUT /api/auth/regional de administrador acepta esos campos.
+* GET /api/auth/regional y GET /api/auth/regional/public/:slug devuelven `{ timezone, locale, moneda }`. PUT /api/auth/regional acepta esos campos para correos verificados del taller. El esquema actual no distingue administrador de miembro aprobado.
+* GET público requiere un taller con IA activa y está sujeto al límite de solicitudes.
 * PUT devuelve 400 para valores inválidos y 409 si cambia la moneda con registros monetarios.
 * Gastos conservan la fecha calendario del taller y ambos reportes financieros aplican su zona horaria. Activos calcula minutos transcurridos.
 
 ## 4. Frontend & Criterios
 * `frontend/src/pages/Configuracion.tsx`, `Checkout.tsx`, `Dashboard.tsx`, `Reportes.tsx`, `Gastos.tsx` y landing pública.
-* Dubái usa inglés y AED. Los valores por defecto de Colombia se conservan. Verificar medianoche local y rechazo de cambio de moneda.
+* Dubái usa AED y el inglés por defecto. La selección explícita de idioma tiene prioridad. Los valores por defecto de Colombia se conservan. Verificar medianoche local y rechazo de cambio de moneda.

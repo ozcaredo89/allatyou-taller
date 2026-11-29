@@ -1,5 +1,5 @@
-import appI18n from '../i18n';
-import { type Regional, RegionalContext, regionalDefaults } from '../utils/regional';
+import appI18n, { preferredLanguage } from '../i18n';
+import { type Regional, RegionalContext, regionalDefaults, parseRegional } from '../utils/regional';
 import React, { createContext, useState, useEffect, useContext } from 'react';
 import api from '../services/api';
 import { identifyTaller, resetAnalytics } from '../utils/analytics';
@@ -10,6 +10,7 @@ interface AuthState {
   empresaNombre: string;
   empresaSlug: string | null;
   email: string | null;
+  regional?: Regional;
 }
 
 interface AuthContextType extends AuthState {
@@ -36,23 +37,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { token: null, empresaId: null, empresaNombre: 'TallerPro', empresaSlug: null, email: null };
   });
 
-  const [config, setConfig] = useState<{ empresaId: string; regional: Regional } | null>(null);
-  const regional = config && config.empresaId === auth.empresaId ? config.regional : regionalDefaults;
-  const setRegional = (regional: Regional) => {
-    if (!auth.empresaId) return;
-    setConfig({ empresaId: auth.empresaId, regional });
-    void appI18n.changeLanguage(regional.locale === 'en-AE' ? 'en' : 'es');
+  const regional = parseRegional(auth.regional) ?? regionalDefaults;
+  const regionalReady = !auth.token || !!parseRegional(auth.regional);
+  const setRegional = (value: Regional) => {
+    const validated = parseRegional(value);
+    if (validated) setAuth(current => current.token === auth.token ? { ...current, regional: validated } : current);
   };
 
   useEffect(() => {
-    const empresaId = auth.empresaId;
-    if (!empresaId || !auth.token) return;
+    if (!preferredLanguage()) void appI18n.changeLanguage(regional.locale === 'en-AE' ? 'en' : 'es');
+  }, [regional.locale, auth.empresaId]);
+
+  useEffect(() => {
+    const token = auth.token;
+    if (!auth.empresaId || !token) return;
     let active = true;
-    api.get<Regional>('/auth/regional').then(({ data }) => {
+    function apply(value: unknown) {
       if (!active) return;
-      setConfig({ empresaId, regional: data });
-      void appI18n.changeLanguage(data.locale === 'en-AE' ? 'en' : 'es');
-    }).catch(() => {});
+      setAuth(current => current.token === token
+        ? { ...current, regional: parseRegional(value) ?? parseRegional(current.regional) ?? regionalDefaults }
+        : current);
+    }
+    api.get<unknown>('/auth/regional', { timeout: 5000 })
+      .then(({ data }) => apply(data))
+      .catch(() => apply(undefined));
     return () => { active = false; };
   }, [auth.empresaId, auth.token]);
 
@@ -110,7 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider value={{ ...auth, login, loginWithPassword, logout, setEmpresaInfo, sessionExpired, clearSessionExpired }}>
-      <RegionalContext.Provider value={{ regional, setRegional }}>{children}</RegionalContext.Provider>
+      <RegionalContext.Provider value={{ regional, regionalReady, setRegional }}>{children}</RegionalContext.Provider>
     </AuthContext.Provider>
   );
 };
