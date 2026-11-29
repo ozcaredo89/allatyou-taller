@@ -12,7 +12,8 @@ const router = Router();
 router.get('/empresas', getEmpresas);
 router.get('/empresa/config', requireAuth, getEmpresaConfig);
 router.patch('/empresa/config', requireAuth, updateEmpresaConfig);
-router.patch('/empresas/:id/config', requireAuth, updateEmpresaConfig); // compat: :id debe ser el de la sesión
+router.get('/empresas/:id/config', requireAuth, getEmpresaConfig); // :id = taller de la sesión o soporte
+router.patch('/empresas/:id/config', requireAuth, updateEmpresaConfig); // :id = taller de la sesión o soporte
 router.post('/request-otp', requestOtp);
 router.post('/verify-otp', verifyOtp);
 router.post('/registro', registro);

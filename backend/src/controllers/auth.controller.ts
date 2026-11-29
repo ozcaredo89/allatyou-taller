@@ -8,6 +8,7 @@ import crypto from 'crypto';
 import { generateDeviceFingerprint, getDeviceName } from '../utils/device';
 
 import { JWT_SECRET } from '../config/jwt';
+import { isSupportUser } from '../middlewares/auth.middleware';
 
 export const registro = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -137,12 +138,26 @@ export const getEmpresas = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
+// Taller objetivo: el de la sesión; soporte puede indicar otro con :id.
+// Devuelve null si :id apunta a otro taller y el usuario no es de soporte.
+const resolverEmpresaObjetivo = (req: Request): string | null => {
+  const id = typeof req.params.id === 'string' ? req.params.id : undefined;
+  if (!id || id === req.empresa_id) return req.empresa_id || null;
+  return isSupportUser(req) ? id : null;
+};
+
 export const getEmpresaConfig = async (req: Request, res: Response): Promise<void> => {
   try {
+    const empresaId = resolverEmpresaObjetivo(req);
+    if (!empresaId) {
+      res.status(403).json({ error: 'No autorizado para consultar este taller.' });
+      return;
+    }
+
     const { data, error } = await supabase
       .from('taller_empresas')
       .select('config_diagnostico')
-      .eq('id', req.empresa_id)
+      .eq('id', empresaId)
       .maybeSingle();
 
     if (error) throw error;
@@ -154,7 +169,6 @@ export const getEmpresaConfig = async (req: Request, res: Response): Promise<voi
 
 export const updateEmpresaConfig = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
     const { config_diagnostico } = req.body;
 
     if (config_diagnostico === undefined) {
@@ -162,8 +176,9 @@ export const updateEmpresaConfig = async (req: Request, res: Response): Promise<
       return;
     }
 
-    // Si viene :id en la URL debe coincidir con el taller de la sesión.
-    if (id && id !== req.empresa_id) {
+    // :id debe ser el taller de la sesión, salvo usuarios de soporte.
+    const empresaId = resolverEmpresaObjetivo(req);
+    if (!empresaId) {
       res.status(403).json({ error: 'No autorizado para modificar este taller.' });
       return;
     }
@@ -171,7 +186,7 @@ export const updateEmpresaConfig = async (req: Request, res: Response): Promise<
     const { error } = await supabase
       .from('taller_empresas')
       .update({ config_diagnostico })
-      .eq('id', req.empresa_id);
+      .eq('id', empresaId);
 
     if (error) throw error;
     res.json({ success: true });
