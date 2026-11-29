@@ -1,3 +1,4 @@
+import { confirmMulkiya, extractOcr, loadOcrShop, receiveOcrImage } from '../controllers/ocr.controller';
 import { Router } from 'express';
 import { answerChat, closeChat, escalateChat, inspectChat, limitChatPolling, linkChat, listChats, lookupChatRecords, pollChat, sendHumanChat } from '../controllers/chatSession.controller';
 import {
@@ -19,6 +20,9 @@ import { tenantGuard } from '../middlewares/tenantGuard.middleware';
 import { budgetGuard } from '../middlewares/budgetGuard.middleware';
 
 const router = Router();
+router.post('/public/ocr/mulkiya', receiveOcrImage, turnstileGuard, distributedRateLimiter, tenantGuard, budgetGuard, extractOcr('mulkiya'));
+router.post('/public/ocr/confirmar', turnstileGuard, distributedRateLimiter, tenantGuard, confirmMulkiya);
+router.post('/ocr/factura', requireAuth, receiveOcrImage, loadOcrShop, distributedRateLimiter, budgetGuard, extractOcr('factura'));
 router.get('/public/sesion/:token/mensajes', limitChatPolling, tenantGuard, pollChat);
 router.post('/public/sesion/:token/escalar', turnstileGuard, distributedRateLimiter, tenantGuard, escalateChat);
 router.post('/public/sesion/:token/mensajes', turnstileGuard, distributedRateLimiter, tenantGuard, sendHumanChat);

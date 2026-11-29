@@ -1,4 +1,26 @@
 {
+  "ocr": {
+    "title": "Tarjeta de propiedad (Mulkiya)",
+    "notice": "Acepto que el taller use la imagen para leer los datos del vehículo. La imagen se envía a Gemini y no se guarda en AllAtYou.",
+    "photo": "Foto de la tarjeta",
+    "scan": "Escanear tarjeta",
+    "manual": "Ingresar datos manualmente",
+    "confirm": "Confirmar vehículo",
+    "loading": "Procesando…",
+    "missing": "Faltan estos datos: {{fields}}.",
+    "saved": "Datos del vehículo confirmados.",
+    "error": "No pudimos procesar la tarjeta. Revisa los datos o vuelve a intentarlo.",
+    "fields": {
+      "vin": "VIN",
+      "marca": "Marca",
+      "linea": "Modelo",
+      "modelo": "Año",
+      "motor": "Motor",
+      "placa_emirato": "Emirato",
+      "placa_codigo": "Código de placa",
+      "placa_numero": "Número de placa"
+    }
+  },
   "asesor": {
     "restart": "Iniciar una conversación",
     "records": "Cliente y vehículo",

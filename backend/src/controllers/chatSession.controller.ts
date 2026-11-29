@@ -31,7 +31,7 @@ export async function findChatSession(empresa: string, token: unknown) {
   const hash = hashChatToken(token);
   if (!hash) return undefined;
   const { rows } = await seguimientoDb().query(
-    'SELECT id, estado FROM taller_chat_sesiones WHERE empresa_id = $1 AND token_hash = $2 AND expira_en > now()',
+    'SELECT id, estado, vehiculo FROM taller_chat_sesiones WHERE empresa_id = $1 AND token_hash = $2 AND expira_en > now()',
     [empresa, hash]
   );
   return rows[0];
@@ -128,11 +128,7 @@ export const closeChat = async (req: Request, res: Response): Promise<void> => {
     res.sendStatus(result.rowCount ? 204 : 404);
   } catch { res.sendStatus(503); }
 };
-export const escalateChat = async (req: Request, res: Response): Promise<void> => {
-  try {
-    const empresa = publicTenant(req);
-    const session = await findChatSession(empresa, req.params.token);
-    if (!session || session.estado === 'cerrado') { res.status(404).json(notFound); return; }
+export async function markChatEscalated(empresa: string, sessionId: string) {
     const { rows } = await seguimientoDb().query(
       `UPDATE taller_chat_sesiones SET estado = 'escalado', escalado_en = now(),
          resumen = coalesce((SELECT left(string_agg(contenido, ' · ' ORDER BY created_at), 500)
@@ -141,9 +137,18 @@ export const escalateChat = async (req: Request, res: Response): Promise<void> =
              ORDER BY created_at DESC LIMIT 3) AS recientes), '')
        WHERE empresa_id = $1 AND id = $2 AND estado = 'bot' AND expira_en > now()
        RETURNING estado`,
-      [empresa, session.id]
+      [empresa, sessionId]
     );
-    res.json({ estado: rows[0]?.estado ?? (await findChatSession(empresa, req.params.token))?.estado });
+    return rows[0]?.estado;
+}
+
+export const escalateChat = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const empresa = publicTenant(req);
+    const session = await findChatSession(empresa, req.params.token);
+    if (!session || session.estado === 'cerrado') { res.status(404).json(notFound); return; }
+    const state = await markChatEscalated(empresa, session.id);
+    res.json({ estado: state ?? (await findChatSession(empresa, req.params.token))?.estado });
   } catch { res.sendStatus(503); }
 };
 
@@ -181,7 +186,7 @@ export const lookupChatRecords = async (req: Request, res: Response): Promise<vo
         `SELECT id, placa, marca, linea, modelo_anio, cliente_id
          FROM taller_vehiculos v WHERE empresa_id = $1 AND
            (($2::text IS NOT NULL AND upper(placa) = upper($2)) OR
-            ($3::text IS NOT NULL AND upper(coalesce(to_jsonb(v)->>'vin', to_jsonb(v)->>'numero_chasis')) = upper($3)))
+            ($3::text IS NOT NULL AND vin = upper($3)))
          LIMIT 15`,
         [req.empresa_id, typeof placa === 'string' ? placa.trim() : null, typeof vin === 'string' ? vin.trim() : null]
       ),
