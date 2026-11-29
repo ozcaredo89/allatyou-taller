@@ -167,9 +167,8 @@ const Diagnostico: React.FC = () => {
         });
       }
       if (empresaId) {
-        const { data: empresaData } = await api.get(`/auth/empresas`);
-        const empresa = (empresaData || []).find((e: any) => e.id === empresaId);
-        const cfg: ConfigDiagnostico = empresa?.config_diagnostico || {};
+        const { data: cfgData } = await api.get(`/auth/empresa/config`);
+        const cfg: ConfigDiagnostico = cfgData?.config_diagnostico || {};
         setConfigDiagnostico(cfg);
         setConfigOriginal(cfg);
       }
@@ -308,7 +307,7 @@ const Diagnostico: React.FC = () => {
   const guardarConfiguracion = async () => {
     try {
       setSavingConfig(true);
-      await api.patch(`/auth/empresas/${empresaId}/config`, {
+      await api.patch(`/auth/empresa/config`, {
         config_diagnostico: configDiagnostico
       });
       setConfigOriginal(configDiagnostico);

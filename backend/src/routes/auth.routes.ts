@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { 
-  getEmpresas, requestOtp, verifyOtp, registro, updateEmpresaConfig, loginWithPassword, 
+  getEmpresas, requestOtp, verifyOtp, registro, getEmpresaConfig, updateEmpresaConfig, loginWithPassword, 
   forgotPassword, resetPassword,
   getEquipo, crearMiembroEquipo, aprobarMiembro,
   getDispositivos, revocarDispositivo, logout
@@ -10,7 +10,9 @@ import { requireAuth } from '../middlewares/auth.middleware';
 const router = Router();
 
 router.get('/empresas', getEmpresas);
-router.patch('/empresas/:id/config', updateEmpresaConfig);
+router.get('/empresa/config', requireAuth, getEmpresaConfig);
+router.patch('/empresa/config', requireAuth, updateEmpresaConfig);
+router.patch('/empresas/:id/config', requireAuth, updateEmpresaConfig); // compat: :id debe ser el de la sesión
 router.post('/request-otp', requestOtp);
 router.post('/verify-otp', verifyOtp);
 router.post('/registro', registro);

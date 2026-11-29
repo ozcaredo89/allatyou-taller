@@ -125,12 +125,28 @@ export const registro = async (req: Request, res: Response): Promise<void> => {
 
 export const getEmpresas = async (req: Request, res: Response): Promise<void> => {
   try {
+    // Público (selector del login): solo datos mínimos, sin configuración interna.
     const { data: empresas, error } = await supabase
       .from('taller_empresas')
-      .select('id, nombre, slug, config_diagnostico');
+      .select('id, nombre, slug');
 
     if (error) throw error;
     res.json(empresas || []);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+export const getEmpresaConfig = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { data, error } = await supabase
+      .from('taller_empresas')
+      .select('config_diagnostico')
+      .eq('id', req.empresa_id)
+      .maybeSingle();
+
+    if (error) throw error;
+    res.json({ config_diagnostico: data?.config_diagnostico || {} });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
@@ -141,15 +157,21 @@ export const updateEmpresaConfig = async (req: Request, res: Response): Promise<
     const { id } = req.params;
     const { config_diagnostico } = req.body;
 
-    if (!id || config_diagnostico === undefined) {
+    if (config_diagnostico === undefined) {
       res.status(400).json({ error: 'Faltan datos requeridos.' });
+      return;
+    }
+
+    // Si viene :id en la URL debe coincidir con el taller de la sesión.
+    if (id && id !== req.empresa_id) {
+      res.status(403).json({ error: 'No autorizado para modificar este taller.' });
       return;
     }
 
     const { error } = await supabase
       .from('taller_empresas')
       .update({ config_diagnostico })
-      .eq('id', id);
+      .eq('id', req.empresa_id);
 
     if (error) throw error;
     res.json({ success: true });
