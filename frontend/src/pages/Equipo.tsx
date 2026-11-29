@@ -9,6 +9,7 @@ interface Miembro {
   id: string;
   email: string;
   is_verified: boolean;
+  rol?: 'compras' | 'miembro';
 }
 
 interface Tecnico {
@@ -30,6 +31,7 @@ const Equipo: React.FC = () => {
   const [errorUsuario, setErrorUsuario] = useState('');
   const [nuevoEmail, setNuevoEmail] = useState('');
   const [nuevoPassword, setNuevoPassword] = useState('');
+  const [rol, setRol] = useState<'miembro' | 'compras'>('miembro');
 
   // --- Estado Técnicos ---
   const [tecnicos, setTecnicos] = useState<Tecnico[]>([]);
@@ -64,10 +66,11 @@ const Equipo: React.FC = () => {
     setSavingUsuario(true);
     setErrorUsuario('');
     try {
-      await api.post('/auth/equipo', { email: nuevoEmail, password: nuevoPassword });
+      await api.post('/auth/equipo', { email: nuevoEmail, password: nuevoPassword, rol });
       setShowModalUsuario(false);
       setNuevoEmail('');
       setNuevoPassword('');
+      setRol('miembro');
       await cargarEquipo();
     } catch (err: any) {
       setErrorUsuario(localizedApiError(err.response?.data?.error, appI18n.t("ui.Equipo.could_not_create_the_user")));
@@ -188,7 +191,9 @@ const Equipo: React.FC = () => {
                 <tbody>
                   {miembros.map(m => (
                     <tr key={m.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50 transition">
-                      <td className="px-6 py-4 font-medium text-slate-800">{m.email}</td>
+                      <td className="px-6 py-4 font-medium text-slate-800">{m.email}
+                        {m.rol === 'compras' && <p className="text-xs text-slate-500">{t('compras.title')}</p>}
+                      </td>
                       <td className="px-6 py-4">
                         {m.is_verified ? (
                           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
@@ -258,6 +263,13 @@ const Equipo: React.FC = () => {
                       onChange={e => setNuevoPassword(e.target.value)}
                     />
                   </div>
+                  <label className="block text-sm font-semibold text-slate-600">
+                    {t('compras.role')}
+                    <select className="block w-full rounded-xl border p-3" value={rol} onChange={event => setRol(event.target.value === 'compras' ? 'compras' : 'miembro')}>
+                      <option value="miembro">{t('compras.member')}</option>
+                      <option value="compras">{t('compras.title')}</option>
+                    </select>
+                  </label>
                   <button
                     type="submit"
                     disabled={savingUsuario}

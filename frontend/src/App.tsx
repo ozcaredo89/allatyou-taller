@@ -1,3 +1,4 @@
+import Compras from './pages/Compras';
 import BandejaAsesor from './pages/BandejaAsesor';
 import PublicAIChatbot from './components/PublicAIChatbot';
 import appI18n, { chooseLanguage } from "./i18n";
@@ -383,6 +384,13 @@ const Navbar = () => {
   );
 };
 
+function isPurchaserToken(token: string) {
+  try {
+    const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(encoded)).rol === 'compras';
+  } catch { return false; }
+}
+
 const ProtectedLayout = () => {
   const { regionalReady } = useRegional();
   const { slug } = useParams<{ slug: string }>();
@@ -406,6 +414,16 @@ const ProtectedLayout = () => {
   if (empresaSlug && slug !== empresaSlug) {
     logout();
     return <Navigate to={`/login`} replace />;
+  }
+
+  if (isPurchaserToken(token)) {
+    if (location.pathname !== '/' + slug + '/compras') return <Navigate to={'/' + slug + '/compras'} replace />;
+    return <div className="min-h-screen bg-slate-50 px-4 py-4">
+      <div className="mx-auto mb-4 flex max-w-lg justify-end">
+        <button type="button" onClick={logout}>{appI18n.t('compras.logout')}</button>
+      </div>
+      {regionalReady && <Outlet />}
+    </div>;
   }
 
   return (
@@ -472,6 +490,7 @@ function App() {
             <Route path="liquidaciones" element={<ReporteLiquidaciones />} />
             <Route path="crm" element={<CRM />} />
             <Route path="bandeja" element={<BandejaAsesor />} />
+            <Route path="compras" element={<Compras />} />
             <Route path="configuracion" element={<Configuracion />} />
             <Route path="gastos" element={<Gastos />} />
             <Route path="inventario" element={<Inventario />} />

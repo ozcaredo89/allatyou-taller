@@ -215,7 +215,8 @@ export const requestOtp = async (req: Request, res: Response): Promise<void> => 
       .from('taller_empresas_correos')
       .select('email')
       .eq('empresa_id', empresa_id)
-      .eq('is_verified', true);
+      .eq('is_verified', true)
+      .eq('rol', 'miembro');
 
     if (!correosRecords || correosRecords.length === 0) {
       res.status(404).json({ error: 'Esta empresa no tiene correos configurados.' });
@@ -232,7 +233,8 @@ export const requestOtp = async (req: Request, res: Response): Promise<void> => 
       .from('taller_empresas_correos')
       .update({ otp_code: otp })
       .eq('empresa_id', empresa_id)
-      .eq('is_verified', true);
+      .eq('is_verified', true)
+      .eq('rol', 'miembro');
 
     // 5. Enviar el OTP solo a correos verificados
     await sendEmail({
@@ -269,6 +271,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
       .eq('empresa_id', empresa_id)
       .eq('otp_code', otp)
       .eq('is_verified', true)
+      .eq('rol', 'miembro')
       .limit(1);
 
     if (error || !validRecords || validRecords.length === 0) {
@@ -308,7 +311,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
         // En desarrollo podemos incluir el error en el response para visibilidad
         res.json({
           success: true,
-          token: jwt.sign({ empresa_id: empresa.id, email: validRecord.email }, JWT_SECRET, { expiresIn: '24h' }),
+          token: jwt.sign({ empresa_id: empresa.id, email: validRecord.email, user_id: validRecord.id }, JWT_SECRET, { expiresIn: '24h' }),
           empresa: { id: empresa.id, nombre: empresa.nombre, slug: empresa.slug },
           device_warning: `No se pudo registrar el dispositivo: ${deviceError.message || JSON.stringify(deviceError)}`
         });
@@ -317,7 +320,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
     }
 
     // 3. Crear JWT (Inyectando un email representativo del que validó el código)
-    const jwtPayload: any = { empresa_id: empresa.id, email: validRecord.email };
+    const jwtPayload: any = { empresa_id: empresa.id, email: validRecord.email, user_id: validRecord.id };
     if (device_id) jwtPayload.device_id = device_id;
 
     const token = jwt.sign(jwtPayload, JWT_SECRET, { expiresIn: '24h' });
@@ -356,7 +359,7 @@ export const loginWithPassword = async (req: Request, res: Response): Promise<vo
     // 2. Buscar el correo asociado a la empresa
     const { data: correoRecord, error: correoError } = await supabase
       .from('taller_empresas_correos')
-      .select('id, email, password_hash, is_verified')
+      .select('id, email, password_hash, is_verified, rol')
       .eq('empresa_id', empresa_id)
       .eq('email', email.toLowerCase().trim())
       .single();
@@ -411,7 +414,7 @@ export const loginWithPassword = async (req: Request, res: Response): Promise<vo
         console.error('[loginWithPassword] Error creando dispositivo autorizado:', JSON.stringify(deviceError));
         res.json({
           success: true,
-          token: jwt.sign({ empresa_id: empresa.id, email: correoRecord.email }, JWT_SECRET, { expiresIn: '24h' }),
+          token: jwt.sign({ empresa_id: empresa.id, email: correoRecord.email, user_id: correoRecord.id, rol: correoRecord.rol }, JWT_SECRET, { expiresIn: '24h' }),
           empresa: { id: empresa.id, nombre: empresa.nombre, slug: empresa.slug },
           device_warning: `No se pudo registrar el dispositivo: ${deviceError.message || JSON.stringify(deviceError)}`
         });
@@ -420,7 +423,7 @@ export const loginWithPassword = async (req: Request, res: Response): Promise<vo
     }
 
     // 6. Crear JWT
-    const jwtPayload: any = { empresa_id: empresa.id, email: correoRecord.email };
+    const jwtPayload: any = { empresa_id: empresa.id, email: correoRecord.email, user_id: correoRecord.id, rol: correoRecord.rol };
     if (device_id) jwtPayload.device_id = device_id;
 
     // Si no marcó "Mantener sesión", podríamos poner expiresIn: '4h' y si la marcó '24h'
@@ -443,7 +446,7 @@ export const getEquipo = async (req: Request, res: Response): Promise<void> => {
   try {
     const { data, error } = await supabase
       .from('taller_empresas_correos')
-      .select('id, email, is_verified')
+      .select('id, email, is_verified, rol')
       .eq('empresa_id', req.empresa_id)
       .order('is_verified', { ascending: false });
 
@@ -456,12 +459,14 @@ export const getEquipo = async (req: Request, res: Response): Promise<void> => {
 
 export const crearMiembroEquipo = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { email, password } = req.body;
+    const { email, password, rol = 'miembro' } = req.body;
 
     if (!email || !password) {
       res.status(400).json({ error: 'Correo y contraseña son requeridos.' });
       return;
     }
+
+    if (rol !== 'miembro' && rol !== 'compras') { res.sendStatus(400); return; }
 
     const emailNorm = email.toLowerCase().trim();
 
@@ -488,6 +493,7 @@ export const crearMiembroEquipo = async (req: Request, res: Response): Promise<v
         empresa_id: req.empresa_id,
         email: emailNorm,
         password_hash,
+        rol,
         is_verified: false
       });
 
@@ -498,7 +504,8 @@ export const crearMiembroEquipo = async (req: Request, res: Response): Promise<v
       .from('taller_empresas_correos')
       .select('email')
       .eq('empresa_id', req.empresa_id)
-      .eq('is_verified', true);
+      .eq('is_verified', true)
+      .eq('rol', 'miembro');
 
     if (admins && admins.length > 0) {
       const adminEmails = admins.map(a => a.email);
@@ -622,7 +629,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
     // 2. Buscar si el correo pertenece a la empresa
     const { data: usuario, error: usuarioError } = await supabase
       .from('taller_empresas_correos')
-      .select('id, email, is_verified')
+      .select('id, email, is_verified, rol')
       .eq('empresa_id', empresa_id)
       .eq('email', emailNorm)
       .single();
@@ -723,7 +730,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
 
     const initialQuery = await supabase
       .from('taller_empresas_correos')
-      .select('id, email, is_verified, reset_password_token, reset_password_expires_at, otp_code')
+      .select('id, email, is_verified, rol, reset_password_token, reset_password_expires_at, otp_code')
       .eq('empresa_id', empresa_id)
       .eq('email', emailNorm)
       .single();
@@ -735,7 +742,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
     if (usuarioError && usuarioError.message?.includes('reset_password_token')) {
       const fallbackQuery = await supabase
         .from('taller_empresas_correos')
-        .select('id, email, is_verified, otp_code')
+        .select('id, email, is_verified, rol, otp_code')
         .eq('empresa_id', empresa_id)
         .eq('email', emailNorm)
         .single();
@@ -806,7 +813,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
 
     // 6. Generar JWT para login directo
     const token = jwt.sign(
-      { empresa_id: empresa.id, email: usuario.email },
+      { empresa_id: empresa.id, email: usuario.email, user_id: usuario.id, rol: usuario.rol },
       JWT_SECRET,
       { expiresIn: '4h' }
     );

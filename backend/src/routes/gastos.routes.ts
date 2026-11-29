@@ -6,6 +6,7 @@ import {
   deleteCategoria,
   inicializarCategorias,
   getGastos,
+  findPurchaseOrders,
   createGasto,
   createGastosBatch,
   updateGasto,
@@ -41,6 +42,7 @@ router.delete('/recurrentes/:id', deleteRecurrente);
 // ── Gastos Ejecutados ──
 // Rutas fijas antes de las parametrizadas /:id para evitar colisiones en Express
 router.get('/', getGastos);
+router.get('/ordenes-compra', findPurchaseOrders);
 router.post('/', createGasto);
 router.post('/batch', createGastosBatch);
 router.patch('/batch-vinculo', patchVinculoGastoBatch);
