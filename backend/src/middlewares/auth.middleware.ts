@@ -77,3 +77,13 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     res.status(403).json({ error: 'Token inválido o expirado.' });
   }
 };
+
+// Usuarios de soporte: pueden operar sobre cualquier taller en rutas que lo permitan explícitamente.
+// Configurable con SUPPORT_EMAILS (lista separada por comas).
+const SUPPORT_EMAILS = (process.env.SUPPORT_EMAILS || 'oscar.hv89@gmail.com')
+  .split(',')
+  .map(e => e.trim().toLowerCase())
+  .filter(Boolean);
+
+export const isSupportUser = (req: Request): boolean =>
+  !!req.user_email && SUPPORT_EMAILS.includes(req.user_email.trim().toLowerCase());

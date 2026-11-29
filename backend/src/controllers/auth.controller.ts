@@ -8,6 +8,7 @@ import crypto from 'crypto';
 import { generateDeviceFingerprint, getDeviceName } from '../utils/device';
 
 import { JWT_SECRET } from '../config/jwt';
+import { isSupportUser } from '../middlewares/auth.middleware';
 
 export const registro = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -125,9 +126,10 @@ export const registro = async (req: Request, res: Response): Promise<void> => {
 
 export const getEmpresas = async (req: Request, res: Response): Promise<void> => {
   try {
+    // Público (selector del login): solo datos mínimos, sin configuración interna.
     const { data: empresas, error } = await supabase
       .from('taller_empresas')
-      .select('id, nombre, slug, config_diagnostico');
+      .select('id, nombre, slug');
 
     if (error) throw error;
     res.json(empresas || []);
@@ -136,20 +138,55 @@ export const getEmpresas = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
+// Taller objetivo: el de la sesión; soporte puede indicar otro con :id.
+// Devuelve null si :id apunta a otro taller y el usuario no es de soporte.
+const resolverEmpresaObjetivo = (req: Request): string | null => {
+  const id = typeof req.params.id === 'string' ? req.params.id : undefined;
+  if (!id || id === req.empresa_id) return req.empresa_id || null;
+  return isSupportUser(req) ? id : null;
+};
+
+export const getEmpresaConfig = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const empresaId = resolverEmpresaObjetivo(req);
+    if (!empresaId) {
+      res.status(403).json({ error: 'No autorizado para consultar este taller.' });
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('taller_empresas')
+      .select('config_diagnostico')
+      .eq('id', empresaId)
+      .maybeSingle();
+
+    if (error) throw error;
+    res.json({ config_diagnostico: data?.config_diagnostico || {} });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 export const updateEmpresaConfig = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { id } = req.params;
     const { config_diagnostico } = req.body;
 
-    if (!id || config_diagnostico === undefined) {
+    if (config_diagnostico === undefined) {
       res.status(400).json({ error: 'Faltan datos requeridos.' });
+      return;
+    }
+
+    // :id debe ser el taller de la sesión, salvo usuarios de soporte.
+    const empresaId = resolverEmpresaObjetivo(req);
+    if (!empresaId) {
+      res.status(403).json({ error: 'No autorizado para modificar este taller.' });
       return;
     }
 
     const { error } = await supabase
       .from('taller_empresas')
       .update({ config_diagnostico })
-      .eq('id', id);
+      .eq('id', empresaId);
 
     if (error) throw error;
     res.json({ success: true });
