@@ -1,4 +1,5 @@
 import appI18n, { localizedApiError } from '../i18n';
+import { useTranslation } from 'react-i18next';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { generarLinkWhatsApp } from '../utils/whatsapp';
@@ -260,6 +261,17 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   apiUrl = API_URL_DEFAULT,
   primaryColor = '#4f46e5',
 }) => {
+  useTranslation();
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiUrl}/auth/regional/public/${encodeURIComponent(empresaSlug)}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(regional => {
+        if (active && regional) void appI18n.changeLanguage(regional.locale === 'en-AE' ? 'en' : 'es');
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [apiUrl, empresaSlug]);
+
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [input, setInput] = useState('');

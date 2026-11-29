@@ -1,3 +1,4 @@
+import { getTallerTimezone } from './regional.controller';
 import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { bogotaToday } from '../utils/dateUtils';
@@ -397,7 +398,7 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
 
     // ── Cambio 6: Rechazar un segundo pago del mismo gasto en el mes si tiene el mismo monto o no tiene nota ──
     if (plantilla_id) {
-      const fechaGasto = fecha || bogotaToday();
+      const fechaGasto = fecha || bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
       const mesStr = fechaGasto.slice(0, 7);
       const mesInicio = `${mesStr}-01`;
       const [y, m] = mesStr.split('-').map(Number);
@@ -437,7 +438,7 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
       .from('taller_gastos')
       .insert([{
         empresa_id: req.empresa_id,
-        fecha: fecha || bogotaToday(),
+        fecha: fecha || bogotaToday(undefined, await getTallerTimezone(req.empresa_id!)),
         categoria_id: categoria_id || null,
         descripcion: descripcion.trim(),
         monto: montoNum,
@@ -565,7 +566,7 @@ export const createGastosBatch = async (req: Request, res: Response): Promise<vo
     }
 
     // ── 2. VALIDACIONES DE NEGOCIO POR FILA ──────────────────────────────
-    const today = bogotaToday();
+    const today = bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
 
     // a) Recopilar categoria_ids únicos para validar en una sola consulta
     const categoriaIdsUsados = [...new Set(

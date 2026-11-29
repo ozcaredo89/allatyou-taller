@@ -1,3 +1,4 @@
+import { type Regional, useRegional } from '../utils/regional';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { displayLocale } from '../i18n';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -100,6 +101,27 @@ const Configuracion: React.FC = () => {
   const [revoking, setRevoking] = useState<string | null>(null);
 
   // ─── Estado: Módulo IA ──────────────────────────────────────────────────
+  const { regional, setRegional } = useRegional();
+  const [regionalDraft, setRegionalDraft] = useState<Regional | null>(null);
+  const [savingRegional, setSavingRegional] = useState(false);
+  const [regionalMessage, setRegionalMessage] = useState('');
+  const regionalValue = regionalDraft ?? regional;
+  async function saveRegional() {
+    setSavingRegional(true);
+    setRegionalMessage('');
+    try {
+      const { data } = await api.put<Regional>('/auth/regional', regionalValue);
+      setRegional(data);
+      setRegionalDraft(null);
+      setRegionalMessage('saved');
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      setRegionalMessage(status === 409 ? 'conflict' : 'error');
+    } finally {
+      setSavingRegional(false);
+    }
+  }
+
   const [configAI, setConfigAI] = useState<ConfigAI | null>(null);
   const [loadingAI, setLoadingAI] = useState(true);
   const [savingAI, setSavingAI] = useState(false);
@@ -193,6 +215,35 @@ const Configuracion: React.FC = () => {
   // ─── Render ────────────────────────────────────────────────────────────
   return (
     <div className="max-w-2xl mx-auto">
+      <section className="mb-6 rounded-xl border p-4">
+        <h2 className="font-semibold">{t('regional.title')}</h2>
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="grid gap-1">
+            {t('regional.timezone')}
+            <select value={regionalValue.timezone} onChange={e => setRegionalDraft({ ...regionalValue, timezone: e.target.value as Regional['timezone'] })}>
+              <option value="America/Bogota">{t('regional.option_bogota')}</option>
+              <option value="Asia/Dubai">{t('regional.option_dubai')}</option>
+            </select>
+          </label>
+          <label className="grid gap-1">
+            {t('regional.locale')}
+            <select value={regionalValue.locale} onChange={e => setRegionalDraft({ ...regionalValue, locale: e.target.value as Regional['locale'] })}>
+              <option value="es-CO">{t('regional.option_es')}</option>
+              <option value="en-AE">{t('regional.option_en')}</option>
+            </select>
+          </label>
+          <label className="grid gap-1">
+            {t('regional.currency')}
+            <select value={regionalValue.moneda} onChange={e => setRegionalDraft({ ...regionalValue, moneda: e.target.value as Regional['moneda'] })}>
+              <option value="COP">{t('regional.option_cop')}</option>
+              <option value="AED">{t('regional.option_aed')}</option>
+            </select>
+          </label>
+          <button type="button" disabled={savingRegional || !regionalDraft} onClick={saveRegional}>{t('regional.save')}</button>
+        </div>
+        {regionalMessage && <p role="status">{t('regional.' + regionalMessage)}</p>}
+      </section>
+
       {dialog}
       {/* Header */}
       <div className="flex items-start justify-between mb-8">

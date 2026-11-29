@@ -18,16 +18,16 @@ const bogotaFormatter = new Intl.DateTimeFormat('sv-SE', {
 /**
  * Convierte cualquier Date o string ISO a "YYYY-MM-DD" en zona Bogotá.
  */
-export function toBogotaDateStr(input: string | Date | number): string {
+export function toBogotaDateStr(input: string | Date | number, timezone = TZ): string {
   const d = input instanceof Date ? input : new Date(input);
-  return bogotaFormatter.format(d);
+  return (timezone === TZ ? bogotaFormatter : new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' })).format(d);
 }
 
 /**
  * Devuelve la fecha de "hoy" en zona Bogotá como "YYYY-MM-DD".
  */
-export function bogotaToday(base?: Date): string {
-  return toBogotaDateStr(base ?? new Date());
+export function bogotaToday(base?: Date, timezone = TZ): string {
+  return toBogotaDateStr(base ?? new Date(), timezone);
 }
 
 /**
@@ -36,17 +36,17 @@ export function bogotaToday(base?: Date): string {
  */
 export function getBogotaWeekRange(
   offsetWeeks = 0,
-  base?: Date
+  base?: Date, timezone = TZ
 ): { start: string; end: string } {
   const now = base ?? new Date();
-  const todayBogota = toBogotaDateStr(now);
+  const todayBogota = toBogotaDateStr(now, timezone);
   const [year, month, day] = todayBogota.split('-').map(Number);
   const dt = new Date(Date.UTC(year, month - 1, day, 12, 0, 0));
   const dayOfWeek = dt.getUTCDay(); // 0 = Domingo, 1 = Lunes, ..., 6 = Sábado
   const diffToMonday = (dayOfWeek + 6) % 7;
   const mondayUTC = new Date(Date.UTC(year, month - 1, day - diffToMonday + offsetWeeks * 7, 12, 0, 0));
   const sundayUTC = new Date(Date.UTC(year, month - 1, day - diffToMonday + offsetWeeks * 7 + 6, 12, 0, 0));
-  return { start: toBogotaDateStr(mondayUTC), end: toBogotaDateStr(sundayUTC) };
+  return { start: toBogotaDateStr(mondayUTC, timezone), end: toBogotaDateStr(sundayUTC, timezone) };
 }
 
 /**
@@ -56,10 +56,10 @@ export function getBogotaWeekRange(
  */
 export function getBogotaRange(
   filtro: 'hoy' | 'ayer' | 'semana' | 'semana_pasada' | 'dos_semanas' | 'mes',
-  base?: Date
+  base?: Date, timezone = TZ
 ): { start: string; end: string } {
   const now = base ?? new Date();
-  const end = toBogotaDateStr(now);
+  const end = toBogotaDateStr(now, timezone);
 
   if (filtro === 'hoy') {
     return { start: end, end };
@@ -67,25 +67,25 @@ export function getBogotaRange(
 
   if (filtro === 'ayer') {
     const d = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-    const s = toBogotaDateStr(d);
+    const s = toBogotaDateStr(d, timezone);
     return { start: s, end: s };
   }
 
   if (filtro === 'semana') {
-    return getBogotaWeekRange(0, now);
+    return getBogotaWeekRange(0, now, timezone);
   }
 
   if (filtro === 'semana_pasada') {
-    return getBogotaWeekRange(-1, now);
+    return getBogotaWeekRange(-1, now, timezone);
   }
 
   if (filtro === 'dos_semanas') {
-    const prev = getBogotaWeekRange(-1, now);
-    const curr = getBogotaWeekRange(0, now);
+    const prev = getBogotaWeekRange(-1, now, timezone);
+    const curr = getBogotaWeekRange(0, now, timezone);
     return { start: prev.start, end: curr.end };
   }
 
   // 'mes' → últimos 29 días + hoy = 30 días
   const d = new Date(now.getTime() - 29 * 24 * 60 * 60 * 1000);
-  return { start: toBogotaDateStr(d), end };
+  return { start: toBogotaDateStr(d, timezone), end };
 }

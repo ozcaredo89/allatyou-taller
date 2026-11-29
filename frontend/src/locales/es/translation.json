@@ -1,4 +1,20 @@
 {
+  "regional": {
+    "title": "Configuración regional",
+    "timezone": "Zona horaria",
+    "locale": "Idioma",
+    "currency": "Moneda",
+    "save": "Guardar",
+    "saved": "Configuración guardada.",
+    "conflict": "La moneda no se puede cambiar. Actualiza la configuración y comprueba si el taller ya tiene registros monetarios.",
+    "error": "No se pudo guardar la configuración.",
+    "option_bogota": "America/Bogota",
+    "option_dubai": "Asia/Dubai",
+    "option_es": "Español",
+    "option_en": "English",
+    "option_cop": "COP",
+    "option_aed": "AED"
+  },
   "navbar": {
     "dashboard": "Panel Principal",
     "nuevo_ingreso": "Nuevo Ingreso",

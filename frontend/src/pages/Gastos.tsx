@@ -1,5 +1,6 @@
+import { regionalFormat, useRegional } from '../utils/regional';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
-import appI18n, { displayLocale, localizedApiError } from '../i18n';
+import appI18n, { localizedApiError } from '../i18n';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -62,17 +63,18 @@ interface Recurrente {
 
 const FRECUENCIA_VALUES = ['diario', 'semanal', 'quincenal', 'mensual', 'anual'];
 
-const formatearDinero = (monto: number) =>
-  new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(monto);
 
-const formatearMonto = (v: string) => {
-  const d = v.replace(/\D/g, '');
-  if (!d) return '';
-  return parseInt(d, 10).toLocaleString('es-CO');
-};
+
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
 const Gastos: React.FC = () => {
+  const { regional } = useRegional();
+  const format = regionalFormat(regional);
+  const formatearDinero = format.money;
+  const formatearMonto = (value: string) => {
+    const digits = value.replace(/\D/g, '');
+    return digits ? Number(digits).toLocaleString(regional.locale) : '';
+  };
   const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
@@ -90,8 +92,8 @@ const Gastos: React.FC = () => {
   // ── Filtros ──
   const [filtroCategoria, setFiltroCategoria] = useState('');
   const [filtroPreset, setFiltroPreset] = useState<'30dias' | 'este_mes' | 'todos' | 'personalizado'>('30dias');
-  const [filtroDesde, setFiltroDesde] = useState(() => getBogotaRange('mes').start);
-  const [filtroHasta, setFiltroHasta] = useState(() => getBogotaRange('mes').end);
+  const [filtroDesde, setFiltroDesde] = useState(() => getBogotaRange('mes', undefined, regional.timezone).start);
+  const [filtroHasta, setFiltroHasta] = useState(() => getBogotaRange('mes', undefined, regional.timezone).end);
   const [totalMonto, setTotalMonto] = useState(0);
 
   // ── Modal nuevo / editar gasto o plantilla ──
@@ -103,7 +105,7 @@ const Gastos: React.FC = () => {
 
   // Campos del formulario (gasto único)
   const [form, setForm] = useState({
-    fecha: bogotaToday(),
+    fecha: bogotaToday(undefined, regional.timezone),
     categoria_id: '',
     descripcion: '',
     monto: '',
@@ -124,7 +126,7 @@ const Gastos: React.FC = () => {
     monto_estimado: '',
     frecuencia: 'mensual',
     dia_del_mes: '',
-    fecha_inicio: bogotaToday(),
+    fecha_inicio: bogotaToday(undefined, regional.timezone),
     notas: '',
   });
 
@@ -135,7 +137,7 @@ const Gastos: React.FC = () => {
   // ── Modal de confirmación de recurrente pendiente ──
   const [confirmRecurrente, setConfirmRecurrente] = useState<Recurrente | null>(null);
   const [montoConfirm, setMontoConfirm] = useState('');
-  const [fechaConfirm, setFechaConfirm] = useState(() => bogotaToday());
+  const [fechaConfirm, setFechaConfirm] = useState(() => bogotaToday(undefined, regional.timezone));
 
   // Mensaje de confirmación tras "Guardar y agregar otro" + foco en la descripción
   const [aviso, setAviso] = useState('');
@@ -204,11 +206,11 @@ const Gastos: React.FC = () => {
   const aplicarPreset = (preset: '30dias' | 'este_mes' | 'todos') => {
     setFiltroPreset(preset);
     if (preset === '30dias') {
-      const { start, end } = getBogotaRange('mes');
+      const { start, end } = getBogotaRange('mes', undefined, regional.timezone);
       setFiltroDesde(start);
       setFiltroHasta(end);
     } else if (preset === 'este_mes') {
-      const hoy = bogotaToday();
+      const hoy = bogotaToday(undefined, regional.timezone);
       const [y, m] = hoy.split('-');
       setFiltroDesde(`${y}-${m}-01`);
       setFiltroHasta(hoy);
@@ -373,7 +375,7 @@ const Gastos: React.FC = () => {
     setEditingGastoId(g.id);
     setModalTab('unico');
     setForm({
-      fecha: g.fecha || bogotaToday(),
+      fecha: g.fecha || bogotaToday(undefined, regional.timezone),
       categoria_id: g.taller_categorias_gastos?.id || '',
       descripcion: g.descripcion || '',
       monto: formatearMonto(String(g.monto || '')),
@@ -408,7 +410,7 @@ const Gastos: React.FC = () => {
       monto_estimado: formatearMonto(String(rec.monto_estimado || '')),
       frecuencia: rec.frecuencia || 'mensual',
       dia_del_mes: rec.dia_del_mes ? String(rec.dia_del_mes) : '',
-      fecha_inicio: rec.fecha_inicio || bogotaToday(),
+      fecha_inicio: rec.fecha_inicio || bogotaToday(undefined, regional.timezone),
       notas: rec.notas || '',
     });
     setModalOpen(true);
@@ -435,7 +437,7 @@ const Gastos: React.FC = () => {
       setSaving(true);
       setError('');
       await api.post('/gastos', {
-        fecha: fechaConfirm || confirmRecurrente.proxima_fecha || bogotaToday(),
+        fecha: fechaConfirm || confirmRecurrente.proxima_fecha || bogotaToday(undefined, regional.timezone),
         categoria_id: confirmRecurrente.taller_categorias_gastos?.id || null,
         descripcion: confirmRecurrente.nombre,
         monto,
@@ -475,7 +477,7 @@ const Gastos: React.FC = () => {
     setEditingGastoId(null);
     setEditingRecurrenteId(null);
     setForm({
-      fecha: bogotaToday(),
+      fecha: bogotaToday(undefined, regional.timezone),
       categoria_id: '',
       descripcion: '',
       monto: '',
@@ -485,7 +487,7 @@ const Gastos: React.FC = () => {
       ingreso_id: '',
       item_id: '',
     });
-    setFormRec({ nombre: '', categoria_id: '', monto_estimado: '', frecuencia: 'mensual', dia_del_mes: '', fecha_inicio: bogotaToday(), notas: '' });
+    setFormRec({ nombre: '', categoria_id: '', monto_estimado: '', frecuencia: 'mensual', dia_del_mes: '', fecha_inicio: bogotaToday(undefined, regional.timezone), notas: '' });
     setOrdenSeleccionada(null);
     setMostrarVehiculo(false);
     setAviso('');
@@ -648,7 +650,7 @@ const Gastos: React.FC = () => {
                     onClick={() => {
                       setConfirmRecurrente(p);
                       setMontoConfirm(formatearMonto(p.monto_estimado.toString()));
-                      setFechaConfirm(bogotaToday());
+                      setFechaConfirm(bogotaToday(undefined, regional.timezone));
                       setError('');
                     }}
                     className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer"
@@ -755,7 +757,7 @@ const Gastos: React.FC = () => {
                           onClick={() => {
                             setConfirmRecurrente(rec);
                             setMontoConfirm(formatearMonto(rec.monto_estimado.toString()));
-                            setFechaConfirm(bogotaToday());
+                            setFechaConfirm(bogotaToday(undefined, regional.timezone));
                             setError('');
                           }}
                           className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer ${

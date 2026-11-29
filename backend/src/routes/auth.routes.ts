@@ -7,7 +7,12 @@ import {
 } from '../controllers/auth.controller';
 import { requireAuth } from '../middlewares/auth.middleware';
 
+import { getRegional, getPublicRegional, putRegional } from '../controllers/regional.controller';
+
 const router = Router();
+router.get('/regional', requireAuth, getRegional);
+router.put('/regional', requireAuth, putRegional);
+router.get('/regional/public/:slug', getPublicRegional);
 
 router.get('/empresas', getEmpresas);
 router.patch('/empresas/:id/config', updateEmpresaConfig);
