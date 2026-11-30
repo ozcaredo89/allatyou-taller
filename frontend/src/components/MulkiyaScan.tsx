@@ -42,7 +42,7 @@ export default function MulkiyaScan({ apiUrl, slug, session, language, turnstile
         body.set('imagen', file!);
       }
       const path = confirm ? 'confirmar' : 'mulkiya';
-      const response = await fetch(apiUrl + '/ai/public/ocr/' + path, { method: 'POST', headers, body });
+      const response = await fetch(`${apiUrl}/ai/public/ocr/${path}?empresa_slug=${encodeURIComponent(slug)}`, { method: 'POST', headers, body });
       if (!response.ok) throw new Error();
       const result = await response.json();
       const normalized = Object.fromEntries(fields.map(field => [field, String(result.campos?.[field] ?? '')]));

@@ -268,15 +268,15 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   apiUrl = API_URL_DEFAULT,
   primaryColor = '#4f46e5',
 }) => {
-  const [landingRegion, setLandingRegion] = useState(regionalDefaults);
-  const language = preferredLanguage() ?? (landingRegion.locale === 'en-AE' ? 'en' : 'es');
+  const [landingRegion, setLandingRegion] = useState<ReturnType<typeof parseRegional>>();
+  const language = preferredLanguage() ?? ((landingRegion ?? regionalDefaults).locale === 'en-AE' ? 'en' : 'es');
   const { t } = useTranslation(undefined, { lng: language });
   useEffect(() => {
     let active = true;
     fetch(`${apiUrl}/auth/regional/public/${encodeURIComponent(empresaSlug)}`)
       .then(response => response.ok ? response.json() : null)
       .then(regional => {
-        if (active) setLandingRegion(parseRegional(regional) ?? regionalDefaults);
+        if (active) setLandingRegion(parseRegional(regional));
       }).catch(() => {});
     return () => { active = false; };
   }, [apiUrl, empresaSlug]);
@@ -309,7 +309,10 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   useEffect(() => {
     if (!sessionToken) return;
     const controller = new AbortController();
+    let pending = false;
     async function poll() {
+      if (pending) return;
+      pending = true;
       try {
         const response = await fetch(`${apiUrl}/ai/public/sesion/${sessionToken}/mensajes?empresa_slug=${encodeURIComponent(empresaSlug)}`, {
           signal: controller.signal,
@@ -331,9 +334,12 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           timestamp: new Date(message.created_at),
         })));
       } catch { /* The next poll can recover. */ }
+      finally { pending = false; }
     }
     void poll();
-    const timer = chatState === 'escalado' || chatState === 'humano' ? setInterval(poll, 5000) : undefined;
+    const timer = chatState === 'escalado' || chatState === 'humano' ? setInterval(() => {
+      if (!document.hidden) void poll();
+    }, 5000) : undefined;
     return () => { controller.abort(); clearInterval(timer); };
   }, [apiUrl, empresaSlug, sessionToken, chatState, storageKey]);
 
@@ -1022,7 +1028,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               ➤
             </button>
           </form>
-          {sessionToken && chatState !== 'cerrado' && landingRegion.timezone === 'Asia/Dubai' && <MulkiyaScan
+          {sessionToken && chatState !== 'cerrado' && landingRegion?.timezone === 'Asia/Dubai' && <MulkiyaScan
             apiUrl={apiUrl} slug={empresaSlug} session={sessionToken} language={language}
             turnstileToken={turnstileToken} resetTurnstile={() => {
               setTurnstileToken(null);
@@ -1063,7 +1069,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       {showLead && !leadExito && (
         <ModalLead
           language={language}
-          colombia={landingRegion.timezone === 'America/Bogota'}
+          colombia={landingRegion?.timezone === 'America/Bogota' && landingRegion.moneda === 'COP'}
           onClose={() => setShowLead(false)}
           onSubmit={handleLead}
           workshopName={workshopName}

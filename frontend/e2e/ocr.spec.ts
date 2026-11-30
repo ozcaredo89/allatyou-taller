@@ -1,5 +1,16 @@
 import { expect, test } from '@playwright/test';
 
+test('el formulario de cita de Dubái muestra el consentimiento del taller', async ({ page }) => {
+  await page.route('**/api/auth/regional/public/**', route => route.fulfill({
+    json: { timezone: 'Asia/Dubai', locale: 'en-AE', moneda: 'AED' },
+  }));
+  await page.goto('/chat/sunshine-demo');
+  await page.getByRole('button', { name: /open virtual assistant/i }).click();
+  await page.getByRole('button', { name: /book an appointment/i }).click();
+  await expect(page.getByText(/may use my data to contact me/i)).toBeVisible();
+  await expect(page.getByText(/law 1581/i)).toHaveCount(0);
+});
+
 test('Mulkiya permite corregir los campos de la foto antes de confirmar', async ({ page }) => {
   const vin = '1HGCM82633A004352';
   const token = 'b'.repeat(43);
