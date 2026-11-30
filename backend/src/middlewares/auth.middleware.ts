@@ -30,6 +30,13 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       res.sendStatus(403);
       return;
     }
+    if (decoded.rol === 'compras') {
+      const { data, error } = await supabase.from('taller_empresas_correos').select('id')
+        .eq('empresa_id', decoded.empresa_id).eq('id', decoded.user_id)
+        .eq('is_verified', true).eq('rol', 'compras').maybeSingle();
+      if (error) { res.sendStatus(503); return; }
+      if (!data) { res.sendStatus(403); return; }
+    }
     if (decoded.user_id) req.user = { id: decoded.user_id, rol: decoded.rol === 'compras' ? 'compras' : 'miembro' };
     // Si el token incluye un device_id, requiere validación estricta
     if (decoded.device_id) {

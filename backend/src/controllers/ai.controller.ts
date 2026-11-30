@@ -224,7 +224,8 @@ ${formatearCatalogoParaPrompt(catalogo)}` : construirSystemPromptPublico({
       ipHash,
     });
 
-    const suspicious = esRespuestaSospechosa(resultado.texto) || (deterministicQuotes && /\p{N}|\p{Sc}/u.test(resultado.texto));
+    const suspicious = esRespuestaSospechosa(resultado.texto) || (deterministicQuotes &&
+      /\p{Sc}|\b(?:AED|USD|COP|dirhams?|dollars?|pesos?)\b|\b(?:price|cost|quote|precio|costo|cotizaci[oó]n)\b[^.\n]{0,24}\d/iu.test(resultado.texto));
     const text = language === 'en' && (suspicious || resultado.proveedor === 'static_fallback')
       ? 'I can help you with workshop services. What issue are you experiencing with your vehicle?'
       : suspicious

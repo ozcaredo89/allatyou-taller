@@ -16,7 +16,8 @@
 - Administración con `requireAuth`: `GET|PUT /admin/config`, `GET /admin/leads`, `PUT /admin/leads/:id`, `GET /admin/usage`.
 
 ## Reglas de negocio
-- Orden de proveedores: `gemini-2.5-flash` → `gpt-4o-mini` → respuesta fija. El costo se acumula después de cada llamada con `acumular_costo_diario`.
+- El chat público usa `gemini-3.5-flash-lite` → `gpt-4o-mini` → respuesta fija. OCR y los usos internos directos de Gemini comparten el modelo de `backend/src/services/geminiModels.ts`.
+- El costo se acumula con `acumular_costo_diario`. La tarifa estándar de Gemini es USD 0,30 de entrada y USD 2,50 de salida por millón de tokens, incluido el razonamiento facturable. [Tarifas de Gemini](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)
 - Topes diarios en USD: global `AI_BUDGET_GLOBAL_USD` (2.00 por defecto) y por taller `config_ai.presupuesto_diario_usd` (0.50 por defecto). Correo de alerta al 70 % y al 100 %, una vez por día.
 - `budgetGuard` falla **cerrado**: error de base de datos o tope alcanzado → 503 con derivación a WhatsApp. El limitador de peticiones falla abierto.
 - Límite público: 15 peticiones/10 min por IP y 60/10 min por taller, contadas en `taller_ai_conversaciones_log`.

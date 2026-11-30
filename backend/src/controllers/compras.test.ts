@@ -2,10 +2,12 @@
 /// <reference path="../middlewares/auth.middleware.ts" />
 import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { comprasCanAccess } from '../utils/comprasPermisos';
 
 process.env.SUPABASE_URL = 'https://example.invalid';
 process.env.SUPABASE_ANON_KEY = 'test';
+process.env.JWT_SECRET = 'fixture-only';
 
 async function run() {
   assert.equal(comprasCanAccess('GET', '/api/gastos/?desde=2026-11-29'), true);
@@ -18,12 +20,21 @@ async function run() {
 
   const { supabase } = await import('../config/supabase');
   const { createGasto, getGastos } = await import('./gastos.controller');
+  const { requireAuth } = await import('../middlewares/auth.middleware');
   let inserted = 0;
   const filters: string[][] = [];
   const existing = { id: 'own-expense', monto: 16 };
   let recordPresent = false;
   let simulateConflict = false;
   Object.defineProperty(supabase, 'from', { value: (table: string) => {
+    if (table === 'taller_empresas_correos') {
+      const membership = {
+        select: () => membership,
+        eq: () => membership,
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return membership;
+    }
     assert.equal(table, 'taller_gastos');
     const current: string[] = [];
     filters.push(current);
@@ -84,5 +95,11 @@ async function run() {
   await createGasto(req, raced as unknown as Response);
   assert.equal(raced.code, 200);
   assert.deepEqual(raced.body, existing);
+
+  const token = jwt.sign({ empresa_id: 'shop-a', email: 'buyer@example.invalid', rol: 'compras', user_id: 'buyer-a' }, 'fixture-only');
+  const revoked = response();
+  await requireAuth({ headers: { authorization: 'Bearer ' + token }, method: 'GET', originalUrl: '/api/gastos' } as Request,
+    revoked as unknown as Response, () => assert.fail('A revoked purchasing account must not reach the route'));
+  assert.equal(revoked.code, 403);
 }
 void run().catch(error => { console.error(error); process.exitCode = 1; });

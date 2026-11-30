@@ -123,7 +123,10 @@ export default function BandejaAsesor() {
 
   useEffect(() => {
     let active = true;
+    let pending = false;
     async function refresh() {
+      if (pending) return;
+      pending = true;
       try {
         const { data } = await api.get<Session[]>('/ai/admin/bandeja');
         if (active) setSessions(data);
@@ -132,9 +135,10 @@ export default function BandejaAsesor() {
           if (active) { setThread(data); setMessages(data.mensajes); }
         }
       } catch { if (active) setError(true); }
+      finally { pending = false; }
     }
     void refresh();
-    const timer = setInterval(refresh, 5000);
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     return () => { active = false; clearInterval(timer); };
   }, [id]);
 
