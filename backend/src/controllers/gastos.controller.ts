@@ -346,6 +346,29 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+async function obtenerPeriodoPago(empresaId: string, plantillaId: string, fechaGasto: string) {
+  const { data: plantilla, error } = await supabase
+    .from('taller_gastos_recurrentes')
+    .select('frecuencia')
+    .eq('empresa_id', empresaId)
+    .eq('id', plantillaId)
+    .maybeSingle();
+  if (error) throw error;
+
+  const semanal = plantilla?.frecuencia === 'semanal';
+  const [anio, mes, dia] = fechaGasto.split('-').map(Number);
+  const fechaCalendario = new Date(Date.UTC(anio, mes - 1, dia));
+  const diasDesdeLunes = (fechaCalendario.getUTCDay() + 6) % 7;
+  const inicio = semanal
+    ? new Date(Date.UTC(anio, mes - 1, dia - diasDesdeLunes))
+    : new Date(Date.UTC(anio, mes - 1, 1));
+  const fin = semanal
+    ? new Date(Date.UTC(anio, mes - 1, dia - diasDesdeLunes + 6))
+    : new Date(Date.UTC(anio, mes, 0));
+  const periodo = semanal ? 'la misma semana' : 'el mismo mes';
+  return { desde: inicio.toISOString().slice(0, 10), hasta: fin.toISOString().slice(0, 10), periodo };
+}
+
 /**
  * POST /api/gastos
  * Registra un nuevo gasto ejecutado (opcionalmente vinculado a orden e ítem).
@@ -451,22 +474,17 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
       }
     }
 
-    // ── Cambio 6: Rechazar un segundo pago del mismo gasto en el mes si tiene el mismo monto o no tiene nota ──
     if (plantilla_id) {
       const fechaGasto = fecha || bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
-      const mesStr = fechaGasto.slice(0, 7);
-      const mesInicio = `${mesStr}-01`;
-      const [y, m] = mesStr.split('-').map(Number);
-      const ultimoDia = new Date(Date.UTC(y, m, 0, 12, 0, 0)).getUTCDate();
-      const mesFin = `${mesStr}-${String(ultimoDia).padStart(2, '0')}`;
+      const { desde, hasta, periodo } = await obtenerPeriodoPago(req.empresa_id!, plantilla_id, fechaGasto);
 
       const { data: pagosExistentes, error: errExistentes } = await supabase
         .from('taller_gastos')
         .select('id, monto, notas')
         .eq('empresa_id', req.empresa_id)
         .eq('plantilla_id', plantilla_id)
-        .gte('fecha', mesInicio)
-        .lte('fecha', mesFin);
+        .gte('fecha', desde)
+        .lte('fecha', hasta);
 
       if (errExistentes) throw errExistentes;
 
@@ -476,13 +494,13 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
 
         if (mismoMonto) {
           res.status(400).json({
-            error: 'Ya existe un pago registrado para este gasto en el mes con el mismo monto. Si es un abono, debe tener un monto diferente y una nota explicativa.',
+            error: `Ya existe un pago registrado para este gasto en ${periodo} con el mismo monto. Si es un abono, debe tener un monto diferente y una nota explicativa.`,
           });
           return;
         }
         if (!tieneNota) {
           res.status(400).json({
-            error: 'Para registrar un segundo pago de este gasto en el mismo mes, debes incluir una nota explicativa (ej. motivo del abono o pago parcial).',
+            error: `Para registrar un segundo pago de este gasto en ${periodo}, debes incluir una nota explicativa (ej. motivo del abono o pago parcial).`,
           });
           return;
         }
@@ -1018,18 +1036,13 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
       }
     }
 
-    // ── Cambio 6: Rechazar duplicados del mismo gasto en el mes en updateGasto ──
     const effectivePlantillaId = gastoActual.plantilla_id;
     const effectiveFecha = payload.fecha || gastoActual.fecha;
     const effectiveMonto = payload.monto !== undefined ? payload.monto : Number(gastoActual.monto);
     const effectiveNotas = payload.notas !== undefined ? payload.notas : gastoActual.notas;
 
     if (effectivePlantillaId && effectiveFecha) {
-      const mesStr = effectiveFecha.slice(0, 7);
-      const mesInicio = `${mesStr}-01`;
-      const [y, m] = mesStr.split('-').map(Number);
-      const ultimoDia = new Date(Date.UTC(y, m, 0, 12, 0, 0)).getUTCDate();
-      const mesFin = `${mesStr}-${String(ultimoDia).padStart(2, '0')}`;
+      const { desde, hasta, periodo } = await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha);
 
       const { data: otrosPagos, error: errOtros } = await supabase
         .from('taller_gastos')
@@ -1037,8 +1050,8 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
         .eq('empresa_id', req.empresa_id)
         .eq('plantilla_id', effectivePlantillaId)
         .neq('id', id)
-        .gte('fecha', mesInicio)
-        .lte('fecha', mesFin);
+        .gte('fecha', desde)
+        .lte('fecha', hasta);
 
       if (errOtros) throw errOtros;
 
@@ -1048,13 +1061,13 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
 
         if (mismoMonto) {
           res.status(400).json({
-            error: 'Ya existe otro pago registrado para este gasto en el mes con el mismo monto. Si es un abono, debe tener un monto diferente y una nota explicativa.',
+            error: `Ya existe otro pago registrado para este gasto en ${periodo} con el mismo monto. Si es un abono, debe tener un monto diferente y una nota explicativa.`,
           });
           return;
         }
         if (!tieneNota) {
           res.status(400).json({
-            error: 'Para mantener un pago adicional de este gasto en el mismo mes, debes incluir una nota explicativa.',
+            error: `Para mantener un pago adicional de este gasto en ${periodo}, debes incluir una nota explicativa.`,
           });
           return;
         }
