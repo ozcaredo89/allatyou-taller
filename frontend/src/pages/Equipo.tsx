@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { localizedApiError } from '../i18n';
 import React, { useEffect, useState } from 'react';
@@ -9,7 +10,7 @@ interface Miembro {
   id: string;
   email: string;
   is_verified: boolean;
-  rol?: 'compras' | 'miembro';
+  rol?: 'admin' | 'tecnico' | 'compras';
 }
 
 interface Tecnico {
@@ -21,6 +22,18 @@ interface Tecnico {
 const Equipo: React.FC = () => {
   const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
+  const { empresaSlug, email } = useAuth();
+  const [copied, setCopied] = useState(false);
+  async function copyPurchasesLink() {
+    const url = new URL('/login', window.location.origin);
+    url.search = new URLSearchParams({ modo: 'compras', taller: empresaSlug ?? '' }).toString();
+    try { await navigator.clipboard.writeText(url.toString()); setCopied(true); }
+    catch { setErrorUsuario(t('compras.error')); }
+  }
+  async function changeRole(id: string, role: NonNullable<Miembro['rol']>) {
+    try { await api.patch('/auth/equipo/' + id + '/rol', { rol: role }); await cargarEquipo(); }
+    catch { setErrorUsuario(t('compras.error')); }
+  }
   const [activeTab, setActiveTab] = useState<'usuarios' | 'tecnicos'>('usuarios');
 
   // --- Estado Usuarios ---
@@ -31,7 +44,7 @@ const Equipo: React.FC = () => {
   const [errorUsuario, setErrorUsuario] = useState('');
   const [nuevoEmail, setNuevoEmail] = useState('');
   const [nuevoPassword, setNuevoPassword] = useState('');
-  const [rol, setRol] = useState<'miembro' | 'compras'>('miembro');
+  const [rol, setRol] = useState<'admin' | 'tecnico' | 'compras'>('admin');
 
   // --- Estado Técnicos ---
   const [tecnicos, setTecnicos] = useState<Tecnico[]>([]);
@@ -70,7 +83,7 @@ const Equipo: React.FC = () => {
       setShowModalUsuario(false);
       setNuevoEmail('');
       setNuevoPassword('');
-      setRol('miembro');
+      setRol('admin');
       await cargarEquipo();
     } catch (err: any) {
       setErrorUsuario(localizedApiError(err.response?.data?.error, appI18n.t("ui.Equipo.could_not_create_the_user")));
@@ -140,6 +153,8 @@ const Equipo: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{t('equipo.title')}</h1>
           <p className="text-slate-500 text-sm">{t('equipo.subtitle')}</p>
+          <button type="button" className="mt-2 underline" onClick={copyPurchasesLink}>{t('perfiles.copy')}</button>
+          {copied && <p role="status">{t('perfiles.copied')}</p>}
         </div>
         {/* Tabs */}
         <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
@@ -192,7 +207,12 @@ const Equipo: React.FC = () => {
                   {miembros.map(m => (
                     <tr key={m.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50 transition">
                       <td className="px-6 py-4 font-medium text-slate-800">{m.email}
-                        {m.rol === 'compras' && <p className="text-xs text-slate-500">{t('compras.title')}</p>}
+                        <select aria-label={t('compras.role')} className="block mt-1 rounded border p-1 text-sm" value={m.rol ?? 'admin'}
+                          disabled={m.email === email} onChange={event => void changeRole(m.id, event.target.value as NonNullable<Miembro['rol']>)}>
+                          <option value="admin">{t('perfiles.admin')}</option>
+                          <option value="tecnico">{t('perfiles.tecnico')}</option>
+                          <option value="compras">{t('compras.title')}</option>
+                        </select>
                       </td>
                       <td className="px-6 py-4">
                         {m.is_verified ? (
@@ -265,8 +285,9 @@ const Equipo: React.FC = () => {
                   </div>
                   <label className="block text-sm font-semibold text-slate-600">
                     {t('compras.role')}
-                    <select className="block w-full rounded-xl border p-3" value={rol} onChange={event => setRol(event.target.value === 'compras' ? 'compras' : 'miembro')}>
-                      <option value="miembro">{t('compras.member')}</option>
+                    <select className="block w-full rounded-xl border p-3" value={rol} onChange={event => setRol(event.target.value as NonNullable<Miembro['rol']>)}>
+                      <option value="admin">{t('perfiles.admin')}</option>
+                      <option value="tecnico">{t('perfiles.tecnico')}</option>
                       <option value="compras">{t('compras.title')}</option>
                     </select>
                   </label>

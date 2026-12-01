@@ -9,7 +9,7 @@ declare module 'express-serve-static-core' {
   interface Request {
     empresa_id?: string;
     user_email?: string;
-    user?: { id: string; rol: 'miembro' | 'compras' };
+    user?: { id: string; rol: 'admin' | 'tecnico' | 'compras' };
   }
 }
 
@@ -24,13 +24,21 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET) as { empresa_id: string, email: string, device_id?: string, user_id?: string, rol?: 'miembro' | 'compras' };
+    const decoded = jwt.verify(token, JWT_SECRET) as { empresa_id: string, email: string, device_id?: string, user_id?: string, rol?: 'admin' | 'tecnico' | 'compras' | 'miembro' };
     
-    if (decoded.rol === 'compras' && (!decoded.user_id || !comprasCanAccess(req.method, req.originalUrl))) {
-      res.sendStatus(403);
-      return;
+    const needsExpenseOwner = req.query?.mios === 'true' ||
+      (req.method === 'POST' && req.originalUrl.split('?')[0].replace(/\/+$/, '') === '/api/gastos' && req.body?.idempotency_key !== undefined);
+    if (decoded.user_id || decoded.rol === 'compras' || needsExpenseOwner) {
+      let membership = supabase.from('taller_empresas_correos').select('id, rol')
+        .eq('empresa_id', decoded.empresa_id).eq('email', decoded.email).eq('is_verified', true);
+      if (decoded.user_id) membership = membership.eq('id', decoded.user_id);
+      const { data, error } = await membership.maybeSingle();
+      if (error) { res.sendStatus(503); return; }
+      if (!data) { res.sendStatus(403); return; }
+      const role = data.rol === 'compras' || data.rol === 'tecnico' ? data.rol : 'admin';
+      if (role === 'compras' && !comprasCanAccess(req.method, req.originalUrl)) { res.sendStatus(403); return; }
+      req.user = { id: data.id, rol: role };
     }
-    if (decoded.user_id) req.user = { id: decoded.user_id, rol: decoded.rol === 'compras' ? 'compras' : 'miembro' };
     // Si el token incluye un device_id, requiere validación estricta
     if (decoded.device_id) {
       // 1. Re-calcular fingerprint
@@ -41,6 +49,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
         .from('taller_dispositivos_autorizados')
         .select('fingerprint_hash, is_active, expires_at')
         .eq('id', decoded.device_id)
+        .eq('empresa_id', decoded.empresa_id)
         .single();
         
       if (error || !device) {
@@ -71,6 +80,7 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
       supabase.from('taller_dispositivos_autorizados')
         .update({ last_used_at: new Date().toISOString() })
         .eq('id', decoded.device_id)
+        .eq('empresa_id', decoded.empresa_id)
         .then(({ error }) => {
           if (error) console.error('Error updating device last_used_at', error);
         });
@@ -94,3 +104,22 @@ const SUPPORT_EMAILS = (process.env.SUPPORT_EMAILS || 'oscar.hv89@gmail.com')
 
 export const isSupportUser = (req: Request): boolean =>
   !!req.user_email && SUPPORT_EMAILS.includes(req.user_email.trim().toLowerCase());
+
+
+export function requireRole(role: 'admin') {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    if (!req.empresa_id || !req.user_email || (req.user && req.user.rol !== role)) {
+      res.sendStatus(403);
+      return;
+    }
+    try {
+      const { data, error } = await supabase.from('taller_empresas_correos').select('id')
+        .eq('empresa_id', req.empresa_id).eq('email', req.user_email)
+        .eq('rol', role).eq('is_verified', true).maybeSingle();
+      if (error) { res.sendStatus(503); return; }
+      if (!data || (req.user && req.user.id !== data.id)) { res.sendStatus(403); return; }
+      req.user = { id: data.id, rol: role };
+      next();
+    } catch { res.sendStatus(503); }
+  };
+}

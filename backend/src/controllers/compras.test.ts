@@ -6,6 +6,7 @@ import { comprasCanAccess } from '../utils/comprasPermisos';
 
 process.env.SUPABASE_URL = 'https://example.invalid';
 process.env.SUPABASE_ANON_KEY = 'test';
+process.env.JWT_SECRET = 'fixture-only';
 
 async function run() {
   assert.equal(comprasCanAccess('GET', '/api/gastos/?desde=2026-11-29'), true);
@@ -18,12 +19,23 @@ async function run() {
 
   const { supabase } = await import('../config/supabase');
   const { createGasto, getGastos } = await import('./gastos.controller');
+  const { requireRole } = await import('../middlewares/auth.middleware');
   let inserted = 0;
   const filters: string[][] = [];
   const existing = { id: 'own-expense', monto: 16 };
   let recordPresent = false;
   let simulateConflict = false;
   Object.defineProperty(supabase, 'from', { value: (table: string) => {
+    if (table === 'taller_empresas_correos') {
+      const membershipFilters: Record<string, unknown> = {};
+      const membership = {
+        select: () => membership,
+        eq: (field: string, value: unknown) => { membershipFilters[field] = value; return membership; },
+        maybeSingle: async () => ({ data: membershipFilters.empresa_id === 'shop-a' && membershipFilters.rol === 'admin' &&
+          membershipFilters.email === 'admin@example.invalid' ? { id: 'admin-id' } : null, error: null }),
+      };
+      return membership;
+    }
     assert.equal(table, 'taller_gastos');
     const current: string[] = [];
     filters.push(current);
@@ -69,6 +81,9 @@ async function run() {
   await getGastos(req, list as unknown as Response);
   assert.deepEqual(list.body, { gastos: [existing], total: 1, totalMonto: 16 });
   assert.equal(filters.length, 2);
+  const mine = response();
+  await getGastos({ ...req, user: { id: 'buyer-a', rol: 'admin' }, query: { mios: 'true' } } as unknown as Request, mine as unknown as Response);
+  assert.deepEqual(mine.body, list.body);
 
   const first = response();
   await createGasto(req, first as unknown as Response);
@@ -84,5 +99,13 @@ async function run() {
   await createGasto(req, raced as unknown as Response);
   assert.equal(raced.code, 200);
   assert.deepEqual(raced.body, existing);
+  const denied = response();
+  await requireRole('admin')({ empresa_id: 'shop-a', user_email: 'tech@example.invalid', user: { id: 'tech-id', rol: 'tecnico' } } as unknown as Request,
+    denied as unknown as Response, () => assert.fail('Technician must not gain admin access'));
+  assert.equal(denied.code, 403);
+  let legacyAllowed = false;
+  await requireRole('admin')({ empresa_id: 'shop-a', user_email: 'admin@example.invalid' } as unknown as Request,
+    response() as unknown as Response, () => { legacyAllowed = true; });
+  assert.equal(legacyAllowed, true);
 }
 void run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,4 +1,16 @@
 {
+  "perfiles": {
+    "sendCode": "Enviarme un código",
+    "otpNotice": "Escribe el código de seis dígitos que enviamos a tu correo.",
+    "admin": "Administrador",
+    "tecnico": "Técnico",
+    "recordExpense": "Registrar gasto",
+    "denied": "Sin acceso",
+    "copy": "Copiar enlace de Compras",
+    "copied": "Enlace copiado.",
+    "install": "Instalar app",
+    "ios": "En Safari, toca Compartir y luego Añadir a pantalla de inicio."
+  },
   "compras": {
     "role": "Perfil",
     "member": "Miembro",
@@ -604,7 +616,7 @@
   "login": {
     "email": "Correo Electrónico",
     "password": "Contraseña",
-    "btn_ingresar": "Ingresar con Contraseña",
+    "btn_ingresar": "Iniciar sesión",
     "btn_usar_codigo": "Volver a código de un solo uso",
     "btn_usar_password": "O ingresar con contraseña",
     "leyenda_otp": "Para mayor seguridad, te hemos enviado un código de acceso a tu correo administrativo. También puedes usar tu contraseña si ya la configuraste.",

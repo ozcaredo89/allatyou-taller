@@ -203,7 +203,8 @@ async function validarVinculo(
  */
 export const getGastos = async (req: Request, res: Response): Promise<void> => {
   try {
-    const comprador = req.user?.rol === 'compras' ? req.user.id : undefined;
+    if (req.query.mios === 'true' && (!req.user || req.user.rol === 'tecnico')) { res.sendStatus(403); return; }
+    const comprador = req.user?.rol === 'compras' || req.query.mios === 'true' ? req.user?.id : undefined;
     const {
       desde,
       hasta,
