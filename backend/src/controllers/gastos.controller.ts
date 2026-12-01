@@ -1,3 +1,4 @@
+import { calcularPeriodoPago } from '../utils/gastosPeriodos';
 import { getTallerTimezone } from './regional.controller';
 import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
@@ -355,18 +356,7 @@ async function obtenerPeriodoPago(empresaId: string, plantillaId: string, fechaG
     .maybeSingle();
   if (error) throw error;
 
-  const semanal = plantilla?.frecuencia === 'semanal';
-  const [anio, mes, dia] = fechaGasto.split('-').map(Number);
-  const fechaCalendario = new Date(Date.UTC(anio, mes - 1, dia));
-  const diasDesdeLunes = (fechaCalendario.getUTCDay() + 6) % 7;
-  const inicio = semanal
-    ? new Date(Date.UTC(anio, mes - 1, dia - diasDesdeLunes))
-    : new Date(Date.UTC(anio, mes - 1, 1));
-  const fin = semanal
-    ? new Date(Date.UTC(anio, mes - 1, dia - diasDesdeLunes + 6))
-    : new Date(Date.UTC(anio, mes, 0));
-  const periodo = semanal ? 'la misma semana' : 'el mismo mes';
-  return { desde: inicio.toISOString().slice(0, 10), hasta: fin.toISOString().slice(0, 10), periodo };
+  return plantilla ? calcularPeriodoPago(plantilla.frecuencia, fechaGasto) : null;
 }
 
 /**
@@ -476,7 +466,12 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
 
     if (plantilla_id) {
       const fechaGasto = fecha || bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
-      const { desde, hasta, periodo } = await obtenerPeriodoPago(req.empresa_id!, plantilla_id, fechaGasto);
+      const periodoPago = await obtenerPeriodoPago(req.empresa_id!, plantilla_id, fechaGasto);
+      if (!periodoPago) {
+        res.status(400).json({ error: 'La plantilla de gasto recurrente no existe.' });
+        return;
+      }
+      const { desde, hasta, periodo } = periodoPago;
 
       const { data: pagosExistentes, error: errExistentes } = await supabase
         .from('taller_gastos')
@@ -1042,7 +1037,12 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
     const effectiveNotas = payload.notas !== undefined ? payload.notas : gastoActual.notas;
 
     if (effectivePlantillaId && effectiveFecha) {
-      const { desde, hasta, periodo } = await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha);
+      const periodoPago = await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha);
+      if (!periodoPago) {
+        res.status(400).json({ error: 'La plantilla de gasto recurrente no existe.' });
+        return;
+      }
+      const { desde, hasta, periodo } = periodoPago;
 
       const { data: otrosPagos, error: errOtros } = await supabase
         .from('taller_gastos')
