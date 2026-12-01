@@ -66,6 +66,7 @@ for (const idioma of ['es', 'en'] as const) {
         await expect(page.getByRole('alert')).toBeVisible();
         await page.goto('/demo/checkout/orden');
         await page.getByRole('button', { name: en ? 'Skip' : 'Saltar', exact: true }).click();
+        await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(page.viewportSize()!.width);
         await page.getByRole('button', { name: en ? /^deliver vehicle$/i : /^entregar vehículo$/i }).click();
         const pago = page.getByRole('dialog', { name: en ? 'Record payment' : 'Registrar pago' });
         await expect(pago.getByRole('button', { name: opciones[0].nombre })).toHaveAttribute('aria-pressed','true');

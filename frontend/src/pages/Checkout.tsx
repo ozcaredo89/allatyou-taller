@@ -1258,6 +1258,7 @@ const Checkout: React.FC = () => {
           )}
 
           {items.length > 0 ? (
+            <div className="overflow-x-auto print:overflow-visible">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-xs font-bold text-slate-400 uppercase border-b border-slate-200">
@@ -1494,6 +1495,7 @@ const Checkout: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            </div>
           ) : (
             <p className="text-slate-400 italic text-sm text-center py-4 border border-dashed border-slate-200 rounded-xl">{t('checkout.no_items')}</p>
           )}
