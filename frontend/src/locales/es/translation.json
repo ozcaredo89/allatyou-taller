@@ -957,6 +957,135 @@
     "estado_al_dia": "Al día"
   },
   "ui": {
+    "Caja": {
+      "titulo": "Caja",
+      "configurar": "Cuentas y caja",
+      "ver_caja": "Ir a Caja",
+      "general": "General",
+      "cuenta": "Cuenta",
+      "cuenta_origen": "Desde la cuenta",
+      "cuenta_destino": "A la cuenta",
+      "cuenta_gasto": "¿De dónde salió la plata?",
+      "seleccionar_cuenta": "Selecciona una cuenta",
+      "sin_cuenta": "Sin cuenta",
+      "sin_cuentas": "Crea una cuenta para empezar a registrar cobros y gastos.",
+      "crear_efectivo": "Crear cuenta Efectivo",
+      "nueva_cuenta": "Nueva cuenta",
+      "editar_cuenta": "Editar cuenta",
+      "nombre": "Nombre",
+      "titular": "Titular (opcional)",
+      "saldo_inicial": "Saldo inicial",
+      "orden": "Posición en la lista",
+      "predeterminada": "Cuenta predeterminada",
+      "tipos": {
+        "efectivo": "Efectivo",
+        "banco": "Banco",
+        "billetera": "Billetera digital",
+        "otro": "Otra"
+      },
+      "desde": "Desde",
+      "hasta": "Hasta",
+      "tipo": "Tipo",
+      "monto": "Monto",
+      "concepto": "Concepto",
+      "fecha": "Fecha",
+      "notas": "Notas",
+      "guardar": "Guardar",
+      "guardando": "Guardando…",
+      "cargando": "Cargando…",
+      "cerrar": "Cerrar",
+      "editar": "Editar",
+      "archivar": "Archivar",
+      "archivada": "Archivada",
+      "reactivar": "Reactivar",
+      "no_disponible": "No pudimos completar la operación. Vuelve a intentarlo.",
+      "datos_invalidos": "Revisa la cuenta, la fecha y los montos. Si la cuenta se archivó o el saldo cambió, actualiza la pantalla.",
+      "duplicado": "Ya existe una cuenta con ese nombre.",
+      "reintentar": "Reintentar",
+      "reintentar_cuentas": "Volver a cargar cuentas",
+      "reintentar_cobros": "Volver a cargar órdenes por cobrar",
+      "registrar_pago": "Registrar pago",
+      "registrar_abono": "Registrar abono",
+      "guardar_abono": "Guardar abono",
+      "cobrar_entregar": "Guardar pago y entregar",
+      "entregar_sin_pago": "Entregar sin pago",
+      "entregar": "Entregar vehículo",
+      "donde_entro": "¿A qué cuenta entró el pago?",
+      "dividir": "Dividir pago",
+      "quitar_fila": "Quitar esta cuenta del pago",
+      "pendiente": "Saldo pendiente",
+      "cubierto": "Pago completo",
+      "falta_monto": "Falta {{monto}}",
+      "sobra_monto": "Sobra {{monto}}",
+      "monto_pagado": "Pagado {{monto}}",
+      "estado": {
+        "pendiente": "Pago pendiente",
+        "parcial": "Pago parcial",
+        "pagado": "Pagado"
+      },
+      "reabrir_orden": "Reabrir orden",
+      "confirmar_reapertura": "La orden volverá a estar en reparación.",
+      "confirmar_reapertura_pagos": "Esta orden tiene pagos registrados. Elige si quieres conservarlos o anularlos al reabrir.",
+      "conservar_pagos": "Reabrir y conservar pagos",
+      "anular_pagos": "Reabrir y anular pagos",
+      "total_disponible": "Total disponible",
+      "movimientos": "Movimientos",
+      "acciones": {
+        "transferencia": "Pasar plata entre cuentas",
+        "manual": "Entrada o salida manual",
+        "ajuste": "Cuadrar caja"
+      },
+      "periodos": {
+        "hoy": "Hoy",
+        "semana": "Semana",
+        "mes": "Mes",
+        "rango": "Rango"
+      },
+      "aplicar_rango": "Aplicar rango",
+      "rango_invalido": "Elige una fecha final igual o posterior a la inicial.",
+      "entro": "Entró",
+      "salio": "Salió",
+      "neto": "Neto",
+      "saldo_sistema": "El sistema registra {{monto}}",
+      "contado": "¿Cuánto contaste?",
+      "diferencia": "Diferencia de {{monto}}",
+      "confirmar_cuadre": "Confirmar cuadre",
+      "saldo_cambio": "El saldo cambió. Cierra este formulario y vuelve a abrirlo para revisar la diferencia.",
+      "saldo_acumulado": "Saldo acumulado",
+      "sin_movimientos": "No hay movimientos en este periodo.",
+      "anular": "Anular movimiento",
+      "anulado": "Anulado",
+      "anular_transferencia": "Se anularán los dos movimientos de esta transferencia.",
+      "motivo": "Motivo",
+      "motivos": {
+        "gasto_eliminado": "Se eliminó el gasto",
+        "gasto_editado": "Se editó el gasto",
+        "entrega_anulada": "Se anuló la entrega",
+        "venta_anulada": "Se anuló la venta de mostrador"
+      },
+      "origen": {
+        "pago_orden": "Pago de orden",
+        "transferencia": "Transferencia",
+        "ajuste": "Ajuste de saldo",
+        "liquidacion": "Pago a técnico",
+        "venta_mostrador": "Venta de mostrador"
+      },
+      "exportar": "Exportar CSV",
+      "exportando": "Exportando…",
+      "archivo": "movimientos-caja",
+      "anterior": "Anterior",
+      "siguiente": "Siguiente",
+      "pagina": "Página {{pagina}} de {{total}}",
+      "por_cobrar": "Por cobrar",
+      "sin_cobros": "No hay órdenes entregadas pendientes de pago.",
+      "orden_servicio": "Orden de servicio",
+      "ver_todos_gastos": "Ver todos los gastos",
+      "caja_desde": "Caja desde",
+      "fecha_invalida": "Revisa la fecha. Debe ser válida para el inicio de Caja y no puede ser futura.",
+      "corte_bloqueado": "Caja ya tiene actividad y la fecha de inicio quedó fija.",
+      "reabrir_admin": "Solo un administrador puede reabrir una orden con pagos.",
+      "anular_venta_admin": "Solo un administrador puede anular ventas de mostrador."
+    },
     "App": {
       "open_virtual_assistant": "Abrir Asistente Virtual",
       "close_menu": "Cerrar menú",
@@ -2061,6 +2190,66 @@
       "confirm": "Confirmar",
       "close": "Cerrar",
       "cancel": "Cancelar"
+    }
+  },
+  "recorridos": {
+    "ayuda": "Ver recorrido guiado",
+    "error": "No se pudo abrir el recorrido. Intenta de nuevo.",
+    "ejemplo": "Vista de ejemplo",
+    "progreso": "Paso {{actual}} de {{total}}",
+    "siguiente": "Siguiente",
+    "anterior": "Anterior",
+    "saltar": "Saltar",
+    "listo": "Listo",
+    "configuracion": {
+      "cuenta": {
+        "titulo": "Configura tus cuentas",
+        "descripcion": "Una cuenta es donde entra o sale la plata del taller. Puede ser la caja de efectivo, una cuenta bancaria o una billetera digital."
+      },
+      "predeterminada": {
+        "titulo": "Elige tu cuenta predeterminada",
+        "descripcion": "Marca esta casilla para que la cuenta aparezca seleccionada al cobrar o registrar un gasto. Puedes cambiarla en cada operación."
+      },
+      "saldo_inicial": {
+        "titulo": "Pon el saldo inicial",
+        "descripcion": "Anota cuánto hay en esta cuenta en la fecha que elijas. Caja suma y resta los movimientos registrados desde ese día."
+      }
+    },
+    "checkout": {
+      "entregar": {
+        "titulo": "Cobra al entregar",
+        "descripcion": "Cuando la orden esté lista, el botón Entregar vehículo abre el formulario de pago. El siguiente paso te muestra un ejemplo."
+      },
+      "cuenta": {
+        "titulo": "Elige dónde entró la plata",
+        "descripcion": "Toca la cuenta que recibió el pago. La cuenta predeterminada viene seleccionada y el monto se llena con el saldo pendiente."
+      },
+      "dividir": {
+        "titulo": "Reparte el pago entre cuentas",
+        "descripcion": "Si el cliente pagó una parte en efectivo y otra por transferencia, agrega una cuenta con Dividir pago. Ajusta los montos según lo que recibiste."
+      },
+      "pendiente": {
+        "titulo": "Entrega con el cobro pendiente",
+        "descripcion": "Si el cliente paga después, elige Entregar sin pago. La orden aparece en Por cobrar y puedes registrar un abono desde el historial."
+      }
+    },
+    "caja": {
+      "saldos": {
+        "titulo": "Mira cuánto hay en tu caja",
+        "descripcion": "Total disponible suma el saldo de tus cuentas. Toca una cuenta para ver solo sus movimientos."
+      },
+      "movimientos": {
+        "titulo": "Revisa lo que entró y salió",
+        "descripcion": "Elige un periodo para ver cobros, gastos y otros movimientos. Puedes abrir la orden o el gasto desde el listado."
+      },
+      "transferencia": {
+        "titulo": "Pasa plata entre cuentas",
+        "descripcion": "Con dos cuentas activas, elige desde dónde sale la plata y a dónde llega. El total disponible se mantiene igual."
+      },
+      "ajuste": {
+        "titulo": "Cuadra el saldo",
+        "descripcion": "Escribe cuánto contaste. Caja te muestra la diferencia y guarda un ajuste si lo confirmas."
+      }
     }
   }
 }

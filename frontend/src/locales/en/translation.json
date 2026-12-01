@@ -957,6 +957,135 @@
     "estado_al_dia": "Up to date"
   },
   "ui": {
+    "Caja": {
+      "titulo": "Cash and accounts",
+      "configurar": "Cash account settings",
+      "ver_caja": "Go to cash and accounts",
+      "general": "General",
+      "cuenta": "Account",
+      "cuenta_origen": "From account",
+      "cuenta_destino": "To account",
+      "cuenta_gasto": "Which account paid for this?",
+      "seleccionar_cuenta": "Select an account",
+      "sin_cuenta": "No account",
+      "sin_cuentas": "Create an account to start recording payments and expenses.",
+      "crear_efectivo": "Create Cash account",
+      "nueva_cuenta": "New account",
+      "editar_cuenta": "Edit account",
+      "nombre": "Name",
+      "titular": "Account holder (optional)",
+      "saldo_inicial": "Starting balance",
+      "orden": "Position in the list",
+      "predeterminada": "Default account",
+      "tipos": {
+        "efectivo": "Cash",
+        "banco": "Bank",
+        "billetera": "Digital wallet",
+        "otro": "Other"
+      },
+      "desde": "From",
+      "hasta": "To",
+      "tipo": "Type",
+      "monto": "Amount",
+      "concepto": "Description",
+      "fecha": "Date",
+      "notas": "Notes",
+      "guardar": "Save",
+      "guardando": "Saving…",
+      "cargando": "Loading…",
+      "cerrar": "Close",
+      "editar": "Edit",
+      "archivar": "Archive",
+      "archivada": "Archived",
+      "reactivar": "Reactivate",
+      "no_disponible": "We couldn’t complete the operation. Please try again.",
+      "datos_invalidos": "Check the account, date, and amounts. Refresh if the account was archived or the balance changed.",
+      "duplicado": "An account with this name already exists.",
+      "reintentar": "Try again",
+      "reintentar_cuentas": "Reload accounts",
+      "reintentar_cobros": "Reload outstanding orders",
+      "registrar_pago": "Record payment",
+      "registrar_abono": "Record a payment",
+      "guardar_abono": "Save payment",
+      "cobrar_entregar": "Save payment and hand over vehicle",
+      "entregar_sin_pago": "Hand over without payment",
+      "entregar": "Hand over vehicle",
+      "donde_entro": "Which account received the payment?",
+      "dividir": "Split payment",
+      "quitar_fila": "Remove this account from the payment",
+      "pendiente": "Outstanding balance",
+      "cubierto": "Payment covered in full",
+      "falta_monto": "{{monto}} remaining",
+      "sobra_monto": "{{monto}} over the total",
+      "monto_pagado": "Paid {{monto}}",
+      "estado": {
+        "pendiente": "Awaiting payment",
+        "parcial": "Partially paid",
+        "pagado": "Paid"
+      },
+      "reabrir_orden": "Reopen order",
+      "confirmar_reapertura": "The order will return to In repair.",
+      "confirmar_reapertura_pagos": "This order has recorded payments. Choose whether to keep or void them when you reopen it.",
+      "conservar_pagos": "Reopen and keep payments",
+      "anular_pagos": "Reopen and void payments",
+      "total_disponible": "Total available",
+      "movimientos": "Transactions",
+      "acciones": {
+        "transferencia": "Transfer between accounts",
+        "manual": "Manual deposit or withdrawal",
+        "ajuste": "Reconcile balance"
+      },
+      "periodos": {
+        "hoy": "Today",
+        "semana": "Week",
+        "mes": "Month",
+        "rango": "Date range"
+      },
+      "aplicar_rango": "Apply dates",
+      "rango_invalido": "Choose an end date on or after the start date.",
+      "entro": "Money in",
+      "salio": "Money out",
+      "neto": "Net",
+      "saldo_sistema": "Recorded balance is {{monto}}",
+      "contado": "How much did you count?",
+      "diferencia": "Difference of {{monto}}",
+      "confirmar_cuadre": "Confirm reconciliation",
+      "saldo_cambio": "The balance changed. Close and reopen this form to review the difference.",
+      "saldo_acumulado": "Running balance",
+      "sin_movimientos": "No transactions in this period.",
+      "anular": "Void transaction",
+      "anulado": "Voided",
+      "anular_transferencia": "Both sides of this transfer will be voided.",
+      "motivo": "Reason",
+      "motivos": {
+        "gasto_eliminado": "Expense deleted",
+        "gasto_editado": "Expense edited",
+        "entrega_anulada": "Vehicle handover reversed",
+        "venta_anulada": "Counter sale voided"
+      },
+      "origen": {
+        "pago_orden": "Order payment",
+        "transferencia": "Transfer",
+        "ajuste": "Balance adjustment",
+        "liquidacion": "Technician payment",
+        "venta_mostrador": "Counter sale"
+      },
+      "exportar": "Export CSV",
+      "exportando": "Exporting…",
+      "archivo": "cash-transactions",
+      "anterior": "Previous",
+      "siguiente": "Next",
+      "pagina": "Page {{pagina}} of {{total}}",
+      "por_cobrar": "Outstanding payments",
+      "sin_cobros": "No handed-over orders are awaiting payment.",
+      "orden_servicio": "Service order",
+      "ver_todos_gastos": "See all expenses",
+      "caja_desde": "Cash tracking starts",
+      "fecha_invalida": "Check the date. It must be valid for the start of cash tracking and cannot be in the future.",
+      "corte_bloqueado": "Cash tracking already has activity and its start date is locked.",
+      "reabrir_admin": "Only an administrator can reopen an order with payments.",
+      "anular_venta_admin": "Only an administrator can void counter sales."
+    },
     "App": {
       "open_virtual_assistant": "Open virtual assistant",
       "close_menu": "Close menu",
@@ -2061,6 +2190,66 @@
       "confirm": "Confirm",
       "close": "Close",
       "cancel": "Cancel"
+    }
+  },
+  "recorridos": {
+    "ayuda": "Show guided tour",
+    "error": "The tour couldn’t open. Try again.",
+    "ejemplo": "Example preview",
+    "progreso": "Step {{actual}} of {{total}}",
+    "siguiente": "Next",
+    "anterior": "Back",
+    "saltar": "Skip",
+    "listo": "Done",
+    "configuracion": {
+      "cuenta": {
+        "titulo": "Set up your accounts",
+        "descripcion": "An account is where the shop receives or spends money. It can be a cash drawer, a bank account, or a digital wallet."
+      },
+      "predeterminada": {
+        "titulo": "Choose your default account",
+        "descripcion": "Check this box to preselect this account when recording a payment or expense. You can change it for each transaction."
+      },
+      "saldo_inicial": {
+        "titulo": "Enter your starting balance",
+        "descripcion": "Enter how much is in the account on your chosen date. Cash and accounts adds and subtracts transactions starting on that day."
+      }
+    },
+    "checkout": {
+      "entregar": {
+        "titulo": "Take payment at handover",
+        "descripcion": "When the order is ready, Deliver Vehicle opens the payment form. The next step shows you an example."
+      },
+      "cuenta": {
+        "titulo": "Choose where the money went",
+        "descripcion": "Select the account that received the payment. The default account is preselected, and the amount starts at the outstanding balance."
+      },
+      "dividir": {
+        "titulo": "Split the payment between accounts",
+        "descripcion": "If the customer paid part in cash and part by transfer, use Split payment to add an account. Enter the amount received in each account."
+      },
+      "pendiente": {
+        "titulo": "Hand over with payment outstanding",
+        "descripcion": "If the customer will pay later, choose Hand over without payment. The order appears under Outstanding payments, and you can record a payment from the order history."
+      }
+    },
+    "caja": {
+      "saldos": {
+        "titulo": "See how much is available",
+        "descripcion": "Total available adds up your account balances. Select an account to see its transactions."
+      },
+      "movimientos": {
+        "titulo": "Review money in and money out",
+        "descripcion": "Choose a period to review payments, expenses, and other transactions. Open the linked order or expense directly from the list."
+      },
+      "transferencia": {
+        "titulo": "Move money between accounts",
+        "descripcion": "With two active accounts, choose where the money comes from and where it goes. Your total available stays the same."
+      },
+      "ajuste": {
+        "titulo": "Reconcile a balance",
+        "descripcion": "Enter how much you counted. You’ll see the difference and can confirm an adjustment."
+      }
     }
   }
 }

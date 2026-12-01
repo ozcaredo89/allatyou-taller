@@ -1,3 +1,4 @@
+import Caja from './pages/Caja';
 import { roleFromToken } from './utils/userRole';
 import Compras from './pages/Compras';
 import BandejaAsesor from './pages/BandejaAsesor';
@@ -246,6 +247,7 @@ const Navbar = () => {
       icon: Coins,
       active: location.pathname.includes('/liquidaciones'),
     },
+    { to: `/${slug}/caja`, label: t('ui.Caja.titulo'), icon: Coins, active: location.pathname.endsWith('/caja') },
     {
       to: `/${slug}/gastos`,
       label: t('navbar.gastos'),
@@ -263,7 +265,7 @@ const Navbar = () => {
 
   const visibleItems = roleFromToken(token) === 'admin'
     ? [...navItems, { to: `/${slug}/compras`, label: t('perfiles.recordExpense'), icon: Receipt, active: location.pathname.endsWith('/compras') }]
-    : navItems.filter(item => !['equipo', 'gastos', 'liquidaciones'].includes(item.to.split('/').at(-1) ?? ''));
+    : navItems.filter(item => !['equipo', 'gastos', 'liquidaciones', 'caja'].includes(item.to.split('/').at(-1) ?? ''));
   const activeItem = visibleItems.find(item => item.active);
 
   return (
@@ -414,7 +416,7 @@ const ProtectedLayout = () => {
   }
 
   const role = roleFromToken(token);
-  if (role === 'tecnico' && ['equipo', 'configuracion', 'compras', 'gastos', 'liquidaciones'].includes(location.pathname.split('/')[2])) {
+  if (role === 'tecnico' && ['equipo', 'configuracion', 'compras', 'gastos', 'liquidaciones', 'caja'].includes(location.pathname.split('/')[2])) {
     return <p role="alert">{appI18n.t('perfiles.denied')}</p>;
   }
   if (role === 'compras') {
@@ -534,6 +536,8 @@ function App() {
             <Route path="bandeja" element={<BandejaAsesor />} />
             <Route path="compras" element={<Compras />} />
             <Route path="configuracion" element={<Configuracion />} />
+            <Route path="configuracion/cuentas" element={<Configuracion cuentas />} />
+            <Route path="caja" element={<Caja />} />
             <Route path="gastos" element={<Gastos />} />
             <Route path="inventario" element={<Inventario />} />
           </Route>

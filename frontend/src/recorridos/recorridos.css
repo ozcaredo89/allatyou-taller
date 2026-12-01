@@ -1,0 +1,51 @@
+.driver-popover.recorrido-taller {
+  box-sizing: border-box;
+  width: min(20rem, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  border-radius: 1rem;
+  padding: 1rem;
+  color: #0f172a;
+  font-family: inherit;
+}
+
+.recorrido-taller .driver-popover-title,
+.recorrido-taller .driver-popover-description {
+  font-family: inherit;
+}
+
+.recorrido-taller .driver-popover-footer {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.recorrido-taller .driver-popover-navigation-btns {
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-inline-start: auto;
+}
+
+.recorrido-taller .driver-popover-footer button {
+  padding: 0.45rem 0.6rem;
+  margin: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+.recorrido-taller .driver-popover-next-btn {
+  background: #4f46e5;
+  color: white;
+}
+
+.recorrido-taller .driver-popover-next-btn:hover {
+  background: #4338ca;
+  color: white;
+}
+
+.recorrido-taller .recorrido-saltar {
+  background: transparent;
+  color: #475569;
+}
