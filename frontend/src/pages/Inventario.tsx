@@ -1,3 +1,6 @@
+import { roleFromToken } from '../utils/userRole';
+import { useAuth } from '../context/AuthContext';
+import { CuentaOperacion, useOpcionesCaja } from '../components/CajaComun';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isAxiosError } from 'axios';
@@ -202,6 +205,8 @@ function DescuentosPendientes() {
 }
 
 export default function Inventario() {
+  const { token } = useAuth();
+  const esAdmin = roleFromToken(token) === 'admin';
   const [items, setItems] = useState<ProductoInventario[]>([]);
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
   const [tab, setTab] = useState<keyof typeof vistas>('Repuestos');
@@ -228,6 +233,9 @@ export default function Inventario() {
   const [unidadMedicion, setUnidadMedicion] = useState<UnidadVolumen>('cuarto');
   const [precioVenta, setPrecioVenta] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const caja = useOpcionesCaja();
+  const [cuentaCaja, setCuentaCaja] = useState<string | undefined>();
+  const [registrarGastoCaja, setRegistrarGastoCaja] = useState(false);
   const operacion = useRef('');
 
   useEffect(() => {
@@ -263,6 +271,8 @@ export default function Inventario() {
     setUnidadMinimo('cuarto');
     setMinimo(formulario.tipo === 'producto' && formulario.producto
       ? String(formulario.producto.es_granel ? Math.round(formulario.producto.stock_minimo / factorLitros.cuarto * 1000) / 1000 : formulario.producto.stock_minimo) : '0');
+    setCuentaCaja(undefined);
+    setRegistrarGastoCaja(false);
     setPresentacion(formulario.tipo === 'SALIDA_VENTA' ? 'cuarto' : 'tambor');
     setCantidadCompra('1');
     setMedido('');
@@ -326,7 +336,7 @@ export default function Inventario() {
             ? Number(precioVenta) === precioPorUnidad(modal.producto.precio_venta, unidadVenta)
               ? modal.producto.precio_venta : Math.round(Number(precioVenta) / factorLitros[unidadVenta] * 100) / 100
             : importe('precio_unitario') : undefined,
-          registrar_gasto: form.has('registrar_gasto'), proveedor: valor('proveedor'),
+          registrar_gasto: form.has('registrar_gasto'), cuenta_id: (cuentaCaja ?? caja.habitual) || null, proveedor: valor('proveedor'),
           factura_ref: valor('factura_ref'), notas: valor('notas'),
           ...(compraGranel ? { presentacion, cantidad_presentacion: cantidadCapturada, costo_presentacion: costoCapturado } : {}),
           ...(ventaGranel ? { unidad_captura_venta: unidadVenta, cantidad_captura_venta: cantidadCapturada, precio_captura_venta: Number(precioVenta) } : {}),
@@ -405,7 +415,7 @@ export default function Inventario() {
                         ? appI18n.t("ui.Inventario.stock_volume", { reversal: m.tipo === "ANULACION" ? appI18n.t("ui.Inventario.reversal_of") : "", amount: numero(m.cantidad_presentacion), unit: appI18n.t(`ui.units.${m.presentacion}`, { count: m.cantidad_presentacion }), liters: numero(m.cantidad) })
                         : numero(m.cantidad)}</td><td>{moneda(m.costo_unitario)}</td><td>{m.precio_unitario === null ? '—' : moneda(m.precio_unitario)}</td>
                       <td><div>{m.usuario_email}</div><div className="text-xs text-slate-500">{[m.proveedor, m.factura_ref, m.notas, m.gasto_id && (m.anulado || m.tipo === 'ANULACION' ? appI18n.t('ui.Inventario.expense_voided') : appI18n.t('ui.Inventario.expense_linked'))].filter(Boolean).join(' · ')}</div></td>
-                      <td>{!m.anulado && !['ANULACION', 'SALIDA_ORDEN'].includes(m.tipo) && <button className={boton} onClick={() => abrir({ tipo: 'ANULACION', movimiento: m })}>{appI18n.t("ui.Inventario.void")}</button>}</td>
+                      <td>{!m.anulado && (m.tipo !== 'SALIDA_VENTA' || esAdmin) && !['ANULACION', 'SALIDA_ORDEN'].includes(m.tipo) && <button className={boton} onClick={() => abrir({ tipo: 'ANULACION', movimiento: m })}>{appI18n.t("ui.Inventario.void")}</button>}</td>
                     </tr>
                   ))}</tbody>
                 </table>
@@ -540,8 +550,11 @@ export default function Inventario() {
               </Campo>}
               {modal.tipo === 'ENTRADA' && <>
                 <Campo label={appI18n.t("ui.Inventario.supplier")}><input className={campo} name="proveedor" maxLength={255} /></Campo>
-                <label className="flex items-center gap-2"><input name="registrar_gasto" type="checkbox" /> {appI18n.t("ui.Inventario.record_as_a_parts_expense")}</label>
+                <label className="flex items-center gap-2"><input name="registrar_gasto" type="checkbox" checked={registrarGastoCaja} onChange={e => setRegistrarGastoCaja(e.target.checked)} /> {appI18n.t("ui.Inventario.record_as_a_parts_expense")}</label>
               </>}
+              {(modal.tipo === 'SALIDA_VENTA' || (modal.tipo === 'ENTRADA' && registrarGastoCaja)) &&
+                <CuentaOperacion caja={caja} value={cuentaCaja} onChange={setCuentaCaja}
+                  etiqueta={modal.tipo === 'SALIDA_VENTA' ? appI18n.t('ui.Caja.donde_entro') : undefined} />}
               {modal.tipo === 'SALIDA_VENTA' && (ventaGranel ? <>
                 <Campo label={appI18n.t("ui.Inventario.price_per", { unit: appI18n.t(`ui.units.${unidadVenta}`) })}><input required className={campo} name="precio_unitario" type="number" min="0" step="0.01" value={precioVenta} onChange={e => setPrecioVenta(e.target.value)} /></Campo>
                 <p role="status" className="rounded-lg bg-indigo-50 p-3 font-semibold">{appI18n.t("ui.ReportePostmortem.total")} {moneda(totalVenta)} {appI18n.t("ui.Inventario.equivalent_to_2")} {numero(litrosVenta)} L</p>

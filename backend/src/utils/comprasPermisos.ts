@@ -1,5 +1,6 @@
 const allowed = new Set([
   'GET /api/auth/regional',
+  'GET /api/cuentas/opciones',
   'GET /api/gastos',
   'POST /api/gastos',
   'GET /api/gastos/categorias',

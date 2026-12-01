@@ -1,4 +1,6 @@
 import { CamposCalendario, calendarioInicial, useVistaCalendario, type CalendarioPago } from '../components/CalendarioGasto';
+import { CuentaOperacion, useOpcionesCaja } from '../components/CajaComun';
+import { useSearchParams } from 'react-router-dom';
 import { ExpenseFields, ExpenseReceipt } from '../components/ExpenseFields';
 import { regionalFormat, useRegional } from '../utils/regional';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
@@ -32,6 +34,7 @@ interface Gasto {
   periodo_desde?: string | null;
   periodo_hasta?: string | null;
   descripcion: string;
+  cuenta_id?: string | null;
   monto: number;
   proveedor?: string;
   comprobante_url?: string;
@@ -85,6 +88,12 @@ const FRECUENCIA_VALUES = ['diario', 'semanal', 'quincenal', 'mensual', 'anual']
 // ─── Componente Principal ─────────────────────────────────────────────────────
 const Gastos: React.FC = () => {
   const { regional } = useRegional();
+  const caja = useOpcionesCaja();
+  const [cuenta, setCuenta] = useState<string | undefined>();
+  const [cuentaConfirm, setCuentaConfirm] = useState<string | undefined>();
+  const [busquedaCaja] = useSearchParams();
+  const gastoCaja = busquedaCaja.get('gasto');
+  const hoyCaja = caja.datos?.caja_desde ? caja.datos.hoy : undefined;
   const format = regionalFormat(regional);
   const formatearDinero = format.money;
   const formatearMonto = (value: string) => {
@@ -207,7 +216,7 @@ const Gastos: React.FC = () => {
 
   useEffect(() => {
     cargarGastos();
-  }, [filtroCategoria, filtroDesde, filtroHasta]);
+  }, [filtroCategoria, filtroDesde, filtroHasta, gastoCaja]);
 
   const cargarTodo = async () => {
     setLoading(true);
@@ -238,9 +247,12 @@ const Gastos: React.FC = () => {
   const cargarGastos = async () => {
     try {
       const params = new URLSearchParams();
-      if (filtroCategoria) params.set('categoria_id', filtroCategoria);
-      if (filtroDesde) params.set('desde', filtroDesde);
-      if (filtroHasta) params.set('hasta', filtroHasta);
+      if (gastoCaja) params.set('gasto_id', gastoCaja);
+      else {
+        if (filtroCategoria) params.set('categoria_id', filtroCategoria);
+        if (filtroDesde) params.set('desde', filtroDesde);
+        if (filtroHasta) params.set('hasta', filtroHasta);
+      }
       const res = await api.get(`/gastos?${params.toString()}`);
       setGastos(res.data.gastos || []);
       setTotalMonto(
@@ -338,6 +350,8 @@ const Gastos: React.FC = () => {
   // agregarOtro = true: guarda y deja el formulario abierto conservando fecha, proveedor,
   // categoría, recibo y carro; solo se limpian descripción y monto (facturas con varios repuestos).
   const handleGuardar = async (agregarOtro = false) => {
+    if (hoyCaja && form.fecha > hoyCaja) { setError(t('ui.Caja.fecha_invalida')); return; }
+    const cuenta_id = cuenta ?? caja.habitual;
     if (!form.descripcion.trim()) { setError(t('gastos.error_descripcion')); return; }
     const monto = parseInt(form.monto.replace(/\D/g, ''), 10);
     if (!monto || monto <= 0) { setError(t('gastos.error_monto')); return; }
@@ -347,7 +361,7 @@ const Gastos: React.FC = () => {
       setAviso('');
       if (editingGastoId) {
         await api.put(`/gastos/${editingGastoId}`, {
-          fecha: form.fecha,
+          fecha: form.fecha, cuenta_id: cuenta_id || null,
           categoria_id: form.categoria_id || null,
           descripcion: form.descripcion,
           monto,
@@ -362,6 +376,7 @@ const Gastos: React.FC = () => {
       } else {
         await api.post('/gastos', {
           ...form,
+          cuenta_id: cuenta_id || null,
           monto,
           tipo: 'unico',
           ingreso_id: form.ingreso_id || null,
@@ -424,6 +439,7 @@ const Gastos: React.FC = () => {
   const handleAbrirEditarGasto = (g: Gasto) => {
     resetForm();
     setEditingGastoId(g.id);
+    setCuenta(g.cuenta_id ?? undefined);
     setModalTab('unico');
     setForm({
       fecha: g.fecha || bogotaToday(undefined, regional.timezone),
@@ -483,6 +499,7 @@ const Gastos: React.FC = () => {
 
   // ── Confirmar recurrente pendiente o registrar pago de plantilla ──
   const handleConfirmarRecurrente = async (opcion?: 'anterior' | 'ambos') => {
+    if (hoyCaja && fechaConfirm > hoyCaja) { setError(t('ui.Caja.fecha_invalida')); return; }
     if (!confirmRecurrente || (confirmRecurrente.calendario_pago && vencimientoConfirm && !vistaPago?.vista)) return;
     const monto = parseInt(montoConfirm.replace(/\D/g, ''), 10);
     if (!monto || monto <= 0) { setError(t('gastos.error_monto')); return; }
@@ -490,7 +507,8 @@ const Gastos: React.FC = () => {
       setSaving(true);
       setError('');
       await api.post('/gastos', {
-        fecha: fechaConfirm || confirmRecurrente.proxima_fecha || bogotaToday(undefined, regional.timezone),
+        fecha: fechaConfirm || bogotaToday(undefined, regional.timezone),
+        cuenta_id: (cuentaConfirm ?? caja.habitual) || null,
         categoria_id: confirmRecurrente.taller_categorias_gastos?.id || null,
         descripcion: confirmRecurrente.nombre,
         monto,
@@ -537,6 +555,8 @@ const Gastos: React.FC = () => {
   };
 
   const resetForm = () => {
+    setCuenta(undefined);
+    setCuentaConfirm(undefined);
     setEditingGastoId(null);
     setEditingRecurrenteId(null);
     setForm({
@@ -716,6 +736,7 @@ const Gastos: React.FC = () => {
                       setVencimientoConfirm(p.proxima_fecha || '');
                       setMontoConfirm(formatearMonto(p.monto_estimado.toString()));
                       setFechaConfirm(bogotaToday(undefined, regional.timezone));
+                      setCuentaConfirm(undefined);
                       setError('');
                     }}
                     className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer"
@@ -826,6 +847,7 @@ const Gastos: React.FC = () => {
                             setVencimientoConfirm(rec.proxima_fecha || '');
                             setMontoConfirm(formatearMonto(rec.monto_estimado.toString()));
                             setFechaConfirm(bogotaToday(undefined, regional.timezone));
+                      setCuentaConfirm(undefined);
                             setError('');
                           }}
                           className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg transition cursor-pointer ${
@@ -1028,6 +1050,7 @@ const Gastos: React.FC = () => {
                     </td>
                     <td className="px-5 py-3">
                       <p className="font-medium text-slate-800">{g.descripcion}</p>
+                      {caja.datos?.caja_desde && <p className="text-xs text-slate-500">{g.cuenta_id ? caja.cuentas.find(c => c.id === g.cuenta_id)?.nombre : t('ui.Caja.sin_cuenta')}</p>}
                       {g.proveedor && <p className="text-xs text-slate-400">{g.proveedor}</p>}
                       {g.placa_referencia && !g.taller_ingresos?.taller_vehiculos?.placa && <p className="text-xs text-slate-500">{g.placa_referencia}</p>}
                       {g.tipo === 'recurrente' && (
@@ -1202,7 +1225,8 @@ const Gastos: React.FC = () => {
 
               {/* ────── FORM: Gasto Único ────── */}
               {modalTab === 'unico' && <>
-                <ExpenseFields value={form} change={fields => setForm(current => ({ ...current, ...fields }))}
+                <CuentaOperacion caja={caja} fecha={form.fecha} value={cuenta} onChange={setCuenta} />
+                <ExpenseFields maxDate={hoyCaja} value={form} change={fields => setForm(current => ({ ...current, ...fields }))}
                   categories={categorias} descriptionRef={descripcionRef} amountText={formatearMonto} order={<>
                   {/* ── Vehículo (opcional): abierto con "Repuestos"; para otras categorías, un enlace discreto ── */}
                   {!vehiculoVisible ? (
@@ -1370,11 +1394,13 @@ const Gastos: React.FC = () => {
                 <label htmlFor="fecha-pago-recurrente" className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_fecha')}</label>
                 <input
                   id="fecha-pago-recurrente" type="date"
+                  max={hoyCaja}
                   value={fechaConfirm}
                   onChange={e => { setFechaConfirm(e.target.value); setAvisoPago(null); }}
                   className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium text-slate-800 focus:ring-2 focus:ring-amber-400 outline-none"
                 />
               </div>
+              <CuentaOperacion caja={caja} fecha={fechaConfirm || hoyCaja} value={cuentaConfirm} onChange={setCuentaConfirm} />
               {confirmRecurrente.calendario_pago && (
                 <div>
                   <label className="block text-xs font-bold text-slate-500">

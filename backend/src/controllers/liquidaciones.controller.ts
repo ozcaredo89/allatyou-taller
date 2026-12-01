@@ -1,6 +1,6 @@
+import { seguimientoDb } from '../config/seguimientoDb';
 import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
-import { bogotaToday } from '../utils/dateUtils';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -315,27 +315,24 @@ export const liquidarTecnico = async (req: Request, res: Response): Promise<void
         return;
       }
     } else {
-      fechaPago = bogotaToday();
+      fechaPago = null;
     }
 
     // Garantizar categoría 'Nómina' para este taller
     const categoriaId = await garantizarCategoriaNomina(req.empresa_id!);
 
     // Ejecutar la RPC atómica
-    const { data: gastoId, error: rpcError } = await supabase.rpc(
-      'liquidar_comisiones_tecnico',
-      {
-        p_empresa_id:   req.empresa_id,
-        p_tecnico_id:   tecnico_id,
-        p_filas_ids:    filas_ids,
-        p_fecha:        fechaPago,
-        p_notas:        notas,
-        p_categoria_id: categoriaId,
-        p_lote_id:      lote_id,
-      }
-    );
+    let gastoId: string | undefined;
+    let rpcError: { message?: string } | undefined;
+    try {
+      const { rows: [resultado] } = await seguimientoDb().query(
+        'SELECT caja_liquidar_comisiones($1,$2,$3,$4,$5,$6,$7,$8,$9) AS gasto_id',
+        [req.empresa_id,tecnico_id,filas_ids,fechaPago,notas,categoriaId,lote_id,req.body.cuenta_id || null,req.user_email]);
+      gastoId = resultado.gasto_id;
+    } catch (error) { rpcError = error as { message?: string }; }
 
     if (rpcError) {
+      if (rpcError.message?.startsWith('caja_')) { res.status(400).json({ error: rpcError.message }); return; }
       // Excepciones de negocio levantadas desde la RPC
       if (rpcError.message?.includes('FILAS_INVALIDAS')) {
         res.status(400).json({

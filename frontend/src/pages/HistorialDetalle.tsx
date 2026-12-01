@@ -1,3 +1,5 @@
+import RegistrarPago from '../components/RegistrarPago';
+import { DialogoCaja, errorCaja, primarioCaja, secundarioCaja, useCajaDinero } from '../components/CajaComun';
 import { roleFromToken } from '../utils/userRole';
 import appI18n from "../i18n";
 import React, { useEffect, useState } from 'react';
@@ -35,6 +37,11 @@ const HistorialDetalle: React.FC = () => {
   const [gastos, setGastos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showEditIngresoModal, setShowEditIngresoModal] = useState(false);
+  const [showPago, setShowPago] = useState(false);
+  const [showReabrir, setShowReabrir] = useState(false);
+  const [reabriendo, setReabriendo] = useState(false);
+  const [errorCajaOrden, setErrorCajaOrden] = useState('');
+  const { dinero } = useCajaDinero();
   const [showRentingModal, setShowRentingModal] = useState(false);
 
   useEffect(() => {
@@ -57,9 +64,50 @@ const HistorialDetalle: React.FC = () => {
   const diagnostico = ingreso.diagnostico_mecanico || {};
   const total = items.reduce((acc: number, i: ItemFactura) => acc + (i.total || 0), 0);
   const isCancelado = ingreso.estado === 'cancelado';
+  const pagado = Number(ingreso.total_pagado ?? 0);
+  const diferencia = Math.round((total - pagado) * 100) / 100;
+
+  async function reabrir(anular: boolean) {
+    setReabriendo(true);
+    setErrorCajaOrden('');
+    try {
+      await api.put(`/ingresos/${id}`, { estado: 'en_reparacion', anular_pagos: anular });
+      navigate(`/${slug}/checkout/${id}`);
+    } catch (error) {
+      setErrorCajaOrden(errorCaja(error));
+    } finally {
+      setReabriendo(false);
+    }
+  }
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
+      {showPago && <RegistrarPago saldo={diferencia} cerrar={() => setShowPago(false)} guardar={async datos => {
+        await api.post(`/ingresos/${id}/pagos`, { pagos: datos.pagos, notas: datos.notas, operacion_id: datos.operacion_pago_id });
+        const { data } = await api.get(`/ingresos/${id}/pagos`);
+        setIngreso((anterior: typeof ingreso) => ({ ...anterior, total_pagado: data.total_pagado, estado_pago: data.estado_pago }));
+        setShowPago(false);
+      }} />}
+      {showReabrir && <DialogoCaja titulo={t('ui.Caja.reabrir_orden')} cerrar={() => setShowReabrir(false)} ocupado={reabriendo}>
+        <p className="mb-4 text-sm text-slate-600">{t(pagado > 0 ? 'ui.Caja.confirmar_reapertura_pagos' : 'ui.Caja.confirmar_reapertura')}</p>
+        {errorCajaOrden && <p role="alert" className="mb-3 text-sm text-red-700">{t('ui.Caja.' + errorCajaOrden)}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={secundarioCaja} disabled={reabriendo} onClick={() => setShowReabrir(false)}>{t('ui.Caja.cerrar')}</button>
+          <button type="button" className={pagado > 0 ? secundarioCaja : primarioCaja} disabled={reabriendo} onClick={() => void reabrir(false)}>{t(pagado > 0 ? 'ui.Caja.conservar_pagos' : 'ui.Caja.reabrir_orden')}</button>
+          {pagado > 0 && <button type="button" className={primarioCaja} disabled={reabriendo} onClick={() => void reabrir(true)}>{t('ui.Caja.anular_pagos')}</button>}
+        </div>
+      </DialogoCaja>}
+      {canSeeFinance && ingreso.estado === 'entregado' && ingreso.estado_pago && <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 print:hidden">
+        <div>
+          <h2 className="font-bold text-slate-900">{t('ui.Caja.estado.' + ingreso.estado_pago)}</h2>
+          <p className="text-sm text-slate-600">{t('ui.Caja.monto_pagado', { monto: dinero(pagado) })}</p>
+          {diferencia !== 0 && <p className="text-sm font-semibold">{t(diferencia > 0 ? 'ui.Caja.falta_monto' : 'ui.Caja.sobra_monto', { monto: dinero(Math.abs(diferencia)) })}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={secundarioCaja} onClick={() => { setErrorCajaOrden(''); setShowReabrir(true); }}>{t('ui.Caja.reabrir_orden')}</button>
+          {diferencia > 0 && <button type="button" className={primarioCaja} onClick={() => setShowPago(true)}>{t('ui.Caja.registrar_abono')}</button>}
+        </div>
+      </section>}
       <div className="flex items-center gap-4 print:hidden">
         <button onClick={() => navigate(`/${slug}/historial`)} className="p-2 bg-white border border-slate-200 rounded-full shadow-sm hover:bg-slate-100 transition">
           <ArrowLeft size={20} className="text-slate-700" />

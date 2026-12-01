@@ -1,6 +1,7 @@
 import InstallExpenseApp from '../components/InstallExpenseApp';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CuentaOperacion, errorCaja, useOpcionesCaja } from '../components/CajaComun';
 import { ExpenseFields, ExpenseReceipt, type ExpenseDraft } from '../components/ExpenseFields';
 import api from '../services/api';
 import { bogotaToday } from '../utils/dateUtils';
@@ -31,6 +32,9 @@ export default function Compras() {
   const [searched, setSearched] = useState(false);
   const [message, setMessage] = useState<'error' | 'saved' | 'review' | null>(null);
   const key = useRef<string | null>(null);
+  const caja = useOpcionesCaja();
+  const [cuenta, setCuenta] = useState<string | undefined>();
+  const [errorCuenta, setErrorCuenta] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -92,9 +96,10 @@ export default function Compras() {
     setBusy(true);
     setMessage(null);
     try {
+      setErrorCuenta('');
       key.current ??= crypto.randomUUID();
       const { data } = await api.post<Expense>('/gastos', {
-        ...draft, monto: Number(draft.monto.trim().replace(',', '.')), comprobante_url: receipt || null,
+        ...draft, cuenta_id: (cuenta ?? caja.habitual) || null, monto: Number(draft.monto.trim().replace(',', '.')), comprobante_url: receipt || null,
         ingreso_id: order || null, placa_referencia: plate.trim(), idempotency_key: key.current,
       });
       setExpenses(current => [data, ...current.filter(expense => expense.id !== data.id)]);
@@ -107,7 +112,11 @@ export default function Compras() {
       setReceipt('');
       setFile(null);
       setMessage('saved');
-    } catch { setMessage('error'); } finally { setBusy(false); }
+    } catch (error) {
+      const codigo = errorCaja(error);
+      if (codigo !== 'no_disponible') setErrorCuenta(codigo);
+      else setMessage('error');
+    } finally { setBusy(false); }
   }
 
   const orderFields = <div className="space-y-2">
@@ -130,7 +139,9 @@ export default function Compras() {
     <InstallExpenseApp />
     {message && <p role={message === 'error' ? 'alert' : 'status'}>{t('compras.' + message)}</p>}
     <form onSubmit={save} className="space-y-4 rounded-xl border bg-white p-4">
-      <ExpenseFields value={draft} change={fields => setDraft(current => ({ ...current, ...fields }))} categories={categories} order={orderFields} />
+      {errorCuenta && <p role="alert">{t('ui.Caja.' + errorCuenta)}</p>}
+      <CuentaOperacion caja={caja} fecha={draft.fecha} value={cuenta} onChange={setCuenta} />
+      <ExpenseFields maxDate={caja.datos?.caja_desde ? caja.datos.hoy : undefined} value={draft} change={fields => setDraft(current => ({ ...current, ...fields }))} categories={categories} order={orderFields} />
       <ExpenseReceipt url={receipt} uploading={uploading} choose={uploadReceipt} capture remove={() => { setReceipt(''); setFile(null); }} />
       {file && <button type="button" disabled={inspection || busy} onClick={() => void readInvoice()}>{t('compras.readInvoice')}</button>}
       <button className="w-full rounded-lg bg-indigo-600 p-3 text-white" type="submit" disabled={busy || uploading || inspection}>{t('compras.save')}</button>

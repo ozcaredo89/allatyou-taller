@@ -1,3 +1,4 @@
+import { listarPagos, registrarPago } from '../controllers/cuentas.controller';
 import { Router } from 'express';
 import { getIngresosActivos, getCentinelaStatus, getHistorial, createIngreso, getIngresoById, updateIngreso, getReportesFinanzas, getReportesFinanzasDetalle, getReportesOperaciones, getReportesRepuestos, getReportePostmortem, getReporteHorasTecnicos, getReporteIngresosDiarios, asignarTecnicos, rediagnosticarIngreso, getBitacora, buscarIngresosPorPlaca, syncIngresoToRenting, getRentingLeasingInfo, registrarSeguimiento, getConfigSeguimiento, updateConfigSeguimiento, getCatalogoItems } from '../controllers/ingresos.controller';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
@@ -22,6 +23,8 @@ router.get('/reportes/repuestos', requireRole('admin'), getReportesRepuestos);
 router.get('/reportes/postmortem', getReportePostmortem);
 router.get('/reportes/horas-tecnicos', getReporteHorasTecnicos);
 router.get('/reportes/ingresos-diarios', getReporteIngresosDiarios);
+router.get('/:id/pagos', requireRole('admin'), listarPagos);
+router.post('/:id/pagos', requireRole('admin'), registrarPago);
 router.get('/:id', getIngresoById);
 router.put('/:id', updateIngreso);
 router.post('/:id/seguimiento', recibirEvidencias, registrarSeguimiento);

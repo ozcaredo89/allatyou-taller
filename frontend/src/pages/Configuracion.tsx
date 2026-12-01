@@ -1,3 +1,5 @@
+import ConfigurarCuentas from '../components/ConfigurarCuentas';
+import { Link, useParams } from 'react-router-dom';
 import { type Regional, useRegional } from '../utils/regional';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { displayLocale } from '../i18n';
@@ -91,7 +93,8 @@ const ESTADO_COLORS: Record<string, string> = {
 };
 
 // ─── Component ───────────────────────────────────────────────────────────
-const Configuracion: React.FC = () => {
+const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
+  const { slug } = useParams();
   const { ask, dialog } = useLocalizedDialog();
   const { t } = useTranslation();
 
@@ -215,6 +218,12 @@ const Configuracion: React.FC = () => {
   // ─── Render ────────────────────────────────────────────────────────────
   return (
     <div className="max-w-2xl mx-auto">
+      <nav aria-label={t('configuracion.titulo')} className="mb-6 flex flex-wrap gap-2">
+        <Link aria-current={!cuentas ? 'page' : undefined} className="rounded-lg border px-3 py-2 text-sm" to={`/${slug}/configuracion`}>{t('ui.Caja.general')}</Link>
+        <Link aria-current={cuentas ? 'page' : undefined} className="rounded-lg border px-3 py-2 text-sm" to={`/${slug}/configuracion/cuentas`}>{t('ui.Caja.configurar')}</Link>
+      </nav>
+      {cuentas && <ConfigurarCuentas />}
+      {!cuentas && <>
       <section className="mb-6 rounded-xl border p-4">
         <h2 className="font-semibold">{t('regional.title')}</h2>
         <div className="mt-3 flex flex-wrap items-end gap-3">
@@ -627,6 +636,7 @@ const Configuracion: React.FC = () => {
           </div>
         )}
       </div>
+      </>}
     </div>
   );
 };

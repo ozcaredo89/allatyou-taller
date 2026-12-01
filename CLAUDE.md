@@ -30,6 +30,7 @@ Rutas en `backend/src/routes/<x>.routes.ts`, lógica en `backend/src/controllers
 | Cotización y salida | `ingresos`, `gastos` | `pages/Checkout` | — |
 | Seguimiento y reportes | `ingresos` (`/reportes/*`, `/:id/seguimiento`) | `pages/Reportes`, `components/Reporte*`, `ModalSeguimientoIngreso` | `reportes-operativos-y-seguimiento.md` |
 | Gastos | `gastos`, `utils/gastosCalendario`, `utils/gastosProrrateo` | `pages/Gastos`, `components/CalendarioGasto`, `components/ModalVincular*` | [Gastos recurrentes](docs/specs/gastos-recurrentes.md) |
+| Caja, cobros y recorridos | `cuentas`, `recorridos`, `ingresos.updateIngreso` | `pages/Caja`, `components/ConfigurarCuentas`, `recorridos/` | [Caja](docs/specs/caja-cuentas.md) |
 | Inventario | `inventario`, `services/ventasMostrador`, `ingresos.updateIngreso` | `pages/Inventario`, `pages/Checkout` | `inventario.md` |
 | Sincronización con Renting | `ingresos`, `services/allatyouSync.service` | `components/RentingSyncModal` | `sincronizacion-gastos-renting.md` |
 | CRM (retención y reseñas) | `crm` | `pages/CRM`, `utils/whatsapp` | `crm-resenas-mejoras.md` |
