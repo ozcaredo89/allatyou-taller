@@ -33,7 +33,9 @@ async function main() {
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF;
       END $$;
       CREATE TABLE taller_empresas (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text, nombre text);
-      CREATE TABLE taller_empresas_correos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa_id uuid, email text);
+      CREATE TABLE taller_empresas_correos (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa_id uuid, email text, is_verified boolean NOT NULL DEFAULT false
+      );
       CREATE TABLE taller_tecnicos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa_id uuid, nombre text);
       CREATE TABLE taller_clientes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa_id uuid, nombre_completo text, telefono text);
       CREATE TABLE taller_vehiculos (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa_id uuid, cliente_id uuid, placa text, marca text, linea text);
@@ -68,6 +70,12 @@ async function main() {
     const uno = async (sql: string, valores: unknown[] = []) => (await db.query(sql, valores)).rows[0];
     const { id: empresa } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
     const { id: otra } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
+    const { id: admin } = await uno(
+      'INSERT INTO taller_empresas_correos (empresa_id, rol, is_verified) VALUES ($1, $2, true) RETURNING id', [empresa, 'admin']);
+    await db.query('SAVEPOINT ultimo_admin');
+    await assert.rejects(db.query(
+      'UPDATE taller_empresas_correos SET rol = $1 WHERE empresa_id = $2 AND id = $3', ['tecnico', empresa, admin]), { code: 'PT409' });
+    await db.query('ROLLBACK TO SAVEPOINT ultimo_admin');
     const { id: vehiculo } = await uno('INSERT INTO taller_vehiculos (empresa_id) VALUES ($1) RETURNING id', [empresa]);
     const crear = async (codigo: string, viscosidad = '5W-30') => (await uno(
       `INSERT INTO taller_inventario_items (empresa_id,codigo,nombre,unidad,es_granel,capacidad_envase,tipo_producto,viscosidad)
