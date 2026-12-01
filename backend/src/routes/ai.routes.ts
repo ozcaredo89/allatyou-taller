@@ -34,7 +34,7 @@ router.post('/admin/bandeja/:id/responder', requireAuth, answerChat);
 router.post('/admin/bandeja/:id/cerrar', requireAuth, closeChat);
 
 // ─── Rutas Privadas (Administrador Interno — requiere JWT) ────────────────────
-router.post('/chat', requireAuth, chatConAsistente);
+router.post('/chat', requireAuth, requireRole('admin'), chatConAsistente);
 router.post('/justificar-repuesto', requireAuth, distributedRateLimiter, justificarRepuesto);
 router.post('/pulir-nota', requireAuth, pulirNotaVoz);
 
@@ -55,8 +55,8 @@ router.post('/public/lead', distributedRateLimiter, registrarLeadPublico);
 // ─── Rutas de Administración del Módulo IA (requiere JWT) ────────────────────
 router.get('/admin/config', requireAuth, requireRole('admin'), getConfigAI);
 router.put('/admin/config', requireAuth, requireRole('admin'), updateConfigAI);
-router.get('/admin/leads', requireAuth, getLeadsIA);
-router.put('/admin/leads/:id', requireAuth, updateEstadoLead);
-router.get('/admin/usage', requireAuth, getUsageIA);
+router.get('/admin/leads', requireAuth, requireRole('admin'), getLeadsIA);
+router.put('/admin/leads/:id', requireAuth, requireRole('admin'), updateEstadoLead);
+router.get('/admin/usage', requireAuth, requireRole('admin'), getUsageIA);
 
 export default router;

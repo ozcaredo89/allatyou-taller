@@ -1,3 +1,4 @@
+import { roleFromToken } from '../utils/userRole';
 import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import { mostrarCantidadInventario } from '../utils/volumenInventario';
@@ -145,11 +146,14 @@ const ESTADOS_CONFIG: EstadoConfig[] = [
 const normalizeString = (s: string) => s ? s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
 
 const Dashboard: React.FC = () => {
+  const { empresaNombre, token } = useAuth();
+  const canSeeFinance = roleFromToken(token) === 'admin';
   const { regional } = useRegional();
   const format = regionalFormat(regional);
   const [mostradorHoy, setMostradorHoy] = useState<{ ventas: number; ingreso: number; utilidad: number } | null>(null);
   const [avisoInventario, setAvisoInventario] = useState('');
   useEffect(() => {
+    if (!canSeeFinance) return;
     const abort = new AbortController();
     api.get('/inventario/ventas/hoy', { signal: abort.signal })
       .then(({ data }) => setMostradorHoy(data))
@@ -157,7 +161,7 @@ const Dashboard: React.FC = () => {
         if (!abort.signal.aborted) console.error('Error consultando ventas de mostrador:', error);
       });
     return () => abort.abort();
-  }, []);
+  }, [canSeeFinance]);
   const [ingresos, setIngresos] = useState<Ingreso[]>([]);
   const [promediosSLA, setPromediosSLA] = useState<Record<string, number>>({});
   const [intervaloSeguimiento, setIntervaloSeguimiento] = useState<number>(6);
@@ -171,7 +175,6 @@ const Dashboard: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
   const { t } = useTranslation();
-  const { empresaNombre } = useAuth();
 
   // Conteo dinámico de vehículos por estado
   const conteoPorEstado = useMemo(() => {

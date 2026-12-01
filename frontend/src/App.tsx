@@ -263,7 +263,7 @@ const Navbar = () => {
 
   const visibleItems = roleFromToken(token) === 'admin'
     ? [...navItems, { to: `/${slug}/compras`, label: t('perfiles.recordExpense'), icon: Receipt, active: location.pathname.endsWith('/compras') }]
-    : navItems.filter(item => !item.to.endsWith('/equipo'));
+    : navItems.filter(item => !['equipo', 'gastos', 'liquidaciones'].includes(item.to.split('/').at(-1) ?? ''));
   const activeItem = visibleItems.find(item => item.active);
 
   return (
@@ -414,7 +414,7 @@ const ProtectedLayout = () => {
   }
 
   const role = roleFromToken(token);
-  if (role === 'tecnico' && ['equipo', 'configuracion', 'compras'].includes(location.pathname.split('/')[2])) {
+  if (role === 'tecnico' && ['equipo', 'configuracion', 'compras', 'gastos', 'liquidaciones'].includes(location.pathname.split('/')[2])) {
     return <p role="alert">{appI18n.t('perfiles.denied')}</p>;
   }
   if (role === 'compras') {
@@ -433,6 +433,7 @@ const ProtectedLayout = () => {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {regionalReady && <Outlet />}
       </main>
+      {role === 'admin' && <>
       {/* FAB - Botón Flotante para el Asistente */}
       <button
         onClick={() => setIsDrawerOpen(true)}
@@ -449,9 +450,34 @@ const ProtectedLayout = () => {
         messages={messages}
         setMessages={setMessages}
       />
+      </>}
     </div>
   );
 };
+
+function ExpenseInstallMetadata() {
+  const { pathname } = useLocation();
+  const { token, empresaSlug } = useAuth();
+  const role = roleFromToken(token);
+  const installable = role !== 'tecnico' && (
+    pathname === '/registrar-gasto' || (!!token && pathname === '/' + empresaSlug + '/compras')
+  );
+  useEffect(() => {
+    if (!installable) return;
+    const manifest = document.createElement('link');
+    manifest.rel = 'manifest';
+    manifest.href = '/registrar-gasto.webmanifest';
+    const icon = document.createElement('link');
+    icon.rel = 'apple-touch-icon';
+    icon.href = '/gasto-192.png';
+    document.head.append(manifest, icon);
+    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker.register('/gasto-sw.js').catch(() => {});
+    }
+    return () => { manifest.remove(); icon.remove(); };
+  }, [installable]);
+  return null;
+}
 
 function ExpenseEntry() {
   const { token, empresaSlug } = useAuth();
@@ -483,6 +509,7 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ExpenseInstallMetadata />
         <Routes>
           {/* Global entry point */}
           <Route path="/" element={<Navigate to="/login" replace />} />

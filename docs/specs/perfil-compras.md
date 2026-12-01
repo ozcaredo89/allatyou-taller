@@ -5,7 +5,7 @@
 
 ## 1. Permisos
 - Admin administra equipo, roles y configuración. Las acciones administrativas verifican membresía vigente y taller.
-- Técnico conserva las funciones operativas. TODO: definir permisos finales de técnico.
+- Técnico conserva las funciones operativas. Gastos, liquidaciones, leads, informes financieros y de rentabilidad y asistente gerencial requieren admin. TODO: definir permisos operativos finales.
 - Compras conserva la lista blanca de `backend/src/utils/comprasPermisos.ts` y la vista exclusiva.
 - Tokens legacy equivalen a admin durante su vigencia. Las acciones administrativas igual exigen el perfil vigente en la base.
 

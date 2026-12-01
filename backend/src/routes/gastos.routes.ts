@@ -19,11 +19,16 @@ import {
   updateRecurrente,
   deleteRecurrente,
 } from '../controllers/gastos.controller';
-import { requireAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
 const router = Router();
 
-router.use(requireAuth);
+const requireExpenseAdmin = requireRole('admin');
+router.use(requireAuth, (req, res, next) => {
+  // requireAuth already enforces the narrower Compras allowlist.
+  if (req.user?.rol === 'compras') { next(); return; }
+  return requireExpenseAdmin(req, res, next);
+});
 
 // ── Categorías ──
 router.get('/categorias', getCategorias);

@@ -1,3 +1,4 @@
+import { roleFromToken } from '../utils/userRole';
 import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n from '../i18n';
 import { mostrarCantidadInventario, type CapturaVolumen } from '../utils/volumenInventario';
@@ -140,12 +141,14 @@ const Reportes: React.FC = () => {
   const format = regionalFormat(regional);
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
-  const { empresaSlug, empresaNombre } = useAuth();
+  const { empresaSlug, empresaNombre, token } = useAuth();
+  const canSeeFinance = roleFromToken(token) === 'admin';
   const currentSlug = slug || empresaSlug || '';
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [activeTab, setActiveTab] = useState<TabType>(() => {
     const tabParam = searchParams.get('tab');
+    if (!canSeeFinance && tabParam !== 'postmortem' && tabParam !== 'horas_tecnicos') return 'operativo';
     return tabParam === 'operativo' || tabParam === 'repuestos' || tabParam === 'postmortem' || tabParam === 'horas_tecnicos'
       ? tabParam
       : 'financiero';
@@ -304,7 +307,7 @@ const Reportes: React.FC = () => {
   }, [activeTab, filtro, weekOffset, customStart, customEnd, setSearchParams]);
 
   useEffect(() => {
-    if (filtro === 'personalizado' && (isCustomRangeIncomplete || isCustomRangeInvalid)) return;
+    if (!canSeeFinance || (filtro === 'personalizado' && (isCustomRangeIncomplete || isCustomRangeInvalid))) return;
     cargarFinanciero();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtro, weekOffset, customStart, customEnd, isCustomRangeIncomplete, isCustomRangeInvalid]);
@@ -539,6 +542,7 @@ const Reportes: React.FC = () => {
   useEffect(() => {
     if (initialDeepLinkHandledRef.current) return;
     initialDeepLinkHandledRef.current = true;
+    if (!canSeeFinance) return;
 
     const viewParam = searchParams.get('view');
     const diaParam = searchParams.get('dia');
@@ -1689,24 +1693,24 @@ const Reportes: React.FC = () => {
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       {/* Tabs */}
       <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
-        <button
+        {canSeeFinance && <button
           onClick={() => setActiveTab('financiero')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'financiero' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
         >
           <DollarSign size={16} /> {t('reportes.tab_financiero')}
-        </button>
+        </button>}
         <button
           onClick={() => setActiveTab('operativo')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'operativo' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
         >
           <Activity size={16} /> {t('reportes.tab_operativo')}
         </button>
-        <button
+        {canSeeFinance && <button
           onClick={() => setActiveTab('repuestos')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'repuestos' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
         >
           <Package size={16} /> {t('reportes.tab_repuestos', 'Repuestos')}
-        </button>
+        </button>}
         <button
           onClick={() => setActiveTab('postmortem')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'postmortem' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
@@ -1754,7 +1758,7 @@ const Reportes: React.FC = () => {
       )}
 
       {/* ═══════ TAB REPUESTOS ═══════ */}
-      {activeTab === 'repuestos' && (
+      {canSeeFinance && activeTab === 'repuestos' && (
         <ReporteRepuestos
           start={currentRange.start}
           end={currentRange.end}
@@ -1765,7 +1769,7 @@ const Reportes: React.FC = () => {
       )}
 
       {/* ═══════ TAB FINANCIERO ═══════ */}
-      {activeTab === 'financiero' && (
+      {canSeeFinance && activeTab === 'financiero' && (
         <>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -2154,6 +2158,7 @@ const Reportes: React.FC = () => {
                     <p className="text-2xl font-bold text-slate-900">{opData.resumen.totalOrdenes}</p>
                   </div>
                 </div>
+                {canSeeFinance && <>
                 <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
                   <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl shrink-0"><DollarSign size={24} /></div>
                   <div>
@@ -2176,6 +2181,7 @@ const Reportes: React.FC = () => {
                     )}
                   </div>
                 </div>
+                </>}
               </div>
 
               {opLoading ? (
@@ -2225,7 +2231,7 @@ const Reportes: React.FC = () => {
                                 {['recepcion', 'diagnostico', 'cotizacion', 'esperando_aprobacion', 'en_reparacion'].map(e => (
                                   <th key={e} className="text-center px-4 py-3 font-semibold text-slate-500 uppercase text-xs tracking-wider">{t(`estado.${e}`)}</th>
                                 ))}
-                                <th className="text-right px-6 py-3 font-semibold text-slate-500 uppercase text-xs tracking-wider">{t('reportes.op_col_total')}</th>
+                                {canSeeFinance && <th className="text-right px-6 py-3 font-semibold text-slate-500 uppercase text-xs tracking-wider">{t('reportes.op_col_total')}</th>}
                               </tr>
                             </thead>
                             <tbody>
@@ -2237,12 +2243,12 @@ const Reportes: React.FC = () => {
                                       {v.tiempos[e] ? formatearTiempo(v.tiempos[e]) : '—'}
                                     </td>
                                   ))}
-                                  <td className="text-right px-6 py-3">
+                                  {canSeeFinance && <td className="text-right px-6 py-3">
                                     {v.totalFacturado !== null && v.totalFacturado !== undefined
                                       ? <span className="font-semibold text-emerald-700">{formatearDinero(v.totalFacturado)}</span>
                                       : <span className="text-slate-300">—</span>
                                     }
-                                  </td>
+                                  </td>}
                                 </tr>
                               ))}
                             </tbody>

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getIngresosActivos, getCentinelaStatus, getHistorial, createIngreso, getIngresoById, updateIngreso, getReportesFinanzas, getReportesFinanzasDetalle, getReportesOperaciones, getReportesRepuestos, getReportePostmortem, getReporteHorasTecnicos, getReporteIngresosDiarios, asignarTecnicos, rediagnosticarIngreso, getBitacora, buscarIngresosPorPlaca, syncIngresoToRenting, getRentingLeasingInfo, registrarSeguimiento, getConfigSeguimiento, updateConfigSeguimiento, getCatalogoItems } from '../controllers/ingresos.controller';
-import { requireAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 import { recibirEvidencias } from '../services/seguimientoEvidencias';
 
 const router = Router();
@@ -15,10 +15,10 @@ router.get('/catalogo-items', getCatalogoItems);
 router.get('/config/seguimiento', getConfigSeguimiento);
 router.put('/config/seguimiento', updateConfigSeguimiento);
 router.post('/', createIngreso);
-router.get('/reportes/finanzas', getReportesFinanzas);
-router.get('/reportes/finanzas/detalle', getReportesFinanzasDetalle);
+router.get('/reportes/finanzas', requireRole('admin'), getReportesFinanzas);
+router.get('/reportes/finanzas/detalle', requireRole('admin'), getReportesFinanzasDetalle);
 router.get('/reportes/operaciones', getReportesOperaciones);
-router.get('/reportes/repuestos', getReportesRepuestos);
+router.get('/reportes/repuestos', requireRole('admin'), getReportesRepuestos);
 router.get('/reportes/postmortem', getReportePostmortem);
 router.get('/reportes/horas-tecnicos', getReporteHorasTecnicos);
 router.get('/reportes/ingresos-diarios', getReporteIngresosDiarios);

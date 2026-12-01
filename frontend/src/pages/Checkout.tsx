@@ -1,3 +1,4 @@
+import { roleFromToken } from '../utils/userRole';
 import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n, { localizedApiError } from '../i18n';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
@@ -89,7 +90,8 @@ const Checkout: React.FC = () => {
   const { ask, dialog } = useLocalizedDialog();
   const { id, slug } = useParams<{ id: string, slug: string }>();
   const navigate = useNavigate();
-  const { empresaNombre } = useAuth();
+  const { empresaNombre, token } = useAuth();
+  const canSeeFinance = roleFromToken(token) === 'admin';
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const isEditMode = searchParams.get('edit') === 'true';
@@ -174,6 +176,7 @@ const Checkout: React.FC = () => {
   }, [popoverItemId]);
 
   const cargarGastos = async () => {
+    if (!canSeeFinance) return;
     if (!id) return;
     try {
       const res = await api.get(`/gastos?ingreso_id=${id}`);
@@ -1387,7 +1390,7 @@ const Checkout: React.FC = () => {
                           </div>
 
                           {/* Indicador de costo vinculado para repuestos */}
-                          {item.tipo === 'repuesto' && (
+                          {canSeeFinance && item.tipo === 'repuesto' && (
                             <div className="mt-1 print:hidden flex items-center gap-2 text-xs">
                               {(() => {
                                 const gastosItem = gastos.filter(g => g.item_id === item.id);
@@ -1475,7 +1478,7 @@ const Checkout: React.FC = () => {
         </div>
 
         {/* ── Desglose de Rentabilidad de Repuestos ── */}
-        <div className="mb-8 print:hidden">
+        {canSeeFinance && <div className="mb-8 print:hidden">
           <RentabilidadRepuestos
             itemsFactura={items}
             gastos={gastos}
@@ -1485,7 +1488,7 @@ const Checkout: React.FC = () => {
             onDesvincularGastoDeItem={handleDesvincularGastoDeItem}
             onDesvincularGastoDeOrden={handleDesvincularGastoDeOrden}
           />
-        </div>
+        </div>}
 
         {/* Notas de Factura */}
         <div className="mb-8 print:hidden">
@@ -1518,7 +1521,7 @@ const Checkout: React.FC = () => {
       </div>
 
       {/* Modal para registrar o vincular gastos a la orden/ítem */}
-      {modalGastoOpen && (
+      {canSeeFinance && modalGastoOpen && (
         <ModalVincularGasto
           key={modalGastoItemId ? `item-${modalGastoItemId}` : 'general'}
           isOpen={modalGastoOpen}
