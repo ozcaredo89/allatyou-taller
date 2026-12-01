@@ -135,6 +135,12 @@ async function main() {
     assert.equal(await saldo(efectivo),140);
     await registrar('ANULACION',{anula_movimiento_id:mov.id});
     assert.equal(await saldo(efectivo),10);
+    await db.query("SELECT set_config('app.caja_cuenta_compra','previa',true)");
+    const compra = await registrar('ENTRADA',{ cantidad:1,costo_unitario:20,registrar_gasto:true,cuenta_id:banco });
+    assert.equal((await uno("SELECT current_setting('app.caja_cuenta_compra',true) AS valor")).valor,'previa');
+    assert.equal((await uno('SELECT cuenta_id FROM taller_gastos WHERE id=$1',[compra.mov.gasto_id])).cuenta_id,banco);
+    await registrar('ANULACION',{anula_movimiento_id:compra.mov.id});
+    assert.equal(await saldo(banco),-20);
     const ultimo = await uno('SELECT saldo_acumulado FROM taller_caja_movimientos WHERE empresa_id=$1 AND cuenta_id=$2 ORDER BY fecha DESC,created_at DESC,id DESC LIMIT 1',[e,efectivo]);
     assert.equal(Number(ultimo.saldo_acumulado),await saldo(efectivo));
     await rechazado('SELECT caja_fijar_inicio($1,$2)',[e,ayer],'22023');
