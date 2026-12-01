@@ -155,8 +155,8 @@ export function CrearPrimeraCuenta({ cuentas, enlace = true }: { cuentas: Pick<R
   </div>;
 }
 
-export function DialogoCaja({ titulo, cerrar, ocupado, children, vistaGuia = false }: {
-  titulo: string; cerrar: () => void; ocupado?: boolean; children: ReactNode; vistaGuia?: boolean;
+export function DialogoCaja({ titulo, cerrar, ocupado, children, pie, vistaGuia = false }: {
+  titulo: string; cerrar: () => void; ocupado?: boolean; children: ReactNode; pie?: ReactNode; vistaGuia?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -166,7 +166,7 @@ export function DialogoCaja({ titulo, cerrar, ocupado, children, vistaGuia = fal
     element?.showModal();
     return () => element?.close();
   }, []);
-  const panel = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[34rem] overflow-y-auto rounded-2xl bg-white p-5 text-slate-900 shadow-2xl sm:p-6';
+  const panel = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[34rem] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-2xl';
   const contenido = <>
     <header className="mb-5 flex items-center justify-between gap-3">
       <h2 id={heading} className="text-lg font-bold">{titulo}</h2>
@@ -175,7 +175,11 @@ export function DialogoCaja({ titulo, cerrar, ocupado, children, vistaGuia = fal
     {vistaGuia && <p className="mb-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-800">{t('recorridos.ejemplo')}</p>}
     {children}
   </>;
-  if (vistaGuia) return <div className={panel + ' fixed inset-0 z-50 h-fit'} inert>{contenido}</div>;
+  const caja = <div className="flex max-h-[calc(100dvh-2rem)] flex-col">
+    <div className="min-h-0 overflow-y-auto p-5 sm:p-6">{contenido}</div>
+    {pie && <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-3 sm:px-6">{pie}</div>}
+  </div>;
+  if (vistaGuia) return <div className={panel + ' fixed inset-0 z-50 h-fit'} inert>{caja}</div>;
   return <dialog ref={dialog} aria-labelledby={heading} onCancel={e => { e.preventDefault(); if (!ocupado) cerrar(); }}
-    className={panel + ' backdrop:bg-slate-950/55'}>{contenido}</dialog>;
+    className={panel + ' fixed inset-0 h-fit backdrop:bg-slate-950/55'}>{caja}</dialog>;
 }

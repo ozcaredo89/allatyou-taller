@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DialogoCaja, errorCaja, iconosCuenta, inputCaja, primarioCaja, secundarioCaja, useCajaDinero, useOpcionesCaja } from './CajaComun';
@@ -13,6 +13,7 @@ export default function RegistrarPago({ saldo, entrega, cerrar, guardar, vistaGu
   saldo: number; entrega?: boolean; cerrar: () => void; guardar?: (datos: DatosPago) => Promise<void>; vistaGuia?: boolean;
 }) {
   const { t } = useTranslation();
+  const formulario = useId();
   const { dinero } = useCajaDinero();
   const cuentas = useOpcionesCaja(!vistaGuia);
   const activas = vistaGuia ? [
@@ -41,10 +42,14 @@ export default function RegistrarPago({ saldo, entrega, cerrar, guardar, vistaGu
       setOcupado(false);
     }
   }
-  return <DialogoCaja titulo={t(entrega ? 'ui.Caja.registrar_pago' : 'ui.Caja.registrar_abono')} cerrar={cerrar} ocupado={ocupado} vistaGuia={vistaGuia}>
+  return <DialogoCaja titulo={t(entrega ? 'ui.Caja.registrar_pago' : 'ui.Caja.registrar_abono')} cerrar={cerrar} ocupado={ocupado} vistaGuia={vistaGuia}
+    pie={<footer className="grid gap-2 sm:flex sm:flex-wrap sm:justify-end">
+        {entrega && <button type="button" data-recorrido="pago-pendiente" onClick={() => void enviar(false)} disabled={ocupado} className={saldo > 0 ? secundarioCaja : primarioCaja}>{t(saldo > 0 ? 'ui.Caja.entregar_sin_pago' : 'ui.Caja.entregar')}</button>}
+        {saldo > 0 && <button form={formulario} type="submit" disabled={!permitido || ocupado} className={primarioCaja}>{t(ocupado ? 'ui.Caja.guardando' : entrega ? 'ui.Caja.cobrar_entregar' : 'ui.Caja.guardar_abono')}</button>}
+      </footer>}>
     <p className="text-sm text-slate-500">{t('ui.Caja.pendiente')}</p>
     <p className="mb-5 text-3xl font-black tracking-tight text-slate-900">{dinero(saldo)}</p>
-    <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (permitido && !ocupado) void enviar(true); }}>
+    <form id={formulario} className="space-y-4" onSubmit={e => { e.preventDefault(); if (permitido && !ocupado) void enviar(true); }}>
       {saldo > 0 && <>
         {!vistaGuia && !cuentas.datos && !cuentas.error && <p role="status">{t('ui.Caja.cargando')}</p>}
         {!vistaGuia && cuentas.error && <button type="button" onClick={cuentas.recargar} className={secundarioCaja}>{t('ui.Caja.reintentar_cuentas')}</button>}
@@ -91,10 +96,7 @@ export default function RegistrarPago({ saldo, entrega, cerrar, guardar, vistaGu
         <textarea className={inputCaja} rows={2} value={notas} onChange={e => setNotas(e.target.value)} disabled={ocupado} />
       </label>
       {error && <p role="alert" className="text-sm text-red-700">{t('ui.Caja.' + error)}</p>}
-      <footer className="sticky -bottom-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-white pt-3 pb-4 sm:-bottom-6">
-        {entrega && <button type="button" data-recorrido="pago-pendiente" onClick={() => void enviar(false)} disabled={ocupado} className={saldo > 0 ? secundarioCaja : primarioCaja}>{t(saldo > 0 ? 'ui.Caja.entregar_sin_pago' : 'ui.Caja.entregar')}</button>}
-        {saldo > 0 && <button type="submit" disabled={!permitido || ocupado} className={primarioCaja}>{t(ocupado ? 'ui.Caja.guardando' : entrega ? 'ui.Caja.cobrar_entregar' : 'ui.Caja.guardar_abono')}</button>}
-      </footer>
+
     </form>
   </DialogoCaja>;
 }
