@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const castellano = {
   nuevo: 'Nuevo Gasto', recurrente: 'Gasto Recurrente', nombre: /Nombre del gasto/i,
@@ -17,18 +17,22 @@ const ingles = {
   vista: /covers/i,
 };
 
+async function iniciarSesion(page: Page, idioma: 'es' | 'en') {
+  await page.addInitScript(lang => {
+    localStorage.setItem('taller_language_choice', lang);
+    localStorage.setItem('taller_auth', JSON.stringify({
+      token: 'header.' + btoa(JSON.stringify({ rol: 'admin' })) + '.signature',
+      empresaId: 'taller-a', empresaSlug: 'taller-demo', empresaNombre: 'Taller Demo',
+    }));
+  }, idioma);
+}
+
 for (const idioma of ['es', 'en'] as const) {
   test('crea el calendario y separa el vencimiento de la fecha de pago (' + idioma + ')', async ({ page }) => {
     const ui = idioma === 'es' ? castellano : ingles;
     let plantilla: Record<string, unknown> | undefined;
     let confirmarPreview: (() => void) | undefined;
-    await page.addInitScript(lang => {
-      localStorage.setItem('taller_language_choice', lang);
-      localStorage.setItem('taller_auth', JSON.stringify({
-        token: 'header.' + btoa(JSON.stringify({ rol: 'admin' })) + '.signature',
-        empresaId: 'taller-a', empresaSlug: 'taller-demo', empresaNombre: 'Taller Demo',
-      }));
-    }, idioma);
+    await iniciarSesion(page, idioma);
     await page.route('**/api/**', async route => {
       const path = new URL(route.request().url()).pathname;
       const post = route.request().method() === 'POST';
@@ -56,6 +60,12 @@ for (const idioma of ['es', 'en'] as const) {
       }
       if (path.endsWith('/gastos') && post) {
         const data = route.request().postDataJSON();
+        if (!data.vencimiento_programado) {
+          return route.fulfill({ status: 400, json: { error: 'VENCIMIENTO_REQUERIDO', params: {
+            anterior: { fecha: '2026-12-15', desde: '2026-12-01', hasta: '2026-12-15' },
+            siguiente: { fecha: '2026-12-30', desde: '2026-12-16', hasta: '2026-12-30' },
+          } } });
+        }
         expect(data).toMatchObject({
           fecha: '2027-01-02', vencimiento_programado: '2026-12-30',
           plantilla_id: 'plantilla-a', monto: 1000000,
@@ -82,11 +92,130 @@ for (const idioma of ['es', 'en'] as const) {
     await page.getByRole('button', { name: ui.confirmar }).click();
     await page.getByLabel(ui.vencimiento).fill('');
     await expect(page.getByText(ui.vacio)).toBeVisible();
+    await page.getByRole('button', { name: ui.registrar, exact: true }).click();
+    const opciones = page.getByRole('group', { name: /Elegir vencimiento|Choose a due date/ });
+    await expect(opciones.getByRole('button')).toHaveCount(2);
+    const reporte = opciones.getByRole('link', { name: /WhatsApp/ });
+    const enlace = new URL((await reporte.getAttribute('href'))!);
+    expect(enlace.searchParams.get('phone')).toBe('573113738912');
+    expect(enlace.searchParams.get('text')).toContain(page.url());
+    await opciones.getByRole('button').nth(1).click();
+    await expect(page.getByLabel(ui.vencimiento)).toHaveValue('2026-12-30');
     await page.getByLabel(ui.vencimiento).fill('2026-12-29');
     await expect(page.getByText(ui.error)).toBeVisible();
     await page.getByLabel(ui.vencimiento).fill('2026-12-30');
     await page.getByLabel(ui.fecha, { exact: true }).fill('2027-01-02');
     await page.getByRole('button', { name: ui.registrar, exact: true }).click();
     await expect(page.getByLabel(ui.vencimiento)).toHaveCount(0);
+  });
+}
+
+for (const idioma of ['es', 'en'] as const) {
+  test('recupera el día 15 al borrar y pregunta por la quincena anterior (' + idioma + ')', async ({ page }) => {
+    const ui = idioma === 'es' ? castellano : ingles;
+    let existiaPago = true;
+    let completado = false;
+    const anterior = { fecha: '2026-12-15', desde: '2026-12-16', hasta: '2026-12-30' };
+    const actual = { fecha: '2026-12-30', desde: '2026-12-31', hasta: '2027-01-15' };
+    await iniciarSesion(page, idioma);
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      const metodo = route.request().method();
+      if (path.endsWith('/regional')) return route.fulfill({ json: { timezone: 'America/Bogota', locale: 'es-CO', moneda: 'COP' } });
+      if (path.endsWith('/categorias')) return route.fulfill({ json: [] });
+      if (path.endsWith('/calendario/preview')) {
+        const { fecha } = route.request().postDataJSON();
+        return route.fulfill({ json: fecha === anterior.fecha ? anterior : actual });
+      }
+      if (path.endsWith('/pendientes') || path.endsWith('/recurrentes')) {
+        return route.fulfill({ json: completado ? [] : [{
+          id: 'plantilla-a', nombre: 'Sandra', frecuencia: 'quincenal', activa: true,
+          fecha_inicio: '2026-12-01', monto_estimado: 1000000, proxima_fecha: existiaPago ? actual.fecha : anterior.fecha,
+          calendario_pago: { dias: [15, 30], mesPago: 1, inicioSemana: 1, inicioAnio: 1, anterior: false },
+        }] });
+      }
+      if (path.endsWith('/gastos/pago-15') && metodo === 'DELETE') {
+        existiaPago = false;
+        return route.fulfill({ status: 204 });
+      }
+      if (path.endsWith('/gastos') && metodo === 'POST') {
+        const data = route.request().postDataJSON();
+        expect(data.vencimiento_programado).toBe(actual.fecha);
+        if (!data.opcion_periodo_anterior) return route.fulfill({ status: 409, json: {
+          error: 'PERIODO_ANTERIOR_PENDIENTE', params: { anterior, actual },
+        } });
+        expect(data.vencimiento_anterior_confirmado).toBe(anterior.fecha);
+        expect(data.opcion_periodo_anterior).toBe(idioma === 'es' ? 'anterior' : 'ambos');
+        completado = true;
+        return route.fulfill({ status: 201, json: data });
+      }
+      if (path.endsWith('/gastos')) {
+        const gastos = existiaPago ? [{ id: 'pago-15', fecha: anterior.fecha, descripcion: 'Pago del 15', monto: 1000000, tipo: 'recurrente' }] : [];
+        return route.fulfill({ json: { gastos, total: gastos.length, totalMonto: gastos.length * 1000000 } });
+      }
+      return route.fulfill({ json: {} });
+    });
+    await page.goto('/taller-demo/gastos');
+    await page.getByRole('row').filter({ hasText: 'Pago del 15' }).getByTitle(/^(Eliminar|Delete)$/).click();
+    await page.getByRole('button', { name: /^(Confirmar|Confirm)$/ }).click();
+    await expect(page.getByText('Pago del 15')).toHaveCount(0);
+    await page.getByRole('button', { name: ui.confirmar }).click();
+    await expect(page.getByLabel(ui.vencimiento)).toHaveValue(anterior.fecha);
+    await page.getByLabel(ui.vencimiento).fill(actual.fecha);
+    await page.getByRole('button', { name: ui.registrar, exact: true }).click();
+    const periodos = page.getByRole('group', { name: /anterior sigue pendiente|previous twice-monthly period/ });
+    const solo = periodos.getByRole('button', { name: /solo el período anterior|previous period only/ });
+    const ambos = periodos.getByRole('button', { name: /ambos períodos|both periods/ });
+    await expect(solo).toBeVisible();
+    await expect(ambos).toBeVisible();
+    await (idioma === 'es' ? solo : ambos).click();
+    await expect(page.getByLabel(ui.vencimiento)).toHaveCount(0);
+  });
+
+  test('confirma el corte antes de editar un calendario con pagos (' + idioma + ')', async ({ page }) => {
+    const ui = idioma === 'es' ? castellano : ingles;
+    const hasta = '2026-12-30';
+    const desde = '2026-12-31';
+    let cambiosGuardados = 0;
+    const plantilla = {
+      id: 'plantilla-a', nombre: 'Sandra', frecuencia: 'quincenal', activa: true, fecha_inicio: '2026-12-01',
+      proxima_fecha: desde, monto_estimado: 1000000, ultimo_periodo_hasta: hasta,
+      calendario_pago: { dias: [15, 30], mesPago: 1, inicioSemana: 1, inicioAnio: 1, anterior: true },
+    };
+    await iniciarSesion(page, idioma);
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path.endsWith('/regional')) return route.fulfill({ json: { timezone: 'America/Bogota', locale: 'es-CO', moneda: 'COP' } });
+      if (path.endsWith('/categorias')) return route.fulfill({ json: [] });
+      if (path.endsWith('/calendario/preview')) return route.fulfill({ json: { fecha: desde, desde, hasta: desde } });
+      if (path.endsWith('/recurrentes/plantilla-a')) {
+        const data = route.request().postDataJSON();
+        expect(data.calendario_pago.dias).toEqual([15, 31]);
+        if (!data.confirmar_calendario_hasta) {
+          return route.fulfill({ status: 409, json: { error: 'CALENDARIO_CONFIRMACION_REQUERIDA', params: { hasta, desde } } });
+        }
+        expect(data.confirmar_calendario_hasta).toBe(hasta);
+        cambiosGuardados++;
+        return route.fulfill({ json: { ...plantilla, calendario_desde: desde, calendario_pago: data.calendario_pago } });
+      }
+      if (path.endsWith('/pendientes') || path.endsWith('/recurrentes')) return route.fulfill({ json: [plantilla] });
+      if (path.endsWith('/gastos')) return route.fulfill({ json: { gastos: [], total: 0, totalMonto: 0 } });
+      return route.fulfill({ json: {} });
+    });
+    await page.goto('/taller-demo/gastos');
+    await page.getByTitle(/^(Editar|Edit)$/).click();
+    const segundo = page.getByLabel(/Segundo día de pago|Second payment day/);
+    await segundo.selectOption('31');
+    const guardar = page.getByRole('button', { name: /Guardar Cambios|Save Changes/i });
+    await guardar.click();
+    const confirmacion = page.getByRole('dialog', { name: /Los pagos con cobertura hasta|Payments covering dates through/ });
+    await expect(confirmacion).toBeVisible();
+    await confirmacion.getByRole('button', { name: /^(Cancelar|Cancel)$/ }).click();
+    expect(cambiosGuardados).toBe(0);
+    await guardar.click();
+    await confirmacion.getByRole('button', { name: /^(Confirmar|Confirm)$/ }).click();
+    await expect(segundo).toHaveCount(0);
+    expect(cambiosGuardados).toBe(1);
+    await expect(page.getByRole('button', { name: ui.confirmar })).toBeVisible();
   });
 }

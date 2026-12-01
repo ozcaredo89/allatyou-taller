@@ -88,21 +88,70 @@ export function cobertura(frecuencia: string, calendario: Calendario, fecha: str
   }
   const venceSiguiente = vencimiento(frecuencia, calendario, mover(dia, 1), 1);
   return {
-    desde: iso(desde), hasta: iso(mover(siguiente, -1)), periodo: 'el mismo período cubierto',
+    desde: iso(desde), hasta: iso(mover(siguiente, -1)), periodo: 'cubierto' as const,
     pagosDesde: fecha, pagosHasta: iso(mover(venceSiguiente, -1)),
   };
 }
 
+export type VigenciaCalendario = {
+  inicio: string;
+  fin?: string | null;
+  desde?: string | null;
+};
+
+export function diaSiguiente(fecha: string): string {
+  return iso(mover(fechaUTC(fecha), 1));
+}
+
+function primerVencimiento(frecuencia: string, calendario: Calendario, vigencia: VigenciaCalendario): Date {
+  const desde = vigencia.desde;
+  const inicio = desde && desde > vigencia.inicio ? desde : vigencia.inicio;
+  let fecha = vencimiento(frecuencia, calendario, fechaUTC(inicio), 1);
+  while (desde && cobertura(frecuencia, calendario, iso(fecha)).hasta < desde) {
+    fecha = vencimiento(frecuencia, calendario, mover(fecha, 1), 1);
+  }
+  return fecha;
+}
+
+export function coberturaVigente(frecuencia: string, calendario: Calendario, fecha: string, vigencia: VigenciaCalendario) {
+  const primerDia = iso(primerVencimiento(frecuencia, calendario, vigencia));
+  if (fecha < primerDia || (vigencia.fin && fecha > vigencia.fin) ||
+      iso(vencimiento(frecuencia, calendario, fechaUTC(fecha), 1)) !== fecha) return null;
+  const periodo = cobertura(frecuencia, calendario, fecha);
+  return { ...periodo, fechaProgramada: fecha, desde: vigencia.desde && fecha === primerDia ? vigencia.desde : periodo.desde };
+}
+
+export function opcionesVencimiento(frecuencia: string, calendario: Calendario, fecha: string, vigencia: VigenciaCalendario) {
+  const referencia = fechaUTC(fecha);
+  const anterior = vencimiento(frecuencia, calendario, referencia, -1);
+  const primerDia = primerVencimiento(frecuencia, calendario, vigencia);
+  const siguiente = vencimiento(frecuencia, calendario, +referencia < +primerDia
+    ? primerDia : iso(anterior) === fecha ? mover(referencia, 1) : referencia, 1);
+  function opcion(candidata: Date) {
+    const periodo = coberturaVigente(frecuencia, calendario, iso(candidata), vigencia);
+    return periodo && { fecha: periodo.fechaProgramada, desde: periodo.desde, hasta: periodo.hasta };
+  }
+  return { anterior: opcion(anterior), siguiente: opcion(siguiente) };
+}
+
+export function vencimientoAnterior(frecuencia: string, calendario: Calendario, fecha: string, vigencia: VigenciaCalendario) {
+  const anterior = vencimiento(frecuencia, calendario, mover(fechaUTC(fecha), -1), -1);
+  return coberturaVigente(frecuencia, calendario, iso(anterior), vigencia);
+}
+
 export function proximoVencimiento(
-  frecuencia: string, calendario: Calendario, inicio: string, ultimoRegistro?: string | null, ultimoVencimiento?: string | null
+  frecuencia: string, calendario: Calendario, inicio: string, ultimoRegistro?: string | null,
+  ultimoVencimiento?: string | null, desde?: string | null
 ): Date {
-  const ultimo = ultimoVencimiento || ultimoRegistro;
-  const minimo = ultimo && ultimo >= inicio ? mover(fechaUTC(ultimo), 1) : fechaUTC(inicio);
-  return vencimiento(frecuencia, calendario, minimo, 1);
+  const primero = primerVencimiento(frecuencia, calendario, { inicio, desde });
+  const ultimo = ultimoVencimiento || (desde ? null : ultimoRegistro);
+  return ultimo && ultimo >= iso(primero)
+    ? vencimiento(frecuencia, calendario, mover(fechaUTC(ultimo), 1), 1)
+    : primero;
 }
 
 export function coberturasEnRango(
-  frecuencia: string, calendario: Calendario, desde: string, hasta: string, inicio?: string | null, fin?: string | null
+  frecuencia: string, calendario: Calendario, desde: string, hasta: string, inicio?: string | null, fin?: string | null, calendarioDesde?: string | null
 ) {
   const maxDias = frecuencia === 'anual' ? 366 : frecuencia === 'mensual' || frecuencia === 'quincenal' ? 31 :
     frecuencia === 'semanal' ? 7 : 1;
@@ -110,10 +159,12 @@ export function coberturasEnRango(
   const maximo = iso(mover(fechaUTC(hasta), maxDias * (calendario.anterior ? 2 : 1)));
   const resultados: ReturnType<typeof cobertura>[] = [];
   const limite = fin && fin < maximo ? fin : maximo;
-  let proxima = vencimiento(frecuencia, calendario, fechaUTC(inicio && inicio > minimo ? inicio : minimo), 1);
+  const vigencia = { inicio: inicio || minimo, fin, desde: calendarioDesde };
+  const primero = primerVencimiento(frecuencia, calendario, vigencia);
+  let proxima = vencimiento(frecuencia, calendario, iso(primero) > minimo ? primero : fechaUTC(minimo), 1);
   while (iso(proxima) <= limite) {
-    const periodo = cobertura(frecuencia, calendario, iso(proxima));
-    if (periodo.desde <= hasta && periodo.hasta >= desde) resultados.push(periodo);
+    const periodo = coberturaVigente(frecuencia, calendario, iso(proxima), vigencia);
+    if (periodo && periodo.desde <= hasta && periodo.hasta >= desde) resultados.push(periodo);
     proxima = vencimiento(frecuencia, calendario, mover(proxima, 1), 1);
   }
   return resultados;

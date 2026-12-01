@@ -13,6 +13,7 @@ Cada ficha le dice a un agente **dónde tocar y qué no romper** en un módulo, 
 | Reseñas de Google, descarte de tarjetas del CRM | [`crm-resenas-mejoras.md`](./crm-resenas-mejoras.md) |
 | Login, OTP, contraseñas, dispositivos autorizados | [`recuperacion-contrasena.md`](./recuperacion-contrasena.md) |
 | Modales, colores, botones, cualquier pantalla nueva | [`ui-design-system.md`](./ui-design-system.md) |
+| Calendario, confirmación o cobertura de gastos recurrentes | [`gastos-recurrentes.md`](./gastos-recurrentes.md) |
 | Traducciones, formatos locales o textos de interfaz | [`i18n.md`](./i18n.md) |
 
 Módulos sin ficha: usar el mapa de [`CLAUDE.md`](../../CLAUDE.md).
