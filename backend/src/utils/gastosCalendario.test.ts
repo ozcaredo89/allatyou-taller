@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from 'node:assert/strict';
-import { calendarioValido, cobertura, coberturasEnRango, proximoVencimiento } from './gastosCalendario';
+import { calendarioValido, cobertura, coberturaVigente, coberturasEnRango, opcionesVencimiento, proximoVencimiento, vencimientoAnterior } from './gastosCalendario';
 import { calcularGastosPeriodoConProrrateo } from './gastosProrrateo';
 
 const base = { dias: [1], mesPago: 1, inicioSemana: 1, inicioAnio: 1, anterior: false };
@@ -33,4 +33,38 @@ const resultado = calcularGastosPeriodoConProrrateo([{
 }], '2024-02-01', '2024-02-29');
 assert.equal(resultado.gastosDetalle[0].monto, 2900);
 assert.equal(resultado.gastosDetalle[0].dias_ciclo, 29);
+const quincenal = { ...base, dias: [15, 30], anterior: true };
+const vigencia = { inicio: '2026-12-01' };
+const iso = (fecha: Date) => fecha.toISOString().slice(0, 10);
+
+// El trigger devuelve NULL al borrar el único pago programado.
+assert.equal(iso(proximoVencimiento('quincenal', quincenal, vigencia.inicio, null, '2026-12-15')), '2026-12-30');
+assert.equal(iso(proximoVencimiento('quincenal', quincenal, vigencia.inicio, null, null)), '2026-12-15');
+
+assert.deepEqual(opcionesVencimiento('quincenal', quincenal, '2026-12-18', vigencia), {
+  anterior: { fecha: '2026-12-15', desde: '2026-12-01', hasta: '2026-12-15' },
+  siguiente: { fecha: '2026-12-30', desde: '2026-12-16', hasta: '2026-12-30' },
+});
+assert.equal(opcionesVencimiento('quincenal', quincenal, '2026-12-01', vigencia).anterior, null);
+assert.equal(opcionesVencimiento('quincenal', quincenal, '2026-12-15', vigencia).siguiente?.fecha, '2026-12-30');
+
+const nuevo = { ...quincenal, dias: [15, 31] };
+const corte = { ...vigencia, desde: '2026-12-31' };
+assert.equal(coberturaVigente('quincenal', nuevo, '2026-12-15', corte), null);
+const primera = coberturaVigente('quincenal', nuevo, '2026-12-31', corte);
+assert.deepEqual([primera?.desde, primera?.hasta], ['2026-12-31', '2026-12-31']);
+assert.equal(iso(proximoVencimiento('quincenal', nuevo, vigencia.inicio, null, '2026-12-30', corte.desde)), '2026-12-31');
+assert.deepEqual(coberturasEnRango('quincenal', nuevo, '2026-12-01', '2026-12-31', vigencia.inicio, null, corte.desde)
+  .map(p => [p.desde, p.hasta]), [['2026-12-31', '2026-12-31']]);
+
+// Un vencimiento del calendario anterior puede haber cubierto un mes anterior.
+const diario = { ...base, dias: [] };
+assert.equal(iso(proximoVencimiento('diario', diario, '2026-12-01', '2027-01-05', null, '2027-01-01')), '2027-01-01');
+assert.equal(iso(proximoVencimiento('diario', diario, '2026-12-01', '2027-01-05', '2027-01-01', '2027-01-01')), '2027-01-02');
+
+const actual = { ...quincenal, anterior: false };
+const pendiente = vencimientoAnterior('quincenal', actual, '2026-12-30', vigencia);
+assert.deepEqual([pendiente?.fechaProgramada, pendiente?.desde, pendiente?.hasta], ['2026-12-15', '2026-12-16', '2026-12-30']);
+const periodoActual = coberturaVigente('quincenal', actual, '2026-12-30', vigencia);
+assert.deepEqual([periodoActual?.desde, periodoActual?.hasta], ['2026-12-31', '2027-01-15']);
 console.log('Calendarios de gastos y prorrateo verificados.');

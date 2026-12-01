@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../services/api';
+import { displayLocale } from '../i18n';
 
 export type CalendarioPago = {
   dias: number[];
@@ -18,8 +19,9 @@ export function calendarioInicial(frecuencia: string, dia = 1, diaSemana = 1, me
   return { dias, mesPago, inicioSemana: 1, inicioAnio: 1, anterior: frecuencia === 'quincenal' };
 }
 
-export function useVistaCalendario(frecuencia: string, calendario: CalendarioPago | null, fecha: string, exacta: boolean) {
-  const solicitud = calendario && fecha ? JSON.stringify({ frecuencia, calendario_pago: calendario, fecha, exacta }) : '';
+export function useVistaCalendario(frecuencia: string, calendario: CalendarioPago | null, fecha: string, exacta: boolean,
+  vigencia?: { inicio?: string; fin?: string | null; calendario_desde?: string | null }) {
+  const solicitud = calendario && fecha ? JSON.stringify({ frecuencia, calendario_pago: calendario, fecha, exacta, ...vigencia }) : '';
   const [resultado, setResultado] = useState<{ solicitud: string; vista?: VistaCalendario; error?: string }>();
   useEffect(() => {
     if (!solicitud) return;
@@ -44,11 +46,11 @@ export function CamposCalendario({ frecuencia, valor, cambiar }: {
   valor: CalendarioPago;
   cambiar: (valor: CalendarioPago) => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const dias = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.language, {
+  const { t } = useTranslation();
+  const dias = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(displayLocale(), {
     weekday: 'long', timeZone: 'UTC',
   }).format(new Date(Date.UTC(2026, 0, 4 + i))));
-  const meses = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(i18n.language, {
+  const meses = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(displayLocale(), {
     month: 'long', timeZone: 'UTC',
   }).format(new Date(Date.UTC(2026, i, 1))));
   const opcionesMes = meses.map((nombre, i) => ({ nombre, valor: i + 1 }));

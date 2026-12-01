@@ -70,6 +70,7 @@ export interface GastoProcesadoPeriodo extends GastoRaw {
 
 export interface PlantillaRecurrenteRaw {
   calendario_pago?: unknown;
+  calendario_desde?: string | null;
   id: string;
   nombre: string;
   monto_estimado: number | string;
@@ -715,7 +716,7 @@ export function calcularGastosPeriodoConProrrateo(
     if (calendarioValido(frec, plantilla.calendario_pago)) {
       const pagos = gastosVentana.filter(g => g.plantilla_id === plantilla.id);
       const periodos = coberturasEnRango(frec, plantilla.calendario_pago, startStr, endStr,
-        plantilla.fecha_inicio, plantilla.fecha_fin);
+        plantilla.fecha_inicio, plantilla.fecha_fin, plantilla.calendario_desde);
       for (const { desde, hasta, pagosDesde, pagosHasta } of periodos) {
         const pagado = pagos.some(pago => pago.periodo_desde && pago.periodo_hasta
           ? pago.periodo_desde <= hasta && pago.periodo_hasta >= desde

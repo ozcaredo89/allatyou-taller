@@ -29,7 +29,7 @@ Rutas en `backend/src/routes/<x>.routes.ts`, lógica en `backend/src/controllers
 | Diagnóstico | `ingresos` (`PUT /:id`), `upload` | `pages/Diagnostico`, `components/NotaPorVoz` | — |
 | Cotización y salida | `ingresos`, `gastos` | `pages/Checkout` | — |
 | Seguimiento y reportes | `ingresos` (`/reportes/*`, `/:id/seguimiento`) | `pages/Reportes`, `components/Reporte*`, `ModalSeguimientoIngreso` | `reportes-operativos-y-seguimiento.md` |
-| Gastos | `gastos`, `utils/gastosProrrateo` | `pages/Gastos`, `components/ModalVincular*` | — |
+| Gastos | `gastos`, `utils/gastosCalendario`, `utils/gastosProrrateo` | `pages/Gastos`, `components/CalendarioGasto`, `components/ModalVincular*` | [Gastos recurrentes](docs/specs/gastos-recurrentes.md) |
 | Inventario | `inventario`, `services/ventasMostrador`, `ingresos.updateIngreso` | `pages/Inventario`, `pages/Checkout` | `inventario.md` |
 | Sincronización con Renting | `ingresos`, `services/allatyouSync.service` | `components/RentingSyncModal` | `sincronizacion-gastos-renting.md` |
 | CRM (retención y reseñas) | `crm` | `pages/CRM`, `utils/whatsapp` | `crm-resenas-mejoras.md` |
