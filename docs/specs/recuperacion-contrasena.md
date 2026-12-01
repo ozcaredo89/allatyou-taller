@@ -8,7 +8,7 @@
 - Datos: `taller_empresas_correos` (usuarios por taller; `password_hash`, `is_verified`, `otp_code`, `reset_password_token`, `reset_password_expires_at`), `taller_dispositivos_autorizados`; migración `backend/migrations/20261104_add_password_reset_fields.sql`
 
 ## Contratos (bajo `/api/auth`)
-- Públicos: `POST /request-otp`, `POST /verify-otp`, `POST /login-password`, `POST /registro`.
+- Públicos: `POST /request-otp`, `POST /verify-otp`, `POST /login-password`, `POST /registro`. El OTP de ingreso exige correo individual y se envía desde el botón de login.
 - `POST /forgot-password` (público) — `{ empresa_id, email }` → envía un código de 6 dígitos por correo. 403 usuario sin aprobar, 404 correo no registrado en ese taller.
 - `POST /reset-password` (público) — `{ empresa_id, email, code, new_password }` → `{ success, token, empresa }` (deja la sesión iniciada). 400 código inválido, vencido o contraseña de menos de 6 caracteres.
 - Con sesión: `GET /empresas`, `PATCH /empresas/:id/config`, `GET|POST /equipo`, `PATCH /equipo/:id/aprobar`, `GET /dispositivos`, `DELETE /dispositivos/:id`, `POST /logout`.

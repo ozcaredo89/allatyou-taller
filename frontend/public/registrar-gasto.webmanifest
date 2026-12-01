@@ -1,0 +1,14 @@
+{
+  "id": "/registrar-gasto",
+  "name": "Registrar gasto",
+  "short_name": "Registrar gasto",
+  "start_url": "/registrar-gasto",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "/gasto-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/gasto-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -13,7 +13,7 @@ import {
   justificarRepuesto,
   pulirNotaVoz,
 } from '../controllers/ai.controller';
-import { requireAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 import { turnstileGuard } from '../middlewares/turnstile.middleware';
 import { distributedRateLimiter } from '../middlewares/distributedRateLimiter.middleware';
 import { tenantGuard } from '../middlewares/tenantGuard.middleware';
@@ -53,8 +53,8 @@ router.post(
 router.post('/public/lead', distributedRateLimiter, registrarLeadPublico);
 
 // ─── Rutas de Administración del Módulo IA (requiere JWT) ────────────────────
-router.get('/admin/config', requireAuth, getConfigAI);
-router.put('/admin/config', requireAuth, updateConfigAI);
+router.get('/admin/config', requireAuth, requireRole('admin'), getConfigAI);
+router.put('/admin/config', requireAuth, requireRole('admin'), updateConfigAI);
 router.get('/admin/leads', requireAuth, getLeadsIA);
 router.put('/admin/leads/:id', requireAuth, updateEstadoLead);
 router.get('/admin/usage', requireAuth, getUsageIA);

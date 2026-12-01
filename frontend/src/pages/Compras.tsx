@@ -1,3 +1,4 @@
+import InstallExpenseApp from '../components/InstallExpenseApp';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExpenseFields, ExpenseReceipt, type ExpenseDraft } from '../components/ExpenseFields';
@@ -33,7 +34,7 @@ export default function Compras() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([api.get<Category[]>('/gastos/categorias'), api.get<{ gastos: Expense[] }>('/gastos')])
+    Promise.all([api.get<Category[]>('/gastos/categorias'), api.get<{ gastos: Expense[] }>('/gastos', { params: { mios: true } })])
       .then(([categoryResult, expenseResult]) => {
         if (!active) return;
         setCategories(categoryResult.data);
@@ -126,6 +127,7 @@ export default function Compras() {
 
   return <section className="mx-auto max-w-lg space-y-6">
     <h1 className="text-2xl font-bold">{t('compras.title')}</h1>
+    <InstallExpenseApp />
     {message && <p role={message === 'error' ? 'alert' : 'status'}>{t('compras.' + message)}</p>}
     <form onSubmit={save} className="space-y-4 rounded-xl border bg-white p-4">
       <ExpenseFields value={draft} change={fields => setDraft(current => ({ ...current, ...fields }))} categories={categories} order={orderFields} />

@@ -1,4 +1,16 @@
 {
+  "perfiles": {
+    "sendCode": "Send me a code",
+    "otpNotice": "Enter the six-digit code we sent to your email.",
+    "admin": "Administrator",
+    "tecnico": "Technician",
+    "recordExpense": "Record expense",
+    "denied": "Access denied",
+    "copy": "Copy purchasing link",
+    "copied": "Link copied.",
+    "install": "Install app",
+    "ios": "In Safari, tap Share, then Add to Home Screen."
+  },
   "compras": {
     "role": "Profile",
     "member": "Member",
@@ -604,7 +616,7 @@
   "login": {
     "email": "Email",
     "password": "Password",
-    "btn_ingresar": "Login with Password",
+    "btn_ingresar": "Sign in",
     "btn_usar_codigo": "Back to one-time code",
     "btn_usar_password": "Or login with password",
     "leyenda_otp": "For added security, we have sent an access code to your administrative email. You can also use your password if you have set one up.",

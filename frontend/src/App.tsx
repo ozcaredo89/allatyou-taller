@@ -1,3 +1,4 @@
+import { roleFromToken } from './utils/userRole';
 import Compras from './pages/Compras';
 import BandejaAsesor from './pages/BandejaAsesor';
 import PublicAIChatbot from './components/PublicAIChatbot';
@@ -33,7 +34,7 @@ import { AIChatDrawer } from './components/AIChatDrawer';
 // ─── Profile Dropdown ──────────────────────────────────────────────────────────
 const ProfileMenu = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { empresaNombre, email, logout } = useAuth();
+  const { empresaNombre, email, logout, token } = useAuth();
   const { t, i18n } = useTranslation();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -108,7 +109,7 @@ const ProfileMenu = () => {
               <span>{t('asesor.title')}</span>
             </Link>
             {/* Dispositivos Vinculados */}
-            <Link
+            {roleFromToken(token) === 'admin' && <Link
               to={`/${slug}/configuracion`}
               className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
                 isConfigActive
@@ -119,7 +120,7 @@ const ProfileMenu = () => {
               <ShieldCheck size={16} className="shrink-0" />
               <span>{t('navbar.configuracion', 'Dispositivos Vinculados')}</span>
               {isConfigActive && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-indigo-400" />}
-            </Link>
+            </Link>}
 
             {/* Feedback */}
             {isAnalyticsEnabled() && (
@@ -177,7 +178,7 @@ const ProfileMenu = () => {
 const Navbar = () => {
   const location = useLocation();
   const { slug } = useParams<{ slug: string }>();
-  const { empresaNombre } = useAuth();
+  const { empresaNombre, token } = useAuth();
   const { t } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -260,7 +261,10 @@ const Navbar = () => {
     },
   ];
 
-  const activeItem = navItems.find(item => item.active);
+  const visibleItems = roleFromToken(token) === 'admin'
+    ? [...navItems, { to: `/${slug}/compras`, label: t('perfiles.recordExpense'), icon: Receipt, active: location.pathname.endsWith('/compras') }]
+    : navItems.filter(item => !item.to.endsWith('/equipo'));
+  const activeItem = visibleItems.find(item => item.active);
 
   return (
     <>
@@ -296,7 +300,7 @@ const Navbar = () => {
 
             {/* Links en escritorio (lg+) */}
             <div className="hidden lg:flex gap-1.5 items-center flex-1 justify-start px-2">
-              {navItems.map(item => {
+              {visibleItems.map(item => {
                 const Icon = item.icon;
                 const activeClasses = item.activeClass ?? 'bg-indigo-600 text-white shadow-md';
                 return (
@@ -354,7 +358,7 @@ const Navbar = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-              {navItems.map(item => {
+              {visibleItems.map(item => {
                 const Icon = item.icon;
                 const activeClasses = item.activeClass ?? 'bg-indigo-600 text-white shadow-md';
                 return (
@@ -384,13 +388,6 @@ const Navbar = () => {
   );
 };
 
-function isPurchaserToken(token: string) {
-  try {
-    const encoded = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(encoded)).rol === 'compras';
-  } catch { return false; }
-}
-
 const ProtectedLayout = () => {
   const { regionalReady } = useRegional();
   const { slug } = useParams<{ slug: string }>();
@@ -416,7 +413,11 @@ const ProtectedLayout = () => {
     return <Navigate to={`/login`} replace />;
   }
 
-  if (isPurchaserToken(token)) {
+  const role = roleFromToken(token);
+  if (role === 'tecnico' && ['equipo', 'configuracion', 'compras'].includes(location.pathname.split('/')[2])) {
+    return <p role="alert">{appI18n.t('perfiles.denied')}</p>;
+  }
+  if (role === 'compras') {
     if (location.pathname !== '/' + slug + '/compras') return <Navigate to={'/' + slug + '/compras'} replace />;
     return <div className="min-h-screen bg-slate-50 px-4 py-4">
       <div className="mx-auto mb-4 flex max-w-lg justify-end">
@@ -452,6 +453,19 @@ const ProtectedLayout = () => {
   );
 };
 
+function ExpenseEntry() {
+  const { token, empresaSlug } = useAuth();
+  const { t } = useTranslation();
+  if (token && roleFromToken(token) === 'tecnico') return <p role="alert">{t('perfiles.denied')}</p>;
+  if (token && empresaSlug) return <Navigate to={`/${empresaSlug}/compras`} replace />;
+  const params = new URLSearchParams({ modo: 'compras' });
+  try {
+    const lastSlug = localStorage.getItem('taller_last_slug');
+    if (lastSlug) params.set('taller', lastSlug);
+  } catch { /* Storage can be disabled. */ }
+  return <Navigate to={'/login?' + params} replace />;
+}
+
 function PublicChatLanding() {
   const { slug } = useParams<{ slug: string }>();
   if (!slug) return null;
@@ -472,6 +486,7 @@ function App() {
         <Routes>
           {/* Global entry point */}
           <Route path="/" element={<Navigate to="/login" replace />} />
+          <Route path="/registrar-gasto" element={<ExpenseEntry />} />
           <Route path="/login" element={<Login />} />
           <Route path="/seguimiento/visita" element={<SeguimientoCliente />} />
           <Route path="/registro" element={<Registro />} />

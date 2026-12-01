@@ -1,6 +1,7 @@
 import appI18n, { preferredLanguage } from '../i18n';
 import { type Regional, RegionalContext, regionalDefaults, parseRegional } from '../utils/regional';
 import React, { createContext, useState, useEffect, useContext } from 'react';
+import { roleFromToken } from '../utils/userRole';
 import api from '../services/api';
 import { identifyTaller, resetAnalytics } from '../utils/analytics';
 
@@ -15,7 +16,7 @@ interface AuthState {
 
 interface AuthContextType extends AuthState {
   login: (token: string, empresaId: string, slug: string, nombre: string, email: string) => void;
-  loginWithPassword: (empresaId: string, email: string, password: string, rememberMe?: boolean) => Promise<{ slug: string }>;
+  loginWithPassword: (empresaId: string, email: string, password: string, rememberMe?: boolean) => Promise<{ slug: string; rol: string }>;
   logout: () => void;
   setEmpresaInfo: (nombre: string, slug: string) => void;
   sessionExpired: boolean;
@@ -67,6 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (auth.token) {
       localStorage.setItem('taller_auth', JSON.stringify(auth));
+      if (auth.empresaSlug) localStorage.setItem('taller_last_slug', auth.empresaSlug);
     } else {
       localStorage.removeItem('taller_auth');
     }
@@ -108,12 +110,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearSessionExpired = () => setSessionExpired(false);
 
-  const loginWithPassword = async (empresaId: string, email: string, password: string, rememberMe?: boolean): Promise<{ slug: string }> => {
+  const loginWithPassword = async (empresaId: string, email: string, password: string, rememberMe?: boolean): Promise<{ slug: string; rol: string }> => {
     const { data } = await api.post('/auth/login-password', { empresa_id: empresaId, email, password, rememberMe: !!rememberMe });
     if (data.token) {
       login(data.token, data.empresa.id, data.empresa.slug, data.empresa.nombre, email);
     }
-    return { slug: data.empresa.slug };
+    return { slug: data.empresa.slug, rol: roleFromToken(data.token) };
   };
 
   return (

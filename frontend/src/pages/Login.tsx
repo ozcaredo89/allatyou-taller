@@ -1,6 +1,6 @@
 import appI18n, { localizedApiError } from '../i18n';
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import api from '../services/api';
@@ -24,6 +24,8 @@ const saveLastEmpresaId = (id: string) => {
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const comprasMode = search.get('modo') === 'compras';
   const { login, loginWithPassword, sessionExpired, clearSessionExpired } = useAuth();
   const { t } = useTranslation();
 
@@ -70,6 +72,8 @@ const Login: React.FC = () => {
       const { data } = await api.get('/auth/empresas');
       const sorted = [...(data as EmpresaItem[])].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
       setEmpresas(sorted);
+      const requested = sorted.find(workshop => workshop.slug === search.get('taller'));
+      if (requested) { setPickedEmpresaId(requested.id); handleSelectEmpresa(requested); return; }
       const lastId = getLastEmpresaId();
       if (lastId && sorted.some(e => e.id === lastId)) setPickedEmpresaId(lastId);
     } catch (err: any) {
@@ -79,33 +83,24 @@ const Login: React.FC = () => {
     }
   };
 
-  const handleSelectEmpresa = async (empresa: EmpresaItem) => {
+  const handleSelectEmpresa = (empresa: EmpresaItem) => {
     setSelectedEmpresa(empresa);
     setStep(2);
-    setLoginMode('otp');
+    setLoginMode('password');
     setError('');
     setEmail('');
     setPassword('');
     setOtp('');
     setResetSuccess('');
-    // Disparar OTP automáticamente al seleccionar empresa
-    setLoading(true);
-    try {
-      await api.post('/auth/request-otp', { empresa_id: empresa.id });
-    } catch (err: any) {
-      setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.could_not_request_the_code")));
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleSwitchToOtp = async () => {
-    if (!selectedEmpresa) return;
+    if (!selectedEmpresa || !email.trim() || comprasMode) return;
     setLoading(true);
     setError('');
     setResetSuccess('');
     try {
-      await api.post('/auth/request-otp', { empresa_id: selectedEmpresa.id });
+      await api.post('/auth/request-otp', { empresa_id: selectedEmpresa.id, email: email.trim() });
       setLoginMode('otp');
     } catch (err: any) {
       setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.could_not_request_the_code")));
@@ -197,7 +192,7 @@ const Login: React.FC = () => {
       const result = await loginWithPassword(selectedEmpresa.id, email, password, rememberMe);
       if (sessionExpired) clearSessionExpired();
       saveLastEmpresaId(selectedEmpresa.id);
-      navigate(`/${result.slug}`);
+      navigate(`/${result.slug}${result.rol === 'compras' ? '/compras' : ''}`);
     } catch (err: any) {
       setError(localizedApiError(err.response?.data?.error, appI18n.t("ui.Login.invalid_credentials")));
     } finally {
@@ -207,20 +202,21 @@ const Login: React.FC = () => {
 
   const submitOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (otp.length !== 4 || !selectedEmpresa) return;
+    if (otp.length !== 6 || !selectedEmpresa) return;
     setLoading(true);
     setError('');
     try {
       const { data } = await api.post('/auth/verify-otp', {
         empresa_id: selectedEmpresa.id,
         otp,
+        email: email.trim(),
         rememberMe
       });
 
       if (data.token) {
         if (sessionExpired) clearSessionExpired();
         saveLastEmpresaId(selectedEmpresa.id);
-        login(data.token, data.empresa.id, data.empresa.slug, data.empresa.nombre, 'kiosco@taller');
+        login(data.token, data.empresa.id, data.empresa.slug, data.empresa.nombre, email.trim());
         navigate(`/${data.empresa.slug}`);
       }
     } catch (err: any) {
@@ -242,7 +238,7 @@ const Login: React.FC = () => {
     setResetStep(1);
     setResetSuccess('');
     setStep(1);
-    setLoginMode('otp');
+    setLoginMode('password');
     setError('');
   };
 
@@ -350,14 +346,14 @@ const Login: React.FC = () => {
               {/* === OTP MODE (Primary) === */}
               {loginMode === 'otp' && (
                 <form onSubmit={submitOtp} className="space-y-5">
-                  <p className="text-sm text-slate-500 text-center px-4 leading-relaxed mb-4">{t('login.leyenda_otp')}</p>
+                  <p className="text-sm text-slate-500 text-center px-4 leading-relaxed mb-4">{t('perfiles.otpNotice')}</p>
 
                   <div>
                     <input
                       type="text"
                       required
-                      maxLength={4}
-                      placeholder="0000"
+                      maxLength={6}
+                      placeholder="000000"
                       className="block w-full px-4 py-4 text-center tracking-[1em] text-3xl bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 font-bold transition-shadow"
                       value={otp}
                       onChange={e => setOtp(e.target.value.replace(/\D/g, ''))}
@@ -384,7 +380,7 @@ const Login: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={loading || otp.length < 4}
+                    disabled={loading || otp.length < 6}
                     className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-2 transition disabled:opacity-50"
                   >
                     {loading ? <Loader2 className="animate-spin" size={20} /> : appI18n.t('ui.Login.authorize_access')}
@@ -476,6 +472,7 @@ const Login: React.FC = () => {
                     {t('login.btn_ingresar')}
                   </button>
 
+                  {!comprasMode && <>
                   <div className="relative my-4">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200"></div></div>
                     <div className="relative flex justify-center text-xs"><span className="px-2 bg-white text-slate-400">{appI18n.t("ui.Login.or")}</span></div>
@@ -484,12 +481,13 @@ const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleSwitchToOtp}
-                    disabled={loading}
+                    disabled={loading || !email.trim()}
                     className="w-full border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium py-3 px-4 rounded-xl flex items-center justify-center gap-2 transition text-sm disabled:opacity-50"
                   >
                     <KeyRound size={16} />
-                    {t('login.btn_usar_codigo')}
+                    {t('perfiles.sendCode')}
                   </button>
+                  </>}
                 </form>
               )}
 

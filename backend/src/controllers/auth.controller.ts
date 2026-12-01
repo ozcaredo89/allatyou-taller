@@ -1,3 +1,4 @@
+import { createHmac, randomInt } from 'node:crypto';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
@@ -195,63 +196,31 @@ export const updateEmpresaConfig = async (req: Request, res: Response): Promise<
   }
 };
 
+function digestLoginOtp(empresa: string, email: string, otp: string) {
+  return createHmac('sha256', JWT_SECRET).update(JSON.stringify([empresa, email, otp])).digest('hex');
+}
+
 export const requestOtp = async (req: Request, res: Response): Promise<void> => {
+  const { empresa_id, email } = req.body ?? {};
+  if (typeof empresa_id !== 'string' || typeof email !== 'string' || !email.trim()) { res.sendStatus(400); return; }
   try {
-    const { empresa_id } = req.body;
-    // 1. Obtener la empresa
-    const { data: empresa, error: empresaError } = await supabase
-      .from('taller_empresas')
-      .select('id, nombre, slug')
-      .eq('id', empresa_id)
-      .single();
-
-    if (empresaError || !empresa) {
-      res.status(404).json({ error: 'Empresa no encontrada.' });
-      return;
-    }
-
-    // 2. Obtener SOLO los correos verificados de la empresa (no los pendientes de aprobación)
-    const { data: correosRecords } = await supabase
-      .from('taller_empresas_correos')
-      .select('email')
-      .eq('empresa_id', empresa_id)
-      .eq('is_verified', true)
-      .eq('rol', 'miembro');
-
-    if (!correosRecords || correosRecords.length === 0) {
-      res.status(404).json({ error: 'Esta empresa no tiene correos configurados.' });
-      return;
-    }
-
-    const emailsToNotify = correosRecords.map(r => r.email);
-
-    // 3. Generar OTP de 4 dígitos compartido
-    const otp = Math.floor(1000 + Math.random() * 9000).toString();
-
-    // 4. Actualizar el OTP SOLO para los correos verificados
-    await supabase
-      .from('taller_empresas_correos')
-      .update({ otp_code: otp })
-      .eq('empresa_id', empresa_id)
-      .eq('is_verified', true)
-      .eq('rol', 'miembro');
-
-    // 5. Enviar el OTP solo a correos verificados
-    await sendEmail({
-      to: emailsToNotify,
-      subject: `Acceso TallerPro - ${empresa.nombre}`,
-      text: `Hola equipo,\n\nEl código de verificación de 4 dígitos para acceder al tablero de ${empresa.nombre} es: ${otp}\n\nEscríbelo en la pantalla de ingreso para continuar.`
-    });
-
-    res.json({ success: true, message: 'OTP enviado a todos los administradores' });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
-  }
+    const otp = String(randomInt(100000, 1000000));
+    const normalizedEmail = email.trim().toLowerCase();
+    const { data, error } = await supabase.from('taller_empresas_correos')
+      .update({ login_otp: digestLoginOtp(empresa_id, normalizedEmail, otp), login_otp_expira_en: new Date(Date.now() + 600000).toISOString() })
+      .eq('empresa_id', empresa_id).eq('email', normalizedEmail)
+      .in('rol', ['admin', 'tecnico']).eq('is_verified', true).select('email').maybeSingle();
+    if (error) throw error;
+    if (data) await sendEmail({ to: data.email, subject: 'Código de acceso AllAtYou', text: 'Tu código de acceso es ' + otp + '. Vence en 10 minutos.' });
+    res.json({ success: true });
+  } catch { res.sendStatus(503); }
 };
 
 export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { empresa_id, otp, rememberMe } = req.body;
+    const { empresa_id, otp, rememberMe, email } = req.body;
+    if (typeof empresa_id !== 'string' || typeof email !== 'string' || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) { res.sendStatus(401); return; }
+    const normalizedEmail = email.trim().toLowerCase();
     // 1. Obtener la empresa por id
     const { data: empresa, error: empresaError } = await supabase
       .from('taller_empresas')
@@ -267,12 +236,10 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
     // 2. Validar OTP en BD (solo entre correos verificados para evitar bypass de aprobación)
     const { data: validRecords, error } = await supabase
       .from('taller_empresas_correos')
-      .select('id, email')
-      .eq('empresa_id', empresa_id)
-      .eq('otp_code', otp)
-      .eq('is_verified', true)
-      .eq('rol', 'miembro')
-      .limit(1);
+      .update({ login_otp: null, login_otp_expira_en: null })
+      .eq('empresa_id', empresa_id).eq('email', normalizedEmail)
+      .eq('login_otp', digestLoginOtp(empresa_id, normalizedEmail, otp)).gt('login_otp_expira_en', new Date().toISOString())
+      .eq('is_verified', true).in('rol', ['admin', 'tecnico']).select('id, email, rol');
 
     if (error || !validRecords || validRecords.length === 0) {
       res.status(401).json({ error: 'Código inválido.' });
@@ -281,7 +248,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
 
     const validRecord = validRecords[0];
 
-    // CRÍTICO: NO se actualiza ni se limpia el otp_code para permitir múltiples sesiones simultáneas.
+
 
     let device_id: string | undefined;
 
@@ -311,7 +278,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
         // En desarrollo podemos incluir el error en el response para visibilidad
         res.json({
           success: true,
-          token: jwt.sign({ empresa_id: empresa.id, email: validRecord.email, user_id: validRecord.id }, JWT_SECRET, { expiresIn: '24h' }),
+          token: jwt.sign({ empresa_id: empresa.id, email: validRecord.email, user_id: validRecord.id, rol: validRecord.rol }, JWT_SECRET, { expiresIn: '24h' }),
           empresa: { id: empresa.id, nombre: empresa.nombre, slug: empresa.slug },
           device_warning: `No se pudo registrar el dispositivo: ${deviceError.message || JSON.stringify(deviceError)}`
         });
@@ -320,7 +287,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
     }
 
     // 3. Crear JWT (Inyectando un email representativo del que validó el código)
-    const jwtPayload: any = { empresa_id: empresa.id, email: validRecord.email, user_id: validRecord.id };
+    const jwtPayload: any = { empresa_id: empresa.id, email: validRecord.email, user_id: validRecord.id, rol: validRecord.rol };
     if (device_id) jwtPayload.device_id = device_id;
 
     const token = jwt.sign(jwtPayload, JWT_SECRET, { expiresIn: '24h' });
@@ -459,14 +426,14 @@ export const getEquipo = async (req: Request, res: Response): Promise<void> => {
 
 export const crearMiembroEquipo = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { email, password, rol = 'miembro' } = req.body;
+    const { email, password, rol = 'admin' } = req.body;
 
     if (!email || !password) {
       res.status(400).json({ error: 'Correo y contraseña son requeridos.' });
       return;
     }
 
-    if (rol !== 'miembro' && rol !== 'compras') { res.sendStatus(400); return; }
+    if (!['admin', 'tecnico', 'compras'].includes(rol)) { res.sendStatus(400); return; }
 
     const emailNorm = email.toLowerCase().trim();
 
@@ -505,7 +472,7 @@ export const crearMiembroEquipo = async (req: Request, res: Response): Promise<v
       .select('email')
       .eq('empresa_id', req.empresa_id)
       .eq('is_verified', true)
-      .eq('rol', 'miembro');
+      .eq('rol', 'admin');
 
     if (admins && admins.length > 0) {
       const adminEmails = admins.map(a => a.email);
@@ -827,4 +794,15 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }
+};
+export const cambiarRolMiembro = async (req: Request, res: Response): Promise<void> => {
+  const { rol } = req.body ?? {};
+  if (!['admin', 'tecnico', 'compras'].includes(rol)) { res.sendStatus(400); return; }
+  if (req.params.id === req.user?.id && rol !== 'admin') { res.sendStatus(409); return; }
+  const { data, error } = await supabase.from('taller_empresas_correos')
+    .update({ rol, login_otp: null, login_otp_expira_en: null }).eq('empresa_id', req.empresa_id)
+    .eq('id', req.params.id).select('id, email, rol, is_verified').maybeSingle();
+  if (error) { res.sendStatus(503); return; }
+  if (!data) { res.sendStatus(404); return; }
+  res.json(data);
 };
