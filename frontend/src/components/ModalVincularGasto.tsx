@@ -1,3 +1,5 @@
+import { CuentaOperacion, useOpcionesCaja } from './CajaComun';
+import { useRegional } from '../utils/regional';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +36,9 @@ export const ModalVincularGasto: React.FC<Props> = ({
   initialTab = 'nuevo',
 }) => {
   const { t } = useTranslation();
+  const { regional } = useRegional();
+  const caja = useOpcionesCaja(isOpen);
+  const [cuenta, setCuenta] = useState<string | undefined>();
   const [tab, setTab] = useState<'nuevo' | 'existente'>(initialTab);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -41,7 +46,7 @@ export const ModalVincularGasto: React.FC<Props> = ({
   // ── Formulario nuevo gasto ──
   const [categorias, setCategorias] = useState<any[]>([]);
   const [form, setForm] = useState({
-    fecha: bogotaToday(),
+    fecha: bogotaToday(undefined, regional.timezone),
     categoria_id: '',
     descripcion: itemDescripcion ? `Compra ${itemDescripcion}` : '',
     monto: '',
@@ -62,10 +67,11 @@ export const ModalVincularGasto: React.FC<Props> = ({
   useEffect(() => {
     if (isOpen) {
       setTab(initialTab);
+      setCuenta(undefined);
       setError('');
       setSoloRepuestos(true);
       setForm({
-        fecha: bogotaToday(),
+        fecha: bogotaToday(undefined, regional.timezone),
         categoria_id: '',
         descripcion: itemDescripcion ? `Compra ${itemDescripcion}` : '',
         monto: '',
@@ -132,7 +138,7 @@ export const ModalVincularGasto: React.FC<Props> = ({
   const handleClose = () => {
     setError('');
     setForm({
-      fecha: bogotaToday(),
+      fecha: bogotaToday(undefined, regional.timezone),
       categoria_id: '',
       descripcion: '',
       monto: '',
@@ -160,13 +166,14 @@ export const ModalVincularGasto: React.FC<Props> = ({
       setError('');
       await api.post('/gastos', {
         ...form,
+        cuenta_id: (cuenta ?? caja.habitual) || null,
         monto,
         tipo: 'unico',
         ingreso_id: ingresoId,
         item_id: itemId || null,
       });
       setForm({
-        fecha: bogotaToday(),
+        fecha: bogotaToday(undefined, regional.timezone),
         categoria_id: '',
         descripcion: '',
         monto: '',
@@ -262,12 +269,14 @@ export const ModalVincularGasto: React.FC<Props> = ({
               <p className="text-xs text-slate-500 bg-blue-50 border border-blue-100 rounded-xl p-3">
                 {t('gastos.nota_costo_venta')}
               </p>
+              <CuentaOperacion caja={caja} fecha={form.fecha} value={cuenta} onChange={setCuenta} />
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_fecha')} *</label>
                   <input
                     type="date"
+                    max={caja.datos?.caja_desde ? caja.datos.hoy : undefined}
                     value={form.fecha}
                     onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))}
                     className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"

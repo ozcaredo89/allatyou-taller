@@ -18,17 +18,18 @@ interface Props {
   descriptionRef?: Ref<HTMLInputElement>;
   amountText?: (value: string) => string;
   order?: ReactNode;
+  maxDate?: string;
 }
 
 const input = 'w-full border border-slate-200 rounded-lg px-3 py-2 text-sm';
 const label = 'block text-xs font-bold text-slate-500 mb-1';
 
-export function ExpenseFields({ value, change, categories, descriptionRef, amountText, order }: Props) {
+export function ExpenseFields({ value, change, categories, descriptionRef, amountText, order, maxDate }: Props) {
   const { t } = useTranslation();
   return <>
     <div className="grid grid-cols-2 gap-3">
       <label className={label}>{t('gastos.label_fecha')} *
-        <input type="date" required value={value.fecha} onChange={e => change({ fecha: e.target.value })} className={input} />
+        <input type="date" max={maxDate} required value={value.fecha} onChange={e => change({ fecha: e.target.value })} className={input} />
       </label>
       <label className={label}>{t('gastos.label_categoria')}
         <select value={value.categoria_id} onChange={e => change({ categoria_id: e.target.value })} className={input}>

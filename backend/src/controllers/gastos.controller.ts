@@ -303,6 +303,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .select('monto', { count: 'exact' })
       .eq('empresa_id', req.empresa_id);
 
+    if (typeof req.query.gasto_id === 'string') baseQuery = baseQuery.eq('id', req.query.gasto_id);
     if (comprador) baseQuery = baseQuery.eq('registrado_por', comprador);
 
     if (desde) baseQuery = baseQuery.gte('fecha', desde as string);
@@ -321,7 +322,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .from('taller_gastos')
       .select(`
         id, fecha, descripcion, monto, proveedor, comprobante_url,
-        tipo, notas, created_at, ingreso_id, item_id, periodo_desde, periodo_hasta, placa_referencia,
+        tipo, notas, created_at, ingreso_id, item_id, cuenta_id, periodo_desde, periodo_hasta, placa_referencia,
         taller_categorias_gastos(id, nombre, color, icono),
         taller_gastos_recurrentes(id, nombre),
         taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
@@ -331,6 +332,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .order('created_at', { ascending: false })
       .range(offset, offset + parseInt(limit as string) - 1);
 
+    if (typeof req.query.gasto_id === 'string') query = query.eq('id', req.query.gasto_id);
     if (comprador) query = query.eq('registrado_por', comprador);
 
     if (desde) query = query.gte('fecha', desde as string);
@@ -583,6 +585,8 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
     const fila = {
       empresa_id: req.empresa_id,
       fecha: fechaEfectiva,
+      cuenta_id: req.body.cuenta_id || null,
+      caja_creado_por: req.user_email,
       categoria_id: categoria_id || null,
       descripcion: descripcion.trim(),
       monto: montoNum,
@@ -637,6 +641,9 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
 
     res.status(201).json(data);
   } catch (error: any) {
+    const cajaError = error.message?.startsWith('caja_') ? error.message :
+      error.message?.startsWith('Caja:') || error.code === '23503' && error.message?.includes('cuenta') ? 'caja_datos_invalidos' : null;
+    if (cajaError) { res.status(400).json({ error: cajaError }); return; }
     res.status(500).json({ error: error.message });
   }
 };
@@ -871,6 +878,8 @@ export const createGastosBatch = async (req: Request, res: Response): Promise<vo
       empresa_id: empresaId,
       lote_id,
       lote_orden: i + 1,
+      cuenta_id: (fila as typeof fila & { cuenta_id?: string }).cuenta_id || null,
+      caja_creado_por: req.user_email,
       fecha: fila.fecha || today,
       categoria_id: fila.categoria_id || null,
       descripcion: fila.descripcion.trim(),
@@ -916,6 +925,9 @@ export const createGastosBatch = async (req: Request, res: Response): Promise<vo
 
     res.status(201).json({ gastos: data || [] });
   } catch (error: any) {
+    const cajaError = error.message?.startsWith('caja_') ? error.message :
+      error.message?.startsWith('Caja:') || error.code === '23503' && error.message?.includes('cuenta') ? 'caja_datos_invalidos' : null;
+    if (cajaError) { res.status(400).json({ error: cajaError }); return; }
     res.status(500).json({ error: error.message });
   }
 };
@@ -984,7 +996,7 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
     // Verificar si el gasto corresponde a una liquidación de comisiones de técnicos
     const { data: gastoActual, error: findError } = await supabase
       .from('taller_gastos')
-      .select('id, descripcion, monto, fecha, notas, plantilla_id, vencimiento_programado, periodo_desde, periodo_hasta')
+      .select('id, descripcion, monto, fecha, notas, plantilla_id, vencimiento_programado, periodo_desde, periodo_hasta, cuenta_id')
       .eq('id', id)
       .eq('empresa_id', req.empresa_id)
       .maybeSingle();
@@ -1029,6 +1041,8 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
       updated_at: new Date().toISOString()
     };
 
+    payload.cuenta_id = req.body.cuenta_id === undefined ? gastoActual.cuenta_id : req.body.cuenta_id || null;
+    payload.caja_creado_por = req.user_email;
     if (fecha !== undefined) {
       if (!esFechaValida(fecha)) {
         res.status(400).json({ error: 'La fecha no es válida (use formato YYYY-MM-DD).' });
@@ -1161,6 +1175,9 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
     if (error) throw error;
     res.json(data);
   } catch (error: any) {
+    const cajaError = error.message?.startsWith('caja_') ? error.message :
+      error.message?.startsWith('Caja:') || error.code === '23503' && error.message?.includes('cuenta') ? 'caja_datos_invalidos' : null;
+    if (cajaError) { res.status(400).json({ error: cajaError }); return; }
     res.status(500).json({ error: error.message });
   }
 };

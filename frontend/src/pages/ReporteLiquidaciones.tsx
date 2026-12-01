@@ -1,3 +1,6 @@
+import { bogotaToday } from '../utils/dateUtils';
+import { CuentaOperacion, useOpcionesCaja } from '../components/CajaComun';
+import { useRegional } from '../utils/regional';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import React, { useState, useEffect, useCallback } from 'react';
@@ -43,8 +46,6 @@ const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(displayLocale(), { day: '2-digit', month: 'short', year: 'numeric' });
 
 /** Fecha de hoy en zona America/Bogota como YYYY-MM-DD (evita desfase UTC). */
-const bogotaToday = (): string =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota' }).format(new Date());
 
 function getRangoFechas(rango: RangoRapido, desde: string, hasta: string) {
   const hoy = new Date();
@@ -79,7 +80,10 @@ const ModalLiquidar: React.FC<ModalLiquidarProps> = ({
   onSuccess,
 }) => {
   const { t } = useTranslation();
-  const [fechaPago, setFechaPago] = useState<string>(bogotaToday());
+  const caja = useOpcionesCaja();
+  const { regional } = useRegional();
+  const [cuenta, setCuenta] = useState<string | undefined>();
+  const [fechaPago, setFechaPago] = useState<string>(() => bogotaToday(undefined, regional.timezone));
   const [notas, setNotas] = useState('');
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
@@ -98,16 +102,14 @@ const ModalLiquidar: React.FC<ModalLiquidarProps> = ({
       const { data } = await api.post('/liquidaciones/liquidar', {
         tecnico_id: tecnicoId,
         filas_ids: filasSeleccionadas.map(f => f.id),
-        fecha: fechaPago,
+        fecha: fechaPago, cuenta_id: (cuenta ?? caja.habitual) || null,
         notas: notas.trim() || null,
         lote_id: loteId,
       });
       void data; // el gasto_id se registra en el backend; no necesitamos el valor aquí
       onSuccess();
     } catch (e: unknown) {
-      const msg = e instanceof Error
-        ? e.message
-        : (e as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error ?? (e instanceof Error ? e.message : undefined);
       setError(localizedApiError(msg, t('liquidaciones.error_liquidar')));
     } finally {
       setProcesando(false);
@@ -155,12 +157,14 @@ const ModalLiquidar: React.FC<ModalLiquidarProps> = ({
             </label>
             <input
               type="date"
+              max={caja.datos?.caja_desde ? caja.datos.hoy : undefined}
               value={fechaPago}
               onChange={e => setFechaPago(e.target.value)}
               className="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-violet-500 outline-none"
             />
           </div>
 
+          <CuentaOperacion caja={caja} fecha={fechaPago} value={cuenta} onChange={setCuenta} />
           {/* Notas */}
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-slate-700">

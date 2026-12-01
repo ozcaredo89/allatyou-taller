@@ -166,7 +166,7 @@ export async function listarMovimientos(req: Request, res: Response) {
 
 async function moverStock(req: Request, item: string, tipo: string, datos: object) {
   const { rows: [resultado] } = await seguimientoDb().query(
-    'SELECT to_jsonb(m) AS movimiento FROM public.registrar_movimiento_inventario($1,$2,$3,$4,$5) AS m WHERE m.id IS NOT NULL',
+    'SELECT caja_movimiento_inventario($1,$2,$3,$4,$5) AS movimiento',
     [req.empresa_id, item, tipo, JSON.stringify(datos), req.user_email]
   );
   return resultado?.movimiento ?? null;
@@ -179,7 +179,7 @@ export async function registrarMovimiento(req: Request, res: Response) {
     return;
   }
   const movimiento = await moverStock(req, item_id, tipo, {
-    cantidad, costo_unitario, precio_unitario, registrar_gasto, proveedor, factura_ref, notas, operacion_id,
+    cantidad, costo_unitario, precio_unitario, registrar_gasto, proveedor, factura_ref, notas, operacion_id, cuenta_id: req.body.cuenta_id,
     presentacion: req.body.presentacion, cantidad_presentacion: req.body.cantidad_presentacion,
     costo_presentacion: req.body.costo_presentacion,
     unidad_captura_venta: req.body.unidad_captura_venta,
@@ -198,6 +198,9 @@ export async function anularMovimiento(req: Request, res: Response) {
     [req.empresa_id, req.params.id]
   );
   if (!original) return responderError(res, { code: 'P0002', message: 'Movimiento no encontrado.' });
+  if (original.tipo === 'SALIDA_VENTA' && req.user?.rol !== 'admin') {
+    res.status(403).json({ error: 'caja_anular_venta_admin' }); return;
+  }
   if (original.tipo === 'SALIDA_ORDEN' || original.tipo === 'ANULACION') {
     res.status(400).json({ error: 'Para revertir una salida de orden, modifica, cancela o reabre la orden.' });
     return;

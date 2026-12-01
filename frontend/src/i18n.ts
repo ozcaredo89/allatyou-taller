@@ -57,6 +57,7 @@ export function displayLocale() {
 }
 
 export function localizedApiError(message: unknown, fallback: string) {
+  if (typeof message === 'string' && message.startsWith('caja_')) return i18n.t('ui.Caja.' + message.slice(5), { defaultValue: fallback });
   return i18n.resolvedLanguage === 'es' && typeof message === 'string' && message.trim()
     ? message
     : fallback;
