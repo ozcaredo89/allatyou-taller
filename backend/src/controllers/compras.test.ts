@@ -9,6 +9,10 @@ process.env.SUPABASE_ANON_KEY = 'test';
 process.env.JWT_SECRET = 'fixture-only';
 
 async function run() {
+  assert.equal(comprasCanAccess('GET', '/api/cuentas/opciones'), true);
+  assert.equal(comprasCanAccess('GET', '/api/cuentas/saldos'), false);
+  assert.equal(comprasCanAccess('GET', '/api/cuentas/por-cobrar'), false);
+  assert.equal(comprasCanAccess('GET', '/api/movimientos'), false);
   assert.equal(comprasCanAccess('GET', '/api/gastos/?desde=2026-11-29'), true);
   assert.equal(comprasCanAccess('POST', '/api/gastos'), true);
   assert.equal(comprasCanAccess('PUT', '/api/gastos/expense'), false);
