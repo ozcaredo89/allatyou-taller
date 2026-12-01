@@ -91,7 +91,7 @@ export default function RegistrarPago({ saldo, entrega, cerrar, guardar, vistaGu
         <textarea className={inputCaja} rows={2} value={notas} onChange={e => setNotas(e.target.value)} disabled={ocupado} />
       </label>
       {error && <p role="alert" className="text-sm text-red-700">{t('ui.Caja.' + error)}</p>}
-      <footer className="flex flex-wrap justify-end gap-2">
+      <footer className="sticky -bottom-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-white pt-3 pb-4 sm:-bottom-6">
         {entrega && <button type="button" data-recorrido="pago-pendiente" onClick={() => void enviar(false)} disabled={ocupado} className={saldo > 0 ? secundarioCaja : primarioCaja}>{t(saldo > 0 ? 'ui.Caja.entregar_sin_pago' : 'ui.Caja.entregar')}</button>}
         {saldo > 0 && <button type="submit" disabled={!permitido || ocupado} className={primarioCaja}>{t(ocupado ? 'ui.Caja.guardando' : entrega ? 'ui.Caja.cobrar_entregar' : 'ui.Caja.guardar_abono')}</button>}
       </footer>

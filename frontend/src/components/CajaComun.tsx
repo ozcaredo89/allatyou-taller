@@ -166,7 +166,7 @@ export function DialogoCaja({ titulo, cerrar, ocupado, children, vistaGuia = fal
     element?.showModal();
     return () => element?.close();
   }, []);
-  const panel = 'm-auto max-h-[calc(100dvh-2rem)] w-[min(34rem,calc(100%-2rem))] overflow-y-auto rounded-2xl bg-white p-5 text-slate-900 shadow-2xl sm:p-6';
+  const panel = 'm-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[34rem] overflow-y-auto rounded-2xl bg-white p-5 text-slate-900 shadow-2xl sm:p-6';
   const contenido = <>
     <header className="mb-5 flex items-center justify-between gap-3">
       <h2 id={heading} className="text-lg font-bold">{titulo}</h2>

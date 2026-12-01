@@ -301,7 +301,7 @@ const Navbar = () => {
             </div>
 
             {/* Links en escritorio (lg+) */}
-            <div className="hidden lg:flex gap-1.5 items-center flex-1 justify-start px-2">
+            <div className="hidden lg:flex min-w-0 gap-1.5 items-center flex-1 overflow-x-auto [scrollbar-width:none] justify-start px-2">
               {visibleItems.map(item => {
                 const Icon = item.icon;
                 const activeClasses = item.activeClass ?? 'bg-indigo-600 text-white shadow-md';

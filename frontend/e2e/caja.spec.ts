@@ -59,6 +59,7 @@ for (const idioma of ['es', 'en'] as const) {
         await page.getByRole('button', { name: en ? 'Show guided tour' : 'Ver recorrido guiado' }).click();
         await expect(saltar).toBeVisible();
         await saltar.click();
+        await expect(saltar).not.toBeVisible();
         expect(await page.locator('body').evaluate(el => el.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
       } else if (rol === 'tecnico') {
         await page.goto('/demo/caja');
@@ -70,7 +71,7 @@ for (const idioma of ['es', 'en'] as const) {
         await expect(pago.getByRole('button', { name: opciones[0].nombre })).toHaveAttribute('aria-pressed','true');
         await pago.getByRole('spinbutton', { name: en ? 'Amount' : 'Monto' }).fill('300000');
         await pago.getByRole('button', { name: en ? 'Split payment' : 'Dividir pago' }).click();
-        await pago.getByRole('button', { name: en ? 'Save payment and hand over vehicle' : 'Guardar pago y entregar' }).click();
+        await pago.getByRole('button', { name: en ? 'Save payment and hand over vehicle' : 'Guardar pago y entregar' }).click({ timeout: 8000 });
         await expect.poll(() => guardado?.pagos).toEqual([{ cuenta_id: 'cash', monto: 300000 }, { cuenta_id: 'bank', monto: 500000 }]);
       } else {
         await page.goto('/demo/caja');
