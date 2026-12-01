@@ -1,5 +1,6 @@
 {
   "perfiles": {
+    "lastAdmin": "El taller debe conservar al menos un administrador verificado.",
     "sendCode": "Enviarme un código",
     "otpNotice": "Escribe el código de seis dígitos que enviamos a tu correo.",
     "admin": "Administrador",

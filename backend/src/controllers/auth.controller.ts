@@ -802,6 +802,10 @@ export const cambiarRolMiembro = async (req: Request, res: Response): Promise<vo
   const { data, error } = await supabase.from('taller_empresas_correos')
     .update({ rol, login_otp: null, login_otp_expira_en: null }).eq('empresa_id', req.empresa_id)
     .eq('id', req.params.id).select('id, email, rol, is_verified').maybeSingle();
+  if (error?.code === 'PT409') {
+    res.status(409).json({ code: 'ultimo_admin_verificado' });
+    return;
+  }
   if (error) { res.sendStatus(503); return; }
   if (!data) { res.sendStatus(404); return; }
   res.json(data);

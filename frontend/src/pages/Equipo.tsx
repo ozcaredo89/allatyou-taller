@@ -31,8 +31,12 @@ const Equipo: React.FC = () => {
     catch { setErrorUsuario(t('compras.error')); }
   }
   async function changeRole(id: string, role: NonNullable<Miembro['rol']>) {
+    setErrorUsuario('');
     try { await api.patch('/auth/equipo/' + id + '/rol', { rol: role }); await cargarEquipo(); }
-    catch { setErrorUsuario(t('compras.error')); }
+    catch (error) {
+      const response = (error as { response?: { data?: { code?: string } } }).response;
+      setErrorUsuario(t(response?.data?.code === 'ultimo_admin_verificado' ? 'perfiles.lastAdmin' : 'compras.error'));
+    }
   }
   const [activeTab, setActiveTab] = useState<'usuarios' | 'tecnicos'>('usuarios');
 

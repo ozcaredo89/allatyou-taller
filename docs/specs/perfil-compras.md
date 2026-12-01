@@ -11,6 +11,7 @@
 
 ## 2. Base de datos
 - `backend/migrations/20261201_perfiles_usuario.sql` migra miembro a admin, define admin como default y separa el OTP de login del de recuperación.
+- `backend/migrations/20261201_proteger_ultimo_admin.sql` serializa retiros de admins verificados por taller y devuelve 409 al intentar retirar al último.
 - `registrado_por` e índice único por empresa y clave preservan gastos históricos.
 
 ## 3. Contratos de API

@@ -1,5 +1,6 @@
 {
   "perfiles": {
+    "lastAdmin": "The workshop must keep at least one verified administrator.",
     "sendCode": "Send me a code",
     "otpNotice": "Enter the six-digit code we sent to your email.",
     "admin": "Administrator",
