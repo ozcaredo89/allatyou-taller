@@ -28,7 +28,11 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     
     const needsExpenseOwner = req.query?.mios === 'true' ||
       (req.method === 'POST' && req.originalUrl.split('?')[0].replace(/\/+$/, '') === '/api/gastos' && req.body?.idempotency_key !== undefined);
-    if (decoded.user_id || decoded.rol === 'compras' || needsExpenseOwner) {
+    const partes = req.originalUrl?.split('?')[0].split('/') ?? [];
+    const necesitaPerfilCaja = ['cuentas', 'movimientos', 'recorridos'].includes(partes[2]) ||
+      (partes[2] === 'inventario' && partes[5] === 'anular') ||
+      (partes[2] === 'ingresos' && req.method === 'PUT' && Boolean(req.body?.estado));
+    if (decoded.user_id || decoded.rol === 'compras' || needsExpenseOwner || necesitaPerfilCaja) {
       let membership = supabase.from('taller_empresas_correos').select('id, rol')
         .eq('empresa_id', decoded.empresa_id).eq('email', decoded.email).eq('is_verified', true);
       if (decoded.user_id) membership = membership.eq('id', decoded.user_id);
