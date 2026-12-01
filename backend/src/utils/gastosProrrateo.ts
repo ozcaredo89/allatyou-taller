@@ -1,3 +1,5 @@
+import { calendarioValido, coberturasEnRango } from './gastosCalendario';
+
 /**
  * gastosProrrateo.ts
  * Motor de clasificación y prorrateo de gastos fijos/periódicos (semanales,
@@ -43,6 +45,8 @@ export interface GastoRaw {
   comprobante_url?: string | null;
   tipo?: 'unico' | 'recurrente' | string;
   plantilla_id?: string | null;
+  periodo_desde?: string | null;
+  periodo_hasta?: string | null;
   notas?: string | null;
   created_at?: string;
   ingreso_id?: string | null;
@@ -65,6 +69,7 @@ export interface GastoProcesadoPeriodo extends GastoRaw {
 }
 
 export interface PlantillaRecurrenteRaw {
+  calendario_pago?: unknown;
   id: string;
   nombre: string;
   monto_estimado: number | string;
@@ -418,15 +423,43 @@ export function calcularGastosPeriodoConProrrateo(
     fijosSinRedondearPorDia[dia] = 0;
   }
 
+  const fijosProcesados: GastoProcesadoPeriodo[] = [];
   const directosEnRango: GastoProcesadoPeriodo[] = [];
   const flujosFijosMap: Record<
     string,
     { diasCiclo: number; pagos: GastoRaw[] }
   > = {};
 
+  function registrarCobertura(gasto: GastoRaw, desde: string, hasta: string, esProvision = false) {
+    const diasCiclo = diffDiasStr(desde, hasta) + 1;
+    const diasAsignados = diasRango.filter(dia => dia >= desde && dia <= hasta);
+    if (!diasAsignados.length || diasCiclo <= 0) return;
+    const monto = Number(gasto.monto);
+    const cuota = monto / diasCiclo;
+    for (const dia of diasAsignados) fijosSinRedondearPorDia[dia] += cuota;
+    fijosProcesados.push({
+      ...gasto,
+      fecha: diasAsignados[0],
+      fecha_pago_original: esProvision ? null : gasto.fecha,
+      monto: Math.round(diasAsignados.length * cuota),
+      monto_original: Math.round(monto),
+      es_fijo: true,
+      es_provision: esProvision,
+      es_prorrateado: diasAsignados.length < diasCiclo,
+      dias_prorrateo: diasAsignados.length,
+      dias_ciclo: diasCiclo,
+      cuota_diaria: Math.round(cuota),
+    });
+  }
+
   for (const g of gastosVentana) {
     const montoOriginal = Number(g.monto || 0);
     if (montoOriginal <= 0) continue;
+
+    if (g.periodo_desde && g.periodo_hasta) {
+      registrarCobertura(g, g.periodo_desde, g.periodo_hasta);
+      continue;
+    }
 
     const { esFijo, diasCiclo } = clasificarGastoProrrateo(g);
 
@@ -455,8 +488,7 @@ export function calcularGastosPeriodoConProrrateo(
     flujosFijosMap[claveFlujo].pagos.push(g);
   }
 
-  // Evaluar cada flujo fijo día por día en `diasRango`
-  const fijosProcesados: GastoProcesadoPeriodo[] = [];
+  // Evaluar cada flujo fijo día por día en el rango.
   const clavesFlujos = Object.keys(flujosFijosMap);
 
   for (const claveFlujo of clavesFlujos) {
@@ -679,6 +711,29 @@ export function calcularGastosPeriodoConProrrateo(
     // Verificar si ya existe un pago de esta plantilla o concepto en el período (pagado no se duplica)
     const catPlantilla = unwrapSingle(plantilla.taller_categorias_gastos);
     const catId = plantilla.categoria_id || catPlantilla?.id;
+    const frec = (plantilla.frecuencia || 'mensual').toLowerCase();
+    if (calendarioValido(frec, plantilla.calendario_pago)) {
+      const pagos = gastosVentana.filter(g => g.plantilla_id === plantilla.id);
+      const periodos = coberturasEnRango(frec, plantilla.calendario_pago, startStr, endStr,
+        plantilla.fecha_inicio, plantilla.fecha_fin);
+      for (const { desde, hasta, pagosDesde, pagosHasta } of periodos) {
+        const pagado = pagos.some(pago => pago.periodo_desde && pago.periodo_hasta
+          ? pago.periodo_desde <= hasta && pago.periodo_hasta >= desde
+          : pago.fecha >= pagosDesde && pago.fecha <= pagosHasta);
+        if (pagado) continue;
+        registrarCobertura({
+          id: 'prov-' + plantilla.id + '-' + desde,
+          fecha: desde,
+          descripcion: plantilla.nombre,
+          monto: montoEstimado,
+          tipo: 'recurrente',
+          plantilla_id: plantilla.id,
+          categoria_id: catId || null,
+          taller_categorias_gastos: plantilla.taller_categorias_gastos || null,
+        }, desde, hasta, true);
+      }
+      continue;
+    }
     const yaPagado = fijosProcesados.some(
       (fp) =>
         fp.plantilla_id === plantilla.id ||
@@ -690,7 +745,6 @@ export function calcularGastosPeriodoConProrrateo(
 
     if (yaPagado) continue; // Si ya se pagó en el período, no se aprovisiona
 
-    const frec = (plantilla.frecuencia || 'mensual').toLowerCase();
     const diasCiclo =
       frec === 'semanal'
         ? 7

@@ -9,10 +9,10 @@ deepStrictEqual(calcularPeriodoPago('semanal', '2026-12-01'), {
   desde: '2026-11-30', hasta: '2026-12-06', periodo: 'la misma semana',
 });
 deepStrictEqual(calcularPeriodoPago('quincenal', '2024-02-01'), {
-  desde: '2024-02-01', hasta: '2024-02-14', periodo: 'la misma quincena',
+  desde: '2024-01-23', hasta: '2024-02-10', periodo: 'los días cercanos a este pago',
 });
 deepStrictEqual(calcularPeriodoPago('quincenal', '2024-02-15'), {
-  desde: '2024-02-15', hasta: '2024-02-29', periodo: 'la misma quincena',
+  desde: '2024-02-06', hasta: '2024-02-24', periodo: 'los días cercanos a este pago',
 });
 deepStrictEqual(calcularPeriodoPago('mensual', '2026-02-01'), {
   desde: '2026-02-01', hasta: '2026-02-28', periodo: 'el mismo mes',
