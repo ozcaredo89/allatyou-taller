@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { anularMovimiento, desactivarItem, guardarItem, listarDescuentosPendientes, listarItems, listarMovimientos, manejarErrorInventario, registrarMovimiento, resumirVentasMostradorHoy, resumenAceites, sugerenciaAceite } from '../controllers/inventario.controller';
-import { requireAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
 const router = Router();
 router.use(requireAuth);
 router.get('/aceites/sugerencia', sugerenciaAceite);
 router.get('/aceites/resumen', resumenAceites);
-router.get('/ventas/hoy', resumirVentasMostradorHoy);
+router.get('/ventas/hoy', requireRole('admin'), resumirVentasMostradorHoy);
 router.get('/pendientes', listarDescuentosPendientes);
 router.get('/items', listarItems);
 router.post('/items', guardarItem);

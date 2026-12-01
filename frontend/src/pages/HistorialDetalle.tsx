@@ -1,3 +1,4 @@
+import { roleFromToken } from '../utils/userRole';
 import appI18n from "../i18n";
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -27,7 +28,8 @@ interface ItemFactura {
 const HistorialDetalle: React.FC = () => {
   const { id, slug } = useParams<{ id: string; slug: string }>();
   const navigate = useNavigate();
-  const { empresaNombre } = useAuth();
+  const { empresaNombre, token } = useAuth();
+  const canSeeFinance = roleFromToken(token) === 'admin';
   const { t } = useTranslation();
   const [ingreso, setIngreso] = useState<any>(null);
   const [gastos, setGastos] = useState<any[]>([]);
@@ -41,10 +43,10 @@ const HistorialDetalle: React.FC = () => {
       .catch(console.error)
       .finally(() => setLoading(false));
 
-    api.get(`/gastos?ingreso_id=${id}`)
+    if (canSeeFinance) api.get(`/gastos?ingreso_id=${id}`)
       .then(r => setGastos(r.data?.gastos || []))
       .catch(console.error);
-  }, [id]);
+  }, [id, canSeeFinance]);
 
   if (loading) return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin w-8 h-8 text-indigo-600" /></div>;
   if (!ingreso) return <div className="p-8 text-center text-red-500">{t('diagnostico.error_load')}</div>;
@@ -224,12 +226,12 @@ const HistorialDetalle: React.FC = () => {
       )}
 
       {/* Rentabilidad de repuestos en solo lectura */}
-      <RentabilidadRepuestos
+      {canSeeFinance && <RentabilidadRepuestos
         itemsFactura={items}
         gastos={gastos}
         estadoOrden={ingreso.estado}
         readOnly={true}
-      />
+      />}
 
       <div className="text-center text-slate-400 text-sm">
         <p>{t('checkout.footer_2')} {empresaNombre || 'TallerPro'}.</p>

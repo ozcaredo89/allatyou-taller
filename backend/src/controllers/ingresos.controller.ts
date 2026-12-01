@@ -1781,6 +1781,14 @@ export const getReportesOperaciones = async (req: Request, res: Response): Promi
       };
     }
 
+    if (req.user?.rol === 'tecnico') {
+      res.json({
+        promediosGlobales,
+        detalleVehiculos: detalleVehiculos.map(({ id, placa, tiempos }) => ({ id, placa, tiempos })),
+        resumen: { totalOrdenes: resumen.totalOrdenes },
+      });
+      return;
+    }
     res.json({ promediosGlobales, detalleVehiculos, resumen });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
