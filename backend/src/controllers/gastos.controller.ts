@@ -1,3 +1,4 @@
+import { calendarioValido, cobertura, fechaUTC, proximoVencimiento, vencimiento } from '../utils/gastosCalendario';
 import { calcularPeriodoPago } from '../utils/gastosPeriodos';
 import { getTallerTimezone } from './regional.controller';
 import { Request, Response } from 'express';
@@ -11,7 +12,7 @@ import {
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function esFechaValida(fecha: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
+  if (typeof fecha !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
   const [y, m, d] = fecha.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
@@ -237,14 +238,13 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
           .from('taller_gastos')
           .select(`
             id, fecha, descripcion, monto, proveedor, comprobante_url,
-            tipo, plantilla_id, notas, created_at, ingreso_id, item_id,
+            tipo, plantilla_id, periodo_desde, periodo_hasta, notas, created_at, ingreso_id, item_id,
             taller_categorias_gastos(id, nombre, color, icono),
             taller_gastos_recurrentes(id, nombre, frecuencia),
             taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
           `)
           .eq('empresa_id', req.empresa_id)
-          .gte('fecha', queryStart)
-          .lte('fecha', queryEnd)
+          .or(`and(periodo_desde.lte.${hasta},periodo_hasta.gte.${desde}),and(periodo_desde.is.null,fecha.gte.${queryStart},fecha.lte.${queryEnd})`)
           .order('id', { ascending: true })
           .range(pageOffset, pageOffset + PAGE_SIZE - 1);
 
@@ -263,7 +263,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       let plantillasQuery = supabase
         .from('taller_gastos_recurrentes')
         .select(`
-          id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana,
+          id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana, calendario_pago, ultimo_vencimiento,
           activa, fecha_inicio, fecha_fin, categoria_id,
           taller_categorias_gastos(id, nombre, color, icono)
         `)
@@ -321,7 +321,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       .from('taller_gastos')
       .select(`
         id, fecha, descripcion, monto, proveedor, comprobante_url,
-        tipo, notas, created_at, ingreso_id, item_id, placa_referencia,
+        tipo, notas, created_at, ingreso_id, item_id, periodo_desde, periodo_hasta, placa_referencia,
         taller_categorias_gastos(id, nombre, color, icono),
         taller_gastos_recurrentes(id, nombre),
         taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
@@ -348,16 +348,34 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-async function obtenerPeriodoPago(empresaId: string, plantillaId: string, fechaGasto: string) {
+type PeriodoPago = ReturnType<typeof calcularPeriodoPago> & {
+  fechaProgramada?: string;
+  pagosDesde?: string;
+  pagosHasta?: string;
+};
+
+async function obtenerPeriodoPago(
+  empresaId: string, plantillaId: string, fechaGasto: string, fechaProgramada?: string, editarHistorico = false
+): Promise<PeriodoPago | { error: string }> {
   const { data: plantilla, error } = await supabase
     .from('taller_gastos_recurrentes')
-    .select('frecuencia')
+    .select('frecuencia, calendario_pago, fecha_inicio, fecha_fin')
     .eq('empresa_id', empresaId)
     .eq('id', plantillaId)
     .maybeSingle();
   if (error) throw error;
 
-  return plantilla ? calcularPeriodoPago(plantilla.frecuencia, fechaGasto) : null;
+  if (!plantilla) return { error: 'La plantilla de gasto recurrente no existe.' };
+  const { frecuencia, calendario_pago: calendario } = plantilla;
+  if (!calendarioValido(frecuencia, calendario)) {
+    return fechaProgramada ? { error: 'VENCIMIENTO_GASTO_INVALIDO' } : calcularPeriodoPago(frecuencia, fechaGasto);
+  }
+  const fecha = fechaProgramada || vencimiento(frecuencia, calendario, fechaUTC(fechaGasto), -1).toISOString().slice(0, 10);
+  if (+vencimiento(frecuencia, calendario, fechaUTC(fecha), 1) !== +fechaUTC(fecha) ||
+      fecha < plantilla.fecha_inicio || (plantilla.fecha_fin && fecha > plantilla.fecha_fin)) {
+    return editarHistorico ? calcularPeriodoPago(frecuencia, fechaGasto) : { error: 'VENCIMIENTO_GASTO_INVALIDO' };
+  }
+  return { ...cobertura(frecuencia, calendario, fecha), fechaProgramada: fecha };
 }
 
 /**
@@ -465,22 +483,30 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
       }
     }
 
+    const fechaProgramada = req.body.vencimiento_programado;
+    if (fechaProgramada !== undefined && (!plantilla_id || !esFechaValida(fechaProgramada))) {
+      res.status(400).json({ error: 'VENCIMIENTO_GASTO_INVALIDO' });
+      return;
+    }
+    let coberturaPago: { vencimiento_programado: string; periodo_desde: string; periodo_hasta: string } | undefined;
     if (plantilla_id) {
       const fechaGasto = fecha || bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
-      const periodoPago = await obtenerPeriodoPago(req.empresa_id!, plantilla_id, fechaGasto);
-      if (!periodoPago) {
-        res.status(400).json({ error: 'La plantilla de gasto recurrente no existe.' });
+      const periodoPago = await obtenerPeriodoPago(req.empresa_id!, plantilla_id, fechaGasto, fechaProgramada);
+      if ('error' in periodoPago) {
+        res.status(400).json({ error: periodoPago.error });
         return;
       }
       const { desde, hasta, periodo } = periodoPago;
 
+      if (periodoPago.fechaProgramada) {
+        coberturaPago = { vencimiento_programado: periodoPago.fechaProgramada, periodo_desde: desde, periodo_hasta: hasta };
+      }
       const { data: pagosExistentes, error: errExistentes } = await supabase
         .from('taller_gastos')
         .select('id, monto, notas')
         .eq('empresa_id', req.empresa_id)
         .eq('plantilla_id', plantilla_id)
-        .gte('fecha', desde)
-        .lte('fecha', hasta);
+        .or(filtroPeriodo(desde, hasta, periodoPago.pagosDesde, periodoPago.pagosHasta));
 
       if (errExistentes) throw errExistentes;
 
@@ -515,6 +541,7 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
         comprobante_url: comprobante_url || null,
         tipo: tipo || 'unico',
         plantilla_id: plantilla_id || null,
+        ...coberturaPago,
         notas: typeof notas === 'string' ? notas.trim() || null : null,
         ingreso_id: ingreso_id || null,
         item_id: ingreso_id ? (item_id || null) : null,
@@ -524,6 +551,10 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
       }])
       .select(expenseSelect)
       .single();
+    if (error?.code === '23505' && error.message?.includes('taller_gastos_periodo_monto_unique')) {
+      res.status(400).json({ error: 'GASTO_PERIODO_DUPLICADO' });
+      return;
+    }
     if (error?.code === '23505' && idempotency_key) {
       const existing = await existingExpense(req, idempotency_key);
       if (existing) res.status(200).json(existing);
@@ -533,7 +564,7 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
     if (error) throw error;
 
     // Si viene de una plantilla recurrente, actualizar su último_registro solo si la fecha es mayor
-    if (plantilla_id && fecha) {
+    if (!coberturaPago && plantilla_id && fecha) {
       const { data: recData } = await supabase
         .from('taller_gastos_recurrentes')
         .select('ultimo_registro')
@@ -899,7 +930,7 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
     // Verificar si el gasto corresponde a una liquidación de comisiones de técnicos
     const { data: gastoActual, error: findError } = await supabase
       .from('taller_gastos')
-      .select('id, descripcion, monto, fecha, notas, plantilla_id')
+      .select('id, descripcion, monto, fecha, notas, plantilla_id, vencimiento_programado, periodo_desde, periodo_hasta')
       .eq('id', id)
       .eq('empresa_id', req.empresa_id)
       .maybeSingle();
@@ -1038,9 +1069,11 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
     const effectiveNotas = payload.notas !== undefined ? payload.notas : gastoActual.notas;
 
     if (effectivePlantillaId && effectiveFecha) {
-      const periodoPago = await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha);
-      if (!periodoPago) {
-        res.status(400).json({ error: 'La plantilla de gasto recurrente no existe.' });
+      const periodoPago: PeriodoPago | { error: string } = gastoActual.periodo_desde && gastoActual.periodo_hasta
+        ? { desde: gastoActual.periodo_desde, hasta: gastoActual.periodo_hasta, periodo: 'el mismo período cubierto' }
+        : await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha, undefined, true);
+      if ('error' in periodoPago) {
+        res.status(400).json({ error: periodoPago.error });
         return;
       }
       const { desde, hasta, periodo } = periodoPago;
@@ -1051,8 +1084,8 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
         .eq('empresa_id', req.empresa_id)
         .eq('plantilla_id', effectivePlantillaId)
         .neq('id', id)
-        .gte('fecha', desde)
-        .lte('fecha', hasta);
+        .or(filtroPeriodo(desde, hasta, gastoActual.vencimiento_programado ?? periodoPago.pagosDesde,
+          gastoActual.vencimiento_programado ?? periodoPago.pagosHasta));
 
       if (errOtros) throw errOtros;
 
@@ -1087,6 +1120,10 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
         taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
       `)
       .single();
+    if (error?.code === '23505' && error.message?.includes('taller_gastos_periodo_monto_unique')) {
+      res.status(400).json({ error: 'GASTO_PERIODO_DUPLICADO' });
+      return;
+    }
     if (error) throw error;
     res.json(data);
   } catch (error: any) {
@@ -1189,12 +1226,31 @@ export const deleteGasto = async (req: Request, res: Response): Promise<void> =>
  * GET /api/gastos/recurrentes
  * Lista las plantillas de gastos recurrentes activas con su próxima fecha estimada.
  */
+export const previewCalendarioGasto = (req: Request, res: Response): void => {
+  const { frecuencia, calendario_pago, fecha, exacta } = req.body;
+  if (!calendarioValido(frecuencia, calendario_pago) || !esFechaValida(fecha)) {
+    res.status(400).json({ error: 'CALENDARIO_GASTO_INVALIDO' });
+    return;
+  }
+  const programada = vencimiento(frecuencia, calendario_pago, fechaUTC(fecha), 1).toISOString().slice(0, 10);
+  if (exacta && programada !== fecha) {
+    res.status(400).json({ error: 'VENCIMIENTO_GASTO_INVALIDO' });
+    return;
+  }
+  const { desde, hasta } = cobertura(frecuencia, calendario_pago, programada);
+  res.json({ fecha: programada, desde, hasta });
+};
+
+function filtroPeriodo(desde: string, hasta: string, pagosDesde = desde, pagosHasta = hasta): string {
+  return `and(periodo_desde.eq.${desde},periodo_hasta.eq.${hasta}),and(periodo_desde.is.null,fecha.gte.${pagosDesde},fecha.lte.${pagosHasta})`;
+}
+
 export const getRecurrentes = async (req: Request, res: Response): Promise<void> => {
   try {
     const { data, error } = await supabase
       .from('taller_gastos_recurrentes')
       .select(`
-        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana,
+        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana, calendario_pago, ultimo_vencimiento,
         activa, fecha_inicio, fecha_fin, ultimo_registro, notas,
         taller_categorias_gastos(id, nombre, color, icono)
       `)
@@ -1203,7 +1259,7 @@ export const getRecurrentes = async (req: Request, res: Response): Promise<void>
       .order('nombre');
     if (error) throw error;
 
-    const hoy = bogotaToday();
+    const hoy = bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
 
     const enriquecidas = (data || []).map((p: any) => {
       const proxima = calcularProximaFecha(p);
@@ -1231,8 +1287,8 @@ export const getPendientes = async (req: Request, res: Response): Promise<void> 
     const { data: plantillas, error } = await supabase
       .from('taller_gastos_recurrentes')
       .select(`
-        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana,
-        fecha_inicio, ultimo_registro,
+        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana, calendario_pago, ultimo_vencimiento,
+        fecha_inicio, fecha_fin, ultimo_registro,
         taller_categorias_gastos(id, nombre, color)
       `)
       .eq('empresa_id', req.empresa_id)
@@ -1240,7 +1296,7 @@ export const getPendientes = async (req: Request, res: Response): Promise<void> 
 
     if (error) throw error;
 
-    const hoy = bogotaToday();
+    const hoy = bogotaToday(undefined, await getTallerTimezone(req.empresa_id!));
 
     const pendientes = (plantillas || []).filter((p: any) => {
       const proxima = calcularProximaFecha(p);
@@ -1263,6 +1319,11 @@ export const getPendientes = async (req: Request, res: Response): Promise<void> 
  * (ej. 31 de octubre + 1 mes pasa a 30 de noviembre en lugar de saltar a 31 de diciembre).
  */
 function calcularProximaFecha(plantilla: any): Date | null {
+  if (plantilla.fecha_inicio && calendarioValido(plantilla.frecuencia, plantilla.calendario_pago)) {
+    const proxima = proximoVencimiento(plantilla.frecuencia, plantilla.calendario_pago, plantilla.fecha_inicio,
+      plantilla.ultimo_registro, plantilla.ultimo_vencimiento);
+    return plantilla.fecha_fin && proxima.toISOString().slice(0, 10) > plantilla.fecha_fin ? null : proxima;
+  }
   const baseStr = (plantilla.ultimo_registro || plantilla.fecha_inicio || '').split('T')[0];
   if (!baseStr || !/^\d{4}-\d{2}-\d{2}$/.test(baseStr)) return null;
 
@@ -1320,6 +1381,11 @@ export const createRecurrente = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    if (req.body.calendario_pago !== undefined && !calendarioValido(frecuencia, req.body.calendario_pago)) {
+      res.status(400).json({ error: 'CALENDARIO_GASTO_INVALIDO' });
+      return;
+    }
+
     if (categoria_id) {
       const validacionCat = await validarCategoria(req.empresa_id!, categoria_id);
       if (!validacionCat.ok) {
@@ -1337,6 +1403,7 @@ export const createRecurrente = async (req: Request, res: Response): Promise<voi
         frecuencia,
         dia_del_mes: dia_del_mes || null,
         dia_semana: dia_semana ?? null,
+        calendario_pago: req.body.calendario_pago ?? null,
         fecha_inicio: fecha_inicio || new Date().toISOString().split('T')[0],
         fecha_fin: fecha_fin || null,
         notas: notas?.trim() || null,
@@ -1363,6 +1430,11 @@ export const updateRecurrente = async (req: Request, res: Response): Promise<voi
       return;
     }
 
+    if (req.body.calendario_pago !== undefined && !calendarioValido(frecuencia, req.body.calendario_pago)) {
+      res.status(400).json({ error: 'CALENDARIO_GASTO_INVALIDO' });
+      return;
+    }
+
     if (categoria_id) {
       const validacionCat = await validarCategoria(req.empresa_id!, categoria_id);
       if (!validacionCat.ok) {
@@ -1379,6 +1451,7 @@ export const updateRecurrente = async (req: Request, res: Response): Promise<voi
       dia_del_mes: dia_del_mes ? Number(dia_del_mes) : null,
       notas: typeof notas === 'string' ? notas.trim() || null : null,
     };
+    if (req.body.calendario_pago !== undefined) updatePayload.calendario_pago = req.body.calendario_pago;
     if (fecha_inicio) updatePayload.fecha_inicio = fecha_inicio;
     if (fecha_fin !== undefined) updatePayload.fecha_fin = fecha_fin || null;
     if (activa !== undefined) updatePayload.activa = Boolean(activa);
@@ -1389,7 +1462,7 @@ export const updateRecurrente = async (req: Request, res: Response): Promise<voi
       .eq('id', id)
       .eq('empresa_id', req.empresa_id)
       .select(`
-        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana,
+        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana, calendario_pago, ultimo_vencimiento,
         activa, fecha_inicio, fecha_fin, ultimo_registro, notas,
         taller_categorias_gastos(id, nombre, color, icono)
       `)

@@ -15,6 +15,7 @@ import {
   patchVinculoGastoBatch,
   getRecurrentes,
   getPendientes,
+  previewCalendarioGasto,
   createRecurrente,
   updateRecurrente,
   deleteRecurrente,
@@ -35,6 +36,7 @@ router.delete('/categorias/:id', deleteCategoria);
 // ── Gastos Recurrentes (Plantillas) — antes de /:id para no colisionar ──
 router.get('/recurrentes/pendientes', getPendientes);
 router.get('/recurrentes', getRecurrentes);
+router.post('/recurrentes/calendario/preview', previewCalendarioGasto);
 router.post('/recurrentes', createRecurrente);
 router.put('/recurrentes/:id', updateRecurrente);
 router.delete('/recurrentes/:id', deleteRecurrente);

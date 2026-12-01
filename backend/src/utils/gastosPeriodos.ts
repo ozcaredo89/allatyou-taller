@@ -15,9 +15,9 @@ export function calcularPeriodoPago(frecuencia: string, fecha: string) {
     }
     case 'quincenal':
       return {
-        desde: fechaCalendario(anio, mes - 1, dia < 15 ? 1 : 15),
-        hasta: dia < 15 ? fechaCalendario(anio, mes - 1, 14) : fechaCalendario(anio, mes, 0),
-        periodo: 'la misma quincena',
+        desde: fechaCalendario(anio, mes - 1, dia - 9),
+        hasta: fechaCalendario(anio, mes - 1, dia + 9),
+        periodo: 'los días cercanos a este pago',
       };
     case 'mensual':
       return {

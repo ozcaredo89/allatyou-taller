@@ -769,6 +769,25 @@
     "confirm_revocar_actual": "Estás a punto de cerrar esta sesión. ¿Deseas continuar? Tendrás que iniciar sesión nuevamente."
   },
   "gastos": {
+    "calendario": {
+      "dia_pago": "Día de pago",
+      "segundo_pago": "Segundo día de pago",
+      "ultimo_dia": "Último día del mes",
+      "mes_pago": "Mes de pago",
+      "cobertura": "Período que cubre",
+      "actual": "Período actual del vencimiento",
+      "anterior": "Período anterior al vencimiento",
+      "inicio_semana": "Primer día de la semana",
+      "inicio_anio": "Primer mes del ciclo anual",
+      "vista": "Pago el {{fecha}} · cubre del {{desde}} al {{hasta}}",
+      "rango": "Cubre del {{desde}} al {{hasta}}",
+      "vencimiento": "Vencimiento programado",
+      "calculando": "Calculando las fechas…",
+      "sin_fecha": "Selecciona una fecha para ver el período.",
+      "calendario_invalido": "Revisa los días de pago y la fecha de inicio. El segundo día debe ser posterior al primero.",
+      "vencimiento_invalido": "Selecciona una fecha que coincida con el calendario de pagos de esta plantilla.",
+      "duplicado": "Ya existe un pago del mismo monto para este período."
+    },
     "title": "Gastos",
     "subtitle": "Controla tus salidas de dinero para calcular la rentabilidad real.",
     "btn_nuevo": "Nuevo Gasto",

@@ -769,6 +769,25 @@
     "confirm_revocar_actual": "You are about to close this session. Do you want to continue? You will need to sign in again."
   },
   "gastos": {
+    "calendario": {
+      "dia_pago": "Payment day",
+      "segundo_pago": "Second payment day",
+      "ultimo_dia": "Last day of the month",
+      "mes_pago": "Payment month",
+      "cobertura": "Coverage period",
+      "actual": "Current period at the due date",
+      "anterior": "Period before the due date",
+      "inicio_semana": "First day of the week",
+      "inicio_anio": "First month of the annual cycle",
+      "vista": "Due {{fecha}} · covers {{desde}} to {{hasta}}",
+      "rango": "Covers {{desde}} to {{hasta}}",
+      "vencimiento": "Scheduled due date",
+      "calculando": "Calculating dates…",
+      "sin_fecha": "Select a date to see the coverage period.",
+      "calendario_invalido": "Check the payment days and start date. The second day must be after the first.",
+      "vencimiento_invalido": "Select a date that matches this template’s payment schedule.",
+      "duplicado": "A payment for the same amount already exists for this period."
+    },
     "title": "Expenses",
     "subtitle": "Track your spending to calculate real profitability.",
     "btn_nuevo": "New Expense",
