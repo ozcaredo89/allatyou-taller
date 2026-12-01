@@ -406,18 +406,27 @@ CREATE TRIGGER caja_preparar_gasto BEFORE INSERT OR UPDATE OF fecha,cuenta_id,mo
  FOR EACH ROW EXECUTE FUNCTION caja_preparar_gasto();
 
 CREATE OR REPLACE FUNCTION caja_movimiento_inventario(p_empresa uuid,p_item uuid,p_tipo text,p_datos jsonb,p_usuario text)
-RETURNS jsonb LANGUAGE plpgsql SET search_path=public,pg_temp
-SET app.caja_compra='' SET app.caja_cuenta_compra='' SET app.caja_usuario='' AS $$
-DECLARE movimiento jsonb; inicio date; hoy date; cuenta uuid; monto numeric; identificador uuid;
+RETURNS jsonb LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+DECLARE
+ movimiento jsonb; inicio date; hoy date; cuenta uuid; monto numeric; identificador uuid;
+ compra boolean := p_tipo='ENTRADA' AND coalesce((p_datos->>'registrar_gasto')::boolean,false);
+ compra_anterior text := current_setting('app.caja_compra',true);
+ cuenta_anterior text := current_setting('app.caja_cuenta_compra',true);
+ usuario_anterior text := current_setting('app.caja_usuario',true);
 BEGIN
  SELECT caja_desde INTO STRICT inicio FROM taller_empresas WHERE id=p_empresa FOR SHARE;
  hoy:=caja_hoy(p_empresa);
- IF p_tipo='ENTRADA' AND coalesce((p_datos->>'registrar_gasto')::boolean,false) THEN
+ IF compra THEN
    PERFORM set_config('app.caja_compra','si',true);
    PERFORM set_config('app.caja_cuenta_compra',coalesce(p_datos->>'cuenta_id',''),true);
    PERFORM set_config('app.caja_usuario',coalesce(p_usuario,''),true);
  END IF;
  SELECT to_jsonb(m) INTO movimiento FROM registrar_movimiento_inventario(p_empresa,p_item,p_tipo,p_datos,p_usuario) m;
+ IF compra THEN
+   PERFORM set_config('app.caja_compra',coalesce(compra_anterior,''),true);
+   PERFORM set_config('app.caja_cuenta_compra',coalesce(cuenta_anterior,''),true);
+   PERFORM set_config('app.caja_usuario',coalesce(usuario_anterior,''),true);
+ END IF;
  identificador:=(movimiento->>'id')::uuid;
  monto:=coalesce((movimiento->>'importe_venta')::numeric,round(-(movimiento->>'cantidad')::numeric*(movimiento->>'precio_unitario')::numeric,2));
  IF inicio IS NOT NULL AND p_tipo='SALIDA_VENTA' AND monto>0 AND (movimiento->>'created_at')::timestamptz=now() AND NOT EXISTS (
@@ -438,13 +447,21 @@ END $$;
 
 CREATE OR REPLACE FUNCTION caja_liquidar_comisiones(p_empresa uuid,p_tecnico uuid,p_filas uuid[],p_fecha date,
   p_notas text,p_categoria uuid,p_lote uuid,p_cuenta uuid,p_usuario text) RETURNS uuid
-LANGUAGE plpgsql SET search_path=public,pg_temp
-SET app.caja_liquidacion='' SET app.caja_cuenta_compra='' SET app.caja_usuario='' AS $$
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+DECLARE
+  gasto uuid;
+  liquidacion_anterior text := current_setting('app.caja_liquidacion',true);
+  cuenta_anterior text := current_setting('app.caja_cuenta_compra',true);
+  usuario_anterior text := current_setting('app.caja_usuario',true);
 BEGIN
   PERFORM set_config('app.caja_liquidacion','si',true);
   PERFORM set_config('app.caja_cuenta_compra',coalesce(p_cuenta::text,''),true);
   PERFORM set_config('app.caja_usuario',coalesce(p_usuario,''),true);
-  RETURN liquidar_comisiones_tecnico(p_empresa,p_tecnico,p_filas,coalesce(p_fecha,caja_hoy(p_empresa)),p_notas,p_categoria,p_lote);
+  gasto := liquidar_comisiones_tecnico(p_empresa,p_tecnico,p_filas,coalesce(p_fecha,caja_hoy(p_empresa)),p_notas,p_categoria,p_lote);
+  PERFORM set_config('app.caja_liquidacion',coalesce(liquidacion_anterior,''),true);
+  PERFORM set_config('app.caja_cuenta_compra',coalesce(cuenta_anterior,''),true);
+  PERFORM set_config('app.caja_usuario',coalesce(usuario_anterior,''),true);
+  RETURN gasto;
 END $$;
 
 -- Las funciones con acceso al libro se ejecutan exclusivamente desde el backend.
