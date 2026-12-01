@@ -1,3 +1,8 @@
+import RegistrarPago from '../components/RegistrarPago';
+import type { DatosPago } from '../components/RegistrarPago';
+import { useOpcionesCaja } from '../components/CajaComun';
+import AyudaRecorrido from '../recorridos/AyudaRecorrido';
+import { useRecorrido } from '../recorridos/useRecorrido';
 import { roleFromToken } from '../utils/userRole';
 import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n, { localizedApiError } from '../i18n';
@@ -102,6 +107,9 @@ const Checkout: React.FC = () => {
   const [notificando, setNotificando] = useState(false);
   const [aprobando, setAprobando] = useState(false);
   const [entregando, setEntregando] = useState(false);
+  const [pagoPendiente, setPagoPendiente] = useState<{ km?: number } | null>(null);
+  const [vistaGuia, setVistaGuia] = useState(false);
+  const opcionesCaja = useOpcionesCaja();
   const [error, setError] = useState('');
 
   // Facturación
@@ -701,7 +709,7 @@ const Checkout: React.FC = () => {
   const tecnicosIds = tecnicosAsignados.map((t: any) => t.taller_tecnicos?.id).filter(Boolean);
 
   // Entrega el vehículo (flujo final desde en_reparacion)
-  const handleEntregar = async (force: boolean = false, kilometrajeIngresado?: number) => {
+  const handleEntregar = async (force = false, kilometrajeIngresado?: number, pago?: DatosPago) => {
     if (faltaTecnicoMO && !force && !isEditMode) {
       setShowConfirmEntregarSinTecnico(true);
       return;
@@ -712,6 +720,12 @@ const Checkout: React.FC = () => {
     if (requiereOdometro && kilometrajeEntrega === undefined) {
       setShowConfirmEntregarSinTecnico(false);
       setKmEntregaPendiente({ force });
+      return;
+    }
+    if (!isEditMode && opcionesCaja.datos?.caja_desde && !pago) {
+      setShowConfirmEntregarSinTecnico(false);
+      setKmEntregaPendiente(null);
+      setPagoPendiente({ km: kilometrajeEntrega });
       return;
     }
     try {
@@ -725,7 +739,9 @@ const Checkout: React.FC = () => {
           notas_factura: notasFactura,
           estado: 'entregado',
           kilometraje_entrega: kilometrajeEntrega,
+          pagos: pago?.pagos, notas_pago: pago?.notas, operacion_pago_id: pago?.operacion_pago_id,
         });
+        setPagoPendiente(null);
 
         if (res.data?.inventario_faltantes?.length) {
           await ask(appI18n.t("ui.Checkout.vehicle_delivered_stock_deduction_is_still_pending", { value1: res.data.inventario_faltantes.join(', ') }), false);
@@ -748,6 +764,7 @@ const Checkout: React.FC = () => {
         navigate(`/${slug}`);
       }
     } catch (error) {
+      if (pago) throw error;
       setError(isAxiosError(error) ? localizedApiError(error.response?.data?.error, appI18n.t('ui.Checkout.could_not_mark_the_vehicle_as_delivered')) : appI18n.t('ui.Checkout.could_not_mark_the_vehicle_as_delivered'));
     } finally {
       setEntregando(false);
@@ -755,6 +772,9 @@ const Checkout: React.FC = () => {
       setKmEntregaPendiente(null);
     }
   };
+
+  const recorrido = useRecorrido('cobra-al-entregar', Boolean(ingreso && opcionesCaja.datos?.caja_desde)
+    && !loading && !pagoPendiente && !kmEntregaPendiente && !showConfirmEntregarSinTecnico && !showRentingModal, setVistaGuia);
 
   if (loading) return <div className="p-8 flex items-center justify-center"><Loader2 className="animate-spin text-blue-500 w-8 h-8" /></div>;
   if (!ingreso) return <div className="p-8 text-center text-red-500">{t('checkout.ingreso_no_encontrado')}</div>;
@@ -801,11 +821,13 @@ const Checkout: React.FC = () => {
         <button onClick={() => navigate(`/${slug}`)} className="p-2 bg-slate-100 rounded-full hover:bg-slate-200 transition-colors">
           <ArrowLeft size={20} className="text-slate-700" />
         </button>
-        <div className="flex gap-2 flex-wrap justify-end">
+        <div data-recorrido="checkout-encabezado" className="flex gap-2 flex-wrap justify-end">
+          {opcionesCaja.datos?.caja_desde && <AyudaRecorrido {...recorrido} />}
 
           {/* Entregar vehículo — solo cuando en_reparacion CON ítems (orden aprobada) */}
           {puedeEntregar && (
             <button
+              data-recorrido="checkout-entregar"
               onClick={() => handleEntregar()}
               disabled={entregando}
               className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-bold transition shadow-md disabled:opacity-50 flex items-center gap-2"
@@ -1552,6 +1574,9 @@ const Checkout: React.FC = () => {
       )}
 
       {/* Modal Kilometraje de Entrega (cambio de aceite, flota Renting) */}
+      {vistaGuia && <RegistrarPago saldo={total > 0 ? total : 800000} entrega vistaGuia cerrar={() => setVistaGuia(false)} />}
+      {pagoPendiente && <RegistrarPago saldo={Math.max(0, Math.round((total - Number(ingreso.total_pagado ?? 0)) * 100) / 100)}
+        entrega cerrar={() => setPagoPendiente(null)} guardar={pago => handleEntregar(true, pagoPendiente.km, pago)} />}
       {kmEntregaPendiente && (
         <ModalKilometrajeEntrega
           placa={vehiculo?.placa}

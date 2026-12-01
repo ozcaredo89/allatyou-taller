@@ -406,7 +406,7 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
     // 1. Obtener estado actual para SLA y comisiones
     const { data: current, error: fetchError } = await supabase
       .from('taller_ingresos')
-      .select('estado, updated_at, estado_desde, fecha_entrega_estimada, reprogramaciones_count, items_factura, vehiculo_id, motivo_visita, kilometraje, nivel_gasolina, fecha_ingreso, renting_sync_at, taller_vehiculos(id, marca, linea, modelo_anio, color, placa, cliente_id, taller_clientes(id, documento, nombre_completo, telefono))')
+      .select('estado, updated_at, total_pagado, estado_desde, fecha_entrega_estimada, reprogramaciones_count, items_factura, vehiculo_id, motivo_visita, kilometraje, nivel_gasolina, fecha_ingreso, renting_sync_at, taller_vehiculos(id, marca, linea, modelo_anio, color, placa, cliente_id, taller_clientes(id, documento, nombre_completo, telefono))')
       .eq('empresa_id', req.empresa_id)
       .eq('id', id)
       .single();
@@ -452,6 +452,7 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
       vehiculo_datos,
       cliente_datos,
       motivo_reprogramacion,
+      pagos, notas_pago, operacion_pago_id, anular_pagos,
       ...camposIngreso
     } = body;
 
@@ -517,6 +518,16 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
     delete camposIngreso.id;
     delete camposIngreso.empresa_id;
     delete camposIngreso.updated_at;
+    delete camposIngreso.total_pagado;
+    delete camposIngreso.estado_pago;
+    delete camposIngreso.fecha_pago;
+    delete camposIngreso.entregado_at;
+    const reabreOrden = current.estado === 'entregado' && body.estado && body.estado !== 'entregado';
+    if (reabreOrden && Number(current.total_pagado) > 0 && req.user?.rol !== 'admin') {
+      res.status(403).json({ error: 'caja_reabrir_admin' });
+      return;
+    }
+    const cambiaCaja = reabreOrden || (body.estado === 'entregado' && pagos !== undefined);
     if (Object.keys(camposIngreso).length > 0) {
       const versionAnterior = current.updated_at ? Date.parse(current.updated_at) : 0;
       camposIngreso.updated_at = new Date(Math.max(Date.now(), versionAnterior + 1)).toISOString();
@@ -527,7 +538,7 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
     const seleccion = '*, taller_vehiculos(*, taller_clientes(*)), taller_ingresos_tecnicos(taller_tecnicos(id, nombre))';
     let faltantesInventario: string[] = [];
 
-    if (cambiaInventario) {
+    if (cambiaInventario || cambiaCaja) {
       const client = seguimientoDbSiConfigurada();
       if (!client) {
         res.status(503).json({ error: 'El inventario no está configurado para actualizar los repuestos de esta orden.' });
@@ -535,8 +546,11 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
       }
       try {
         const { rows: [resultado] } = await client.query<{ faltantes: string[] }>(
-          'SELECT public.actualizar_orden_inventario_operativo($1,$2,$3,$4,$5,$6) AS faltantes',
-          [req.empresa_id, id, JSON.stringify(camposIngreso), req.user_email, current.estado, current.updated_at]
+          cambiaCaja ? 'SELECT caja_cambiar_orden($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS faltantes'
+            : 'SELECT public.actualizar_orden_inventario_operativo($1,$2,$3,$4,$5,$6) AS faltantes',
+          [req.empresa_id,id,JSON.stringify(camposIngreso),req.user_email,current.estado,current.updated_at,
+            ...(cambiaCaja ? [cambiaInventario,JSON.stringify(pagos ?? null),notas_pago,operacion_pago_id,
+              typeof anular_pagos === 'boolean' ? anular_pagos : null,req.user?.rol === 'admin'] : [])]
         );
         faltantesInventario = [...new Set(resultado.faltantes)];
       } catch (error: any) {
@@ -544,8 +558,9 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
           res.status(503).json({ error: 'La migración de inventario está pendiente en este entorno.' });
           return;
         }
+        if (error.message === 'caja_reabrir_admin') { res.status(403).json({ error: error.message }); return; }
         if (error.code === '22023' || error.code === '40001') {
-          res.status(409).json({ error: error.message });
+          res.status(409).json({ error: cambiaCaja && error.message.startsWith('Caja:') ? 'caja_datos_invalidos' : error.message });
           return;
         }
         throw error;
@@ -559,7 +574,7 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
       if (current.updated_at == null) actualizacion.is('updated_at', null);
       else actualizacion.eq('updated_at', current.updated_at);
     }
-    const query = cambiaInventario || Object.keys(camposIngreso).length === 0
+    const query = cambiaInventario || cambiaCaja || Object.keys(camposIngreso).length === 0
       ? tabla.select(seleccion).eq('empresa_id', req.empresa_id).eq('id', id)
       : actualizacion.select(seleccion);
     const { data, error } = await query.maybeSingle();
