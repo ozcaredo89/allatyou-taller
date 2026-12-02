@@ -111,7 +111,8 @@ for (const idioma of ['es', 'en'] as const) {
 }
 
 for (const idioma of ['es', 'en'] as const) {
-  test('recupera el día 15 al borrar y pregunta por la quincena anterior (' + idioma + ')', async ({ page }) => {
+  test('recupera el día 15 al borrar y pregunta por la quincena anterior (' + idioma + ')', async ({ page }, info) => {
+    const opcion = info.project.name === 'mobile' ? 'actual' : idioma === 'es' ? 'anterior' : 'ambos';
     const ui = idioma === 'es' ? castellano : ingles;
     let existiaPago = true;
     let completado = false;
@@ -145,7 +146,7 @@ for (const idioma of ['es', 'en'] as const) {
           error: 'PERIODO_ANTERIOR_PENDIENTE', params: { anterior, actual },
         } });
         expect(data.vencimiento_anterior_confirmado).toBe(anterior.fecha);
-        expect(data.opcion_periodo_anterior).toBe(idioma === 'es' ? 'anterior' : 'ambos');
+        expect(data.opcion_periodo_anterior).toBe(opcion);
         completado = true;
         return route.fulfill({ status: 201, json: data });
       }
@@ -168,7 +169,9 @@ for (const idioma of ['es', 'en'] as const) {
     const ambos = periodos.getByRole('button', { name: /ambos períodos|both periods/ });
     await expect(solo).toBeVisible();
     await expect(ambos).toBeVisible();
-    await (idioma === 'es' ? solo : ambos).click();
+    const soloActual = periodos.getByRole('button', { name: /Solo la quincena actual|Current period only/ });
+    await expect(soloActual).toBeVisible();
+    await (opcion === 'actual' ? soloActual : opcion === 'anterior' ? solo : ambos).click();
     await expect(page.getByLabel(ui.vencimiento)).toHaveCount(0);
   });
 
@@ -217,5 +220,89 @@ for (const idioma of ['es', 'en'] as const) {
     await expect(segundo).toHaveCount(0);
     expect(cambiosGuardados).toBe(1);
     await expect(page.getByRole('button', { name: ui.confirmar })).toBeVisible();
+  });
+}
+
+for (const idioma of ['es', 'en'] as const) {
+  test('explica el duplicado semanal de Sandra y permite quitar y restablecer el calendario (' + idioma + ')', async ({ page }) => {
+    const ui = idioma === 'es' ? castellano : ingles;
+    const semanal = { dias: [6], mesPago: 1, inicioSemana: 1, inicioAnio: 1, anterior: false };
+    let calendario: typeof semanal | null = null;
+    let intentos = 0;
+    let confirmacionDeCorte = false;
+    const conflicto = {
+      periodo: 'semanal', desde: '2026-11-02', hasta: '2026-11-08', con_calendario: false,
+      pago: { fecha: '2026-11-03', monto: 500000 },
+    };
+    await iniciarSesion(page, idioma);
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      const metodo = route.request().method();
+      if (path.endsWith('/regional')) return route.fulfill({ json: { timezone: 'America/Bogota', locale: 'es-CO', moneda: 'COP' } });
+      if (path.endsWith('/categorias')) return route.fulfill({ json: [] });
+      if (path.endsWith('/calendario/preview')) {
+        return route.fulfill({ json: { fecha: '2026-11-14', desde: '2026-11-09', hasta: '2026-11-15' } });
+      }
+      if (path.endsWith('/recurrentes/plantilla-a') && metodo === 'PUT') {
+        const data = route.request().postDataJSON();
+        expect(data.calendario_pago).toBeDefined();
+        if (data.calendario_pago && confirmacionDeCorte && !data.confirmar_calendario_hasta) {
+          return route.fulfill({ status: 409, json: { error: 'CALENDARIO_CONFIRMACION_REQUERIDA', params: {
+            hasta: '2026-11-08', desde: '2026-11-09',
+          } } });
+        }
+        if (data.calendario_pago && confirmacionDeCorte) expect(data.confirmar_calendario_hasta).toBe('2026-11-08');
+        calendario = data.calendario_pago;
+        if (!calendario) confirmacionDeCorte = true;
+        return route.fulfill({ json: { id: 'plantilla-a', ...data } });
+      }
+      if (path.endsWith('/pendientes') || path.endsWith('/recurrentes')) {
+        return route.fulfill({ json: [{
+          id: 'plantilla-a', nombre: 'Sandra', frecuencia: 'semanal', dia_semana: 6,
+          fecha_inicio: '2026-11-02', monto_estimado: 500000, proxima_fecha: '2026-11-07', calendario_pago: calendario,
+        }] });
+      }
+      if (path.endsWith('/gastos') && metodo === 'POST') {
+        expect(route.request().postDataJSON()).toMatchObject({ fecha: '2026-11-07', monto: 500000 });
+        intentos++;
+        return route.fulfill({ status: 400, json: intentos === 1
+          ? { error: 'CODIGO_FUTURO_DESCONOCIDO' }
+          : { error: 'GASTO_PERIODO_DUPLICADO', params: conflicto } });
+      }
+      if (path.endsWith('/gastos')) return route.fulfill({ json: { gastos: [], total: 0, totalMonto: 0 } });
+      return route.fulfill({ json: {} });
+    });
+    await page.goto('/taller-demo/gastos');
+    await page.getByRole('button', { name: ui.confirmar }).click();
+    await page.getByLabel(ui.fecha, { exact: true }).fill('2026-11-07');
+    const registrar = page.getByRole('button', { name: ui.registrar, exact: true });
+    await registrar.click();
+    await expect(page.getByRole('alert')).toHaveText(/Error registrando gasto|Could not record the expense/i);
+    await registrar.click();
+    const alerta = page.getByRole('alert');
+    await expect(alerta).toHaveText(/500[.,]000/);
+    const formato = new Intl.DateTimeFormat(idioma === 'es' ? 'es-CO' : 'en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+    for (const dia of [3, 2, 8]) await expect(alerta).toContainText(formato.format(new Date(Date.UTC(2026, 10, dia))));
+    await expect(alerta).toContainText(/cambia la fecha|change the payment date/);
+    await alerta.getByRole('button', { name: /Configurar calendario|Configure schedule/ }).click();
+    const guardar = page.getByRole('button', { name: /Guardar Cambios|Save Changes/i });
+    await guardar.click();
+    await expect(guardar).toHaveCount(0);
+
+    await page.getByTitle(/^(Editar|Edit)$/).click();
+    await page.getByRole('button', { name: /Quitar calendario|Remove schedule/ }).click();
+    const confirmacion = page.getByRole('dialog', { name: /conservan su cobertura|keep their coverage/ });
+    await confirmacion.getByRole('button', { name: /^(Confirmar|Confirm)$/ }).click();
+    await guardar.click();
+    await expect(guardar).toHaveCount(0);
+    expect(calendario).toBeNull();
+
+    await page.getByTitle(/^(Editar|Edit)$/).click();
+    await page.getByRole('button', { name: /Configurar calendario|Configure schedule/ }).click();
+    await guardar.click();
+    await page.getByRole('dialog', { name: /Los pagos con cobertura hasta|Payments covering dates through/ })
+      .getByRole('button', { name: /^(Confirmar|Confirm)$/ }).click();
+    await expect(guardar).toHaveCount(0);
+    expect(calendario).not.toBeNull();
   });
 }

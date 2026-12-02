@@ -785,6 +785,15 @@
   },
   "gastos": {
     "calendario": {
+      "detalle_pago": "A payment of {{monto}} dated {{fecha}} already exists. The period checked was {{desde}} through {{hasta}}.",
+      "detalle_solapado": "The payment of {{monto}} dated {{fecha}} has coverage that overlaps the period from {{desde}} through {{hasta}}.",
+      "otro_vencimiento": "If this payment belongs to another period, choose the correct due date.",
+      "otra_fecha": "If this payment belongs to another period, change the payment date.",
+      "instrucciones_abono": "For a partial payment, enter a different amount and add an explanatory note.",
+      "registrar_actual": "Current period only",
+      "configurar": "Configure schedule",
+      "quitar": "Remove schedule",
+      "confirmar_quitar": "Recorded payments keep their coverage. After saving, new payments follow the frequency rule. Remove the schedule?",
       "dia_pago": "Payment day",
       "segundo_pago": "Second payment day",
       "ultimo_dia": "Last day of the month",

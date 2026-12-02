@@ -785,6 +785,15 @@
   },
   "gastos": {
     "calendario": {
+      "detalle_pago": "Ya hay un pago de {{monto}} del {{fecha}}. Se revisó el período del {{desde}} al {{hasta}}.",
+      "detalle_solapado": "El pago de {{monto}} del {{fecha}} tiene cobertura que se cruza con el período del {{desde}} al {{hasta}}.",
+      "otro_vencimiento": "Si corresponde a otro período, elige el vencimiento correcto.",
+      "otra_fecha": "Si corresponde a otro período, cambia la fecha del pago.",
+      "instrucciones_abono": "Si es un abono, registra un monto diferente y agrega una nota explicativa.",
+      "registrar_actual": "Solo la quincena actual",
+      "configurar": "Configurar calendario",
+      "quitar": "Quitar calendario",
+      "confirmar_quitar": "Los pagos registrados conservan su cobertura. Al guardar, los nuevos pagos se validarán por frecuencia. ¿Quieres quitar el calendario?",
       "dia_pago": "Día de pago",
       "segundo_pago": "Segundo día de pago",
       "ultimo_dia": "Último día del mes",
