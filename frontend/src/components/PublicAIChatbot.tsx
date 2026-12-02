@@ -759,7 +759,10 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           cursor: pointer;
           transition: all 0.15s ease;
           font-weight: 500;
-          white-space: nowrap;
+          max-width: 100%;
+          white-space: normal;
+          overflow-wrap: anywhere;
+          text-align: start;
         }
         .ai-sugerencia-btn:hover {
           opacity: 0.8;

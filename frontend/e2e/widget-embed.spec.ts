@@ -70,6 +70,11 @@ test('el bundle aislado cotiza, escala y recupera el hilo en una landing estáti
   await launcher.click();
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('.ai-chatbot-header')).toHaveCSS('background-color', 'rgb(218, 41, 28)');
+  const suggestions = dialog.locator('.ai-sugerencia-btn');
+  await expect(suggestions.first()).toBeVisible();
+  expect(await suggestions.evaluateAll(buttons =>
+    buttons.every(button => button.getBoundingClientRect().right <= button.parentElement!.getBoundingClientRect().right + 1)
+  )).toBe(true);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es-CO');
   await dialog.getByRole('textbox', { name: /escribe tu mensaje/i }).fill(question);
   await dialog.getByRole('button', { name: /enviar mensaje/i }).click();
