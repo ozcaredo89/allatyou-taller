@@ -8,6 +8,7 @@ Cada ficha le dice a un agente **dónde tocar y qué no romper** en un módulo, 
 |---|---|
 | Un endpoint, una migración, textos o un campo con dictado por voz | [`recetas.md`](./recetas.md) |
 | Chatbot público, cualquier llamada a un modelo de IA, presupuesto de IA | [`ia.md`](./ia.md) |
+| Integrar el chat en una landing externa | [`widget-embebible.md`](./widget-embebible.md) |
 | Promesa de entrega, alertas de avance, pestañas de `Reportes` | [`reportes-operativos-y-seguimiento.md`](./reportes-operativos-y-seguimiento.md) |
 | Envío de gastos a AllAtYou Renting al dar salida | [`sincronizacion-gastos-renting.md`](./sincronizacion-gastos-renting.md) |
 | Reseñas de Google, descarte de tarjetas del CRM | [`crm-resenas-mejoras.md`](./crm-resenas-mejoras.md) |

@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:i18n && tsc -b && vite build",
+    "build": "npm run check:i18n && tsc -b && vite build && npm run build:embed",
+    "build:embed": "vite build --config vite.embed.config.ts",
     "check:i18n": "node scripts/check-i18n.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
+    "pretest:e2e": "npm run build:embed",
     "test:e2e": "playwright test",
     "capturas": "playwright test e2e/aceites.spec.ts --project=desktop --project=mobile"
   },

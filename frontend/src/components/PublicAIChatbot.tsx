@@ -1,8 +1,8 @@
 import MulkiyaScan from './MulkiyaScan';
-import { preferredLanguage } from '../i18n';
+import { preferredLanguage } from '../utils/languagePreference';
 import { parseRegional, regionalDefaults } from '../utils/regional';
 import { useTranslation } from 'react-i18next';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useImperativeHandle } from 'react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { generarLinkWhatsApp } from '../utils/whatsapp';
 
@@ -22,7 +22,20 @@ interface LeadForm {
   acepta_terminos: boolean;
 }
 
+export interface ChatbotControls {
+  open(): void;
+  close(): void;
+}
+
+export interface ChatbotChallengeProps {
+  siteKey: string;
+  onToken: (token: string | null) => void;
+  ref: React.Ref<{ reset(): void }>;
+}
+
 interface PublicAIChatbotProps {
+  ref?: React.Ref<ChatbotControls>;
+  Challenge?: React.ComponentType<ChatbotChallengeProps>;
   /** Slug del taller (requerido). Ejemplo: 'eurofrenos' */
   empresaSlug: string;
   /** Site Key de Cloudflare Turnstile para el dominio de esta landing page */
@@ -261,6 +274,8 @@ const ModalLead: React.FC<{
 // ─── Componente Principal: PublicAIChatbot ────────────────────────────────────
 
 export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
+  ref,
+  Challenge,
   empresaSlug,
   turnstileSiteKey = TURNSTILE_KEY_DEFAULT,
   workshopName = 'Nuestro Taller',
@@ -282,6 +297,10 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   }, [apiUrl, empresaSlug]);
 
   const [abierto, setAbierto] = useState(false);
+  useImperativeHandle(ref, () => ({
+    open: () => setAbierto(true),
+    close: () => setAbierto(false),
+  }), []);
   const storageKey = `taller_chat:${empresaSlug}`;
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [chatState, setChatState] = useState<'bot' | 'escalado' | 'humano' | 'cerrado'>('bot');
@@ -299,7 +318,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const turnstileRef = useRef<any>(null);
+  const turnstileRef = useRef<{ reset(): void }>(null);
 
   useEffect(() => {
     try { setSessionToken(localStorage.getItem(storageKey)); } catch { setSessionToken(null); }
@@ -412,7 +431,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       if (data.estado) setChatState(data.estado);
 
       // Guardar el teléfono del taller si viene en la respuesta
-      if (data.telefono_taller) setTelefonoTaller(data.telefono_taller);
+      if (!phoneNumber && data.telefono_taller) setTelefonoTaller(data.telefono_taller);
 
       // Detectar si la respuesta contiene una cotización para el modal de leads
       const tieneCotizacion = /(\$[\d.,]+|[\d.,]+ COP|costo|valor|estimad)/i.test(data.text ?? '');
@@ -452,7 +471,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       setTurnstileToken(null);
       try { turnstileRef.current?.reset(); } catch {}
     }
-  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, leadExito, language, t, sessionToken, chatState, storageKey]);
+  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, phoneNumber, leadExito, language, t, sessionToken, chatState, storageKey]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -594,10 +613,11 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           flex-direction: column;
           overflow: hidden;
           transform-origin: bottom right;
-          transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), opacity 0.2s ease;
+          transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), opacity 0.2s ease, visibility 0.25s;
           font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
         }
         .ai-chatbot-window.ai-cerrado {
+          visibility: hidden;
           transform: scale(0.7) translateY(20px);
           opacity: 0;
           pointer-events: none;
@@ -938,19 +958,22 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       `}</style>
 
       {/* ── Turnstile invisible (se renderiza oculto para obtener el token) ── */}
-      {turnstileSiteKey && (
+      {turnstileSiteKey && (Challenge ? (
+        <Challenge ref={turnstileRef} siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
+      ) : (
         <Turnstile
-          ref={turnstileRef}
+          ref={instance => { turnstileRef.current = instance ?? null; }}
           siteKey={turnstileSiteKey}
           onSuccess={token => setTurnstileToken(token)}
           onError={() => setTurnstileToken(null)}
+          onExpire={() => setTurnstileToken(null)}
           options={{ theme: 'light', size: 'invisible' }}
           style={{ display: 'none' }}
         />
-      )}
+      ))}
 
       {/* ── Ventana de Chat ── */}
-      <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} role="dialog" aria-label={t("ui.PublicAIChatbot.chat_with", { value1: workshopName })}>
+      <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} inert={!abierto} role="dialog" aria-label={t("ui.PublicAIChatbot.chat_with", { value1: workshopName })}>
         {/* Header */}
         <div className="ai-chatbot-header" style={{ background: primaryColor }}>
           <div className="ai-header-icon">🔧</div>
