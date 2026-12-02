@@ -53,6 +53,19 @@
     }
   },
   "asesor": {
+    "ingreso": {
+      "action": "Check in vehicle",
+      "title": "Check in vehicle · {{plate}}",
+      "linkRequired": "Link the customer and vehicle to check it in",
+      "view": "View order",
+      "saved": "Vehicle checked in",
+      "active": "This vehicle already has an active order",
+      "viewActive": "View active order",
+      "cancel": "Cancel",
+      "error": "Could not check in the vehicle. Try again.",
+      "reserve": "Reserve",
+      "full": "Full"
+    },
     "restart": "Start a conversation",
     "records": "Customer and vehicle",
     "phone": "Phone",

@@ -1,6 +1,6 @@
 import { confirmMulkiya, extractOcr, loadOcrShop, receiveOcrImage } from '../controllers/ocr.controller';
 import { Router } from 'express';
-import { answerChat, closeChat, escalateChat, inspectChat, limitChatPolling, linkChat, listChats, lookupChatRecords, pollChat, sendHumanChat } from '../controllers/chatSession.controller';
+import { answerChat, checkInChat, closeChat, escalateChat, inspectChat, limitChatPolling, linkChat, listChats, lookupChatRecords, pollChat, sendHumanChat } from '../controllers/chatSession.controller';
 import {
   chatConAsistente,
   chatPublicoCotizacion,
@@ -29,6 +29,7 @@ router.post('/public/sesion/:token/mensajes', turnstileGuard, distributedRateLim
 router.get('/admin/bandeja', requireAuth, listChats);
 router.get('/admin/bandeja/coincidencias', requireAuth, lookupChatRecords);
 router.put('/admin/bandeja/:id/vinculo', requireAuth, linkChat);
+router.post('/admin/bandeja/:id/ingreso', requireAuth, checkInChat);
 router.get('/admin/bandeja/:id', requireAuth, inspectChat);
 router.post('/admin/bandeja/:id/responder', requireAuth, answerChat);
 router.post('/admin/bandeja/:id/cerrar', requireAuth, closeChat);

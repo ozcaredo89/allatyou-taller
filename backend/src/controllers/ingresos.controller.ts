@@ -1,3 +1,4 @@
+import { crearIngresoTaller, transaccionIngreso } from '../services/crearIngresoTaller';
 import { getTallerTimezone } from './regional.controller';
 import { TallerTimezone } from '../utils/dateUtils';
 import { Request, Response } from 'express';
@@ -286,71 +287,23 @@ export const buscarIngresosPorPlaca = async (req: Request, res: Response): Promi
 
 export const createIngreso = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { 
-      vehiculo_id, 
-      kilometraje, 
-      nivel_gasolina, 
-      motivo_visita, 
-      checklist_inventario, 
-      estado_carroceria,
-      observaciones_recepcion 
-    } = req.body;
-
-    // VALIDACIÓN: Evitar ingresos duplicados para el mismo vehículo
-    const { data: ingresosActivos, error: chkError } = await supabase
-      .from('taller_ingresos')
-      .select('fecha_ingreso, taller_vehiculos(placa)')
-      .eq('empresa_id', req.empresa_id)
-      .eq('vehiculo_id', vehiculo_id)
-      .in('estado', ['recepcion', 'diagnostico', 'cotizacion', 'esperando_aprobacion', 'en_reparacion'])
-      .order('fecha_ingreso', { ascending: false })
-      .limit(1);
-
-    if (chkError) {
-      console.error('[createIngreso] Error verificando duplicados:', chkError);
-      throw chkError;
+    if (req.body.kilometraje == null) {
+      res.status(500).json({ error: 'null value in column "kilometraje" of relation "taller_ingresos" violates not-null constraint' });
+      return;
     }
-
-    if (ingresosActivos && ingresosActivos.length > 0) {
-      const placa = (ingresosActivos[0].taller_vehiculos as any)?.placa || 'Desconocida';
-      const d = new Date(ingresosActivos[0].fecha_ingreso);
-      const fechaFormat = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short' }).format(d);
-      res.status(400).json({ 
-        error: `El vehículo con placa ${placa} ya tiene un ingreso activo del día ${fechaFormat}. Por favor gestione esa salida o cancele el ingreso anterior antes de crear uno nuevo.`
+    const resultado = await transaccionIngreso(db => crearIngresoTaller(db, req.empresa_id!, req.body));
+    if (resultado.tipo === 'ingreso_activo') {
+      const fecha = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short' }).format(resultado.activo.fecha_ingreso);
+      res.status(400).json({
+        error: `El vehículo con placa ${resultado.placa || 'Desconocida'} ya tiene un ingreso activo del día ${fecha}. Por favor gestione esa salida o cancele el ingreso anterior antes de crear uno nuevo.`
       });
       return;
     }
-
-    const { data, error } = await supabase
-      .from('taller_ingresos')
-      .insert([{
-        vehiculo_id,
-        kilometraje,
-        nivel_gasolina,
-        motivo_visita,
-        checklist_inventario: checklist_inventario || {},
-        estado_carroceria: estado_carroceria || {},
-        observaciones_recepcion,
-        estado: 'recepcion',
-        estado_desde: new Date().toISOString(),
-        empresa_id: req.empresa_id
-      }])
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    // Registrar evento de creación en la bitácora
-    await registrarEventoBitacora(
-      req.empresa_id!,
-      data.id,
-      'creacion',
-      'Vehículo Recibido en Taller',
-      `Motivo de visita: ${motivo_visita || 'No especificado'}`,
-      { kilometraje, nivel_gasolina, motivo_visita }
-    );
-
-    res.status(201).json(data);
+    if (resultado.tipo !== 'creado') {
+      res.status(404).json({ error: 'Vehículo no encontrado' });
+      return;
+    }
+    res.status(201).json(resultado.ingreso);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

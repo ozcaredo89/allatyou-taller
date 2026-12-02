@@ -6,6 +6,7 @@ import api from '../services/api';
 import { useNavigate, useParams } from 'react-router-dom';
 import CreatableSelect from 'react-select/creatable';
 import { useTranslation } from 'react-i18next';
+import { nivelesGasolina } from '../utils/nivelesGasolina';
 
 interface OptionType {
   value: string;
@@ -20,8 +21,6 @@ const ChecklistItems = [
   { id: 'radio' },
   { id: 'documentos' },
 ];
-
-const NivelesGasolina = ['Reserva', '1/4', '1/2', '3/4', 'Lleno'];
 
 const NuevoIngreso: React.FC = () => {
   const { ask, dialog } = useLocalizedDialog();
@@ -684,7 +683,7 @@ const NuevoIngreso: React.FC = () => {
                   value={ingreso.nivel_gasolina}
                   onChange={e => setIngreso({...ingreso, nivel_gasolina: e.target.value})}
                 >
-                  {NivelesGasolina.map(nivel => (
+                  {nivelesGasolina.map(nivel => (
                     <option key={nivel} value={nivel}>{nivel}</option>
                   ))}
                 </select>
