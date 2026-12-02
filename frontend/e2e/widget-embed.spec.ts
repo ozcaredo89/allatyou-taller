@@ -20,7 +20,7 @@ test('el bundle aislado cotiza, escala y recupera el hilo en una landing estáti
     return route.fulfill({ contentType: 'text/javascript', body: `
       let options;
       window.turnstile = {
-        ready(callback) { callback(); },
+        ready() { throw new Error('Turnstile forbids ready() on an async script'); },
         render(element, config) {
           if (!document.body.contains(element)) throw new Error('Turnstile must be in the document');
           options = config;

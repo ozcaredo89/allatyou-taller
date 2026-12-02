@@ -2,11 +2,9 @@ import { useEffect, useImperativeHandle, useRef } from 'react';
 import type { ChatbotChallengeProps } from '../components/PublicAIChatbot';
 
 interface TurnstileApi {
-  ready(callback: () => void): void;
   render(element: HTMLElement, options: {
     sitekey: string;
     theme: 'light';
-    size: 'invisible';
     callback: (token: string) => void;
     'error-callback': () => void;
     'expired-callback': () => void;
@@ -22,18 +20,18 @@ let loading: Promise<TurnstileApi> | undefined;
 function loadTurnstile(): Promise<TurnstileApi> {
   if (loading) return loading;
   loading = new Promise((resolve, reject) => {
-    function ready() {
+    function scriptLoaded() {
       const api = browser.turnstile;
-      if (api) api.ready(() => resolve(api));
+      if (typeof api?.render === 'function') resolve(api);
       else reject(new Error('Turnstile did not initialize.'));
     }
-    if (browser.turnstile) {
-      ready();
+    if (typeof browser.turnstile?.render === 'function') {
+      scriptLoaded();
       return;
     }
     const existing = document.querySelector<HTMLScriptElement>(`script[src^="${scriptUrl}"]`);
     const script = existing ?? document.createElement('script');
-    script.addEventListener('load', ready, { once: true });
+    script.addEventListener('load', scriptLoaded, { once: true });
     script.addEventListener('error', () => reject(new Error('Turnstile could not load.')), { once: true });
     if (!existing) {
       script.src = `${scriptUrl}?render=explicit`;
@@ -64,7 +62,6 @@ export function EmbedTurnstile({ siteKey, onToken, ref }: ChatbotChallengeProps)
       const id = api.render(element, {
         sitekey: siteKey,
         theme: 'light',
-        size: 'invisible',
         callback: token => onToken(token),
         'expired-callback': () => onToken(null),
         'error-callback': () => onToken(null),
