@@ -5,7 +5,6 @@ import { I18nextProvider } from 'react-i18next';
 import { PublicAIChatbot, type ChatbotControls } from '../components/PublicAIChatbot';
 import es from '../locales/es/translation.json';
 import en from '../locales/en/translation.json';
-import { EmbedTurnstile } from './turnstile';
 
 const browser = window as Window & {
   abrirChatbotIA?: () => void;
@@ -58,7 +57,7 @@ if (script?.dataset.empresaSlug && !document.querySelector('allatyou-chat')) {
           if (value && openOnMount) value.open();
         }} empresaSlug={empresaSlug!} workshopName={workshopName} phoneNumber={phone}
           primaryColor={primaryColor} turnstileSiteKey={turnstileSitekey}
-          apiUrl={apiUrl?.replace(/\/+$/, '')} Challenge={EmbedTurnstile} />
+          apiUrl={apiUrl?.replace(/\/+$/, '')} />
       </I18nextProvider>
     ));
   }

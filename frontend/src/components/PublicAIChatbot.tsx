@@ -3,7 +3,7 @@ import { preferredLanguage } from '../utils/languagePreference';
 import { parseRegional, regionalDefaults } from '../utils/regional';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useRef, useEffect, useCallback, useImperativeHandle } from 'react';
-import { Turnstile } from '@marsidev/react-turnstile';
+import { TurnstileChallenge } from './TurnstileChallenge';
 import { generarLinkWhatsApp } from '../utils/whatsapp';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
@@ -54,6 +54,10 @@ interface PublicAIChatbotProps {
 
 const API_URL_DEFAULT = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
 const TURNSTILE_KEY_DEFAULT = import.meta.env.VITE_TURNSTILE_SITE_KEY ?? '';
+/** Tiempo máximo para esperar un token fresco de Turnstile antes de enviar. */
+const TURNSTILE_WAIT_MS = 10_000;
+
+class VerificationError extends Error {}
 
 // ─── Helper: Parsear texto del modelo para sugerencias y contenido limpio ─────
 
@@ -275,7 +279,7 @@ const ModalLead: React.FC<{
 
 export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   ref,
-  Challenge,
+  Challenge = TurnstileChallenge,
   empresaSlug,
   turnstileSiteKey = TURNSTILE_KEY_DEFAULT,
   workshopName = 'Nuestro Taller',
@@ -319,6 +323,54 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const turnstileRef = useRef<{ reset(): void }>(null);
+  // Los tokens de Turnstile son de un solo uso: se guardan aquí y se consumen al enviar.
+  const tokenRef = useRef<string | null>(null);
+  const tokenWaiters = useRef<((token: string | null) => void)[]>([]);
+
+  const renovarToken = useCallback(() => {
+    tokenRef.current = null;
+    setTurnstileToken(null);
+    try { turnstileRef.current?.reset(); } catch { /* Turnstile vuelve a intentar solo. */ }
+  }, []);
+
+  const recibirToken = useCallback((token: string | null) => {
+    const waiter = token ? tokenWaiters.current.shift() : undefined;
+    if (waiter && token) {
+      renovarToken();
+      waiter(token);
+      return;
+    }
+    tokenRef.current = token;
+    setTurnstileToken(token);
+  }, [renovarToken]);
+
+  /** Entrega un token fresco; si aún no hay, espera a que Turnstile lo genere. */
+  const obtenerToken = useCallback((): Promise<string | null> => {
+    if (!turnstileSiteKey) return Promise.resolve(null);
+    const current = tokenRef.current;
+    if (current) {
+      renovarToken();
+      return Promise.resolve(current);
+    }
+    return new Promise(resolve => {
+      const waiter = (token: string | null) => { clearTimeout(timer); resolve(token); };
+      const timer = setTimeout(() => {
+        tokenWaiters.current = tokenWaiters.current.filter(item => item !== waiter);
+        resolve(null);
+      }, TURNSTILE_WAIT_MS);
+      tokenWaiters.current.push(waiter);
+    });
+  }, [turnstileSiteKey, renovarToken]);
+
+  /** Headers de una petición protegida por turnstileGuard; falla si no hay token. */
+  const headersVerificados = useCallback(async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (!turnstileSiteKey) return headers;
+    const token = await obtenerToken();
+    if (!token) throw new VerificationError();
+    headers['cf-turnstile-token'] = token;
+    return headers;
+  }, [turnstileSiteKey, obtenerToken]);
 
   useEffect(() => {
     try { setSessionToken(localStorage.getItem(storageKey)); } catch { setSessionToken(null); }
@@ -391,8 +443,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
     setCargando(true);
 
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (turnstileToken) headers['cf-turnstile-token'] = turnstileToken;
+      const headers = await headersVerificados();
 
       const human = sessionToken && (chatState === 'escalado' || chatState === 'humano');
       const route = human ? `/ai/public/sesion/${sessionToken}/mensajes` : '/ai/public/chat';
@@ -459,19 +510,19 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         {
           role: 'model',
           parts: [{
-            text: fallback || err.message?.includes('servicio')
-              ? t('ui.PublicAIChatbot.unavailable', { contact: telefonoTaller ? t('ui.PublicAIChatbot.contact_phone', { phone: telefonoTaller }) : t('ui.PublicAIChatbot.contact_us_directly_for_a_quote') })
-              : t('ui.PublicAIChatbot.connection_error_please_try_again_in_a_moment'),
+            text: err instanceof VerificationError
+              ? t('ui.PublicAIChatbot.verification_failed')
+              : fallback || err.message?.includes('servicio')
+                ? t('ui.PublicAIChatbot.unavailable', { contact: telefonoTaller ? t('ui.PublicAIChatbot.contact_phone', { phone: telefonoTaller }) : t('ui.PublicAIChatbot.contact_us_directly_for_a_quote') })
+                : t('ui.PublicAIChatbot.connection_error_please_try_again_in_a_moment'),
           }],
           timestamp: new Date(),
         },
       ]);
     } finally {
       setCargando(false);
-      setTurnstileToken(null);
-      try { turnstileRef.current?.reset(); } catch {}
     }
-  }, [mensajes, cargando, turnstileToken, apiUrl, empresaSlug, fallback, telefonoTaller, phoneNumber, leadExito, language, t, sessionToken, chatState, storageKey]);
+  }, [mensajes, cargando, headersVerificados, apiUrl, empresaSlug, fallback, telefonoTaller, phoneNumber, leadExito, language, t, sessionToken, chatState, storageKey]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -483,8 +534,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
     setCargando(true);
     setAdvisorError(false);
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (turnstileToken) headers['cf-turnstile-token'] = turnstileToken;
+      const headers = await headersVerificados();
       const response = await fetch(`${apiUrl}/ai/public/sesion/${sessionToken}/escalar`, {
         method: 'POST', headers, body: JSON.stringify({ empresa_slug: empresaSlug }),
       });
@@ -493,8 +543,6 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
       setChatState(data.estado);
     } catch { setAdvisorError(true); } finally {
       setCargando(false);
-      setTurnstileToken(null);
-      try { turnstileRef.current?.reset(); } catch {}
     }
   }
 
@@ -960,20 +1008,8 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         }
       `}</style>
 
-      {/* ── Turnstile invisible (se renderiza oculto para obtener el token) ── */}
-      {turnstileSiteKey && (Challenge ? (
-        <Challenge ref={turnstileRef} siteKey={turnstileSiteKey} onToken={setTurnstileToken} />
-      ) : (
-        <Turnstile
-          ref={instance => { turnstileRef.current = instance ?? null; }}
-          siteKey={turnstileSiteKey}
-          onSuccess={token => setTurnstileToken(token)}
-          onError={() => setTurnstileToken(null)}
-          onExpire={() => setTurnstileToken(null)}
-          options={{ theme: 'light', size: 'invisible' }}
-          style={{ display: 'none' }}
-        />
-      ))}
+      {/* ── Turnstile fuera de pantalla (genera el token antes de cada envío) ── */}
+      {turnstileSiteKey && <Challenge ref={turnstileRef} siteKey={turnstileSiteKey} onToken={recibirToken} />}
 
       {/* ── Ventana de Chat ── */}
       <div className={`ai-chatbot-window ${abierto ? '' : 'ai-cerrado'}`} inert={!abierto} role="dialog" aria-label={t("ui.PublicAIChatbot.chat_with", { value1: workshopName })}>
@@ -1050,10 +1086,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           </form>
           {sessionToken && chatState !== 'cerrado' && landingRegion.timezone === 'Asia/Dubai' && <MulkiyaScan
             apiUrl={apiUrl} slug={empresaSlug} session={sessionToken} language={language}
-            turnstileToken={turnstileToken} resetTurnstile={() => {
-              setTurnstileToken(null);
-              try { turnstileRef.current?.reset(); } catch {}
-            }}
+            turnstileToken={turnstileToken} resetTurnstile={renovarToken}
           />}
           {sessionToken && chatState === 'bot' && <button type="button" disabled={cargando} onClick={askForAdvisor}>{t('asesor.request')}</button>}
           {(chatState === 'escalado' || chatState === 'humano') && <p role="status">{t('asesor.queued')}</p>}
