@@ -1,5 +1,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { languagePreference, preferredLanguage } from './utils/languagePreference';
+export { preferredLanguage } from './utils/languagePreference';
 
 import translationES from './locales/es/translation.json';
 import translationEN from './locales/en/translation.json';
@@ -12,18 +14,6 @@ const resources = {
     translation: translationEN
   }
 };
-
-// La clave anterior también guardaba el idioma automático al iniciar.
-const languagePreference = 'taller_language_choice';
-
-export function preferredLanguage(): 'es' | 'en' | undefined {
-  try {
-    const language = localStorage.getItem(languagePreference);
-    return language === 'es' || language === 'en' ? language : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export function chooseLanguage(language: 'es' | 'en') {
   try {

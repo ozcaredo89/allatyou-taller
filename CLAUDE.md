@@ -37,6 +37,7 @@ Rutas en `backend/src/routes/<x>.routes.ts`, lógica en `backend/src/controllers
 | Acceso, equipo, dispositivos | `auth`, `middlewares/auth.middleware` | `pages/{Login,Registro,Equipo,Configuracion}`, `context/AuthContext` | `recuperacion-contrasena.md` |
 | Técnicos y liquidaciones | `tecnicos`, `liquidaciones` | `pages/ReporteLiquidaciones`, `components/ModalAsignarTecnicos` | — |
 | IA (chatbot público y usos internos) | `ai`, `services/aiRouter.service`, `middlewares/{turnstile,distributedRateLimiter,tenantGuard,budgetGuard}` | `components/{PublicAIChatbot,AIChatDrawer,NotaPorVoz}` | `ia.md` |
+| Widget público en landings externas | Endpoints públicos de IA | `src/embed/chatbot.tsx`, `vite.embed.config.ts` | `widget-embebible.md` |
 | Kiosco de autoservicio | `kiosco` | `pages/Kiosco` (`/kiosco/:slug`) | — |
 | Precios públicos y API externa | `precios` (`/api/public/precios`), `integraciones`, `middlewares/apiKey.middleware` | — | — |
 | Estilo visual | — | `components/ModalConfirmacion`, `index.css` | `ui-design-system.md` |
