@@ -53,6 +53,20 @@
     }
   },
   "asesor": {
+    "ingreso": {
+      "action": "Registrar ingreso",
+      "title": "Registrar ingreso · {{plate}}",
+      "linkRequired": "Vincula el cliente y el vehículo para registrar el ingreso",
+      "view": "Ver orden",
+      "saved": "Ingreso registrado",
+      "active": "Este vehículo ya tiene una orden activa",
+      "viewActive": "Ver orden activa",
+      "cancel": "Cancelar",
+      "error": "No se pudo registrar el ingreso. Intenta de nuevo.",
+      "mileage": "Kilometraje actual (opcional)",
+      "reserve": "Reserva",
+      "full": "Lleno"
+    },
     "restart": "Iniciar una conversación",
     "records": "Cliente y vehículo",
     "phone": "Teléfono",

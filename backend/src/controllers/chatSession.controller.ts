@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { seguimientoDb } from '../config/seguimientoDb';
 import { createChatToken, hashChatToken } from '../services/chatSession.service';
+import { crearIngresoTaller, transaccionIngreso } from '../services/crearIngresoTaller';
 
 const notFound = { error: 'Servicio no disponible para este taller.' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,12 +97,76 @@ export const inspectChat = async (req: Request, res: Response): Promise<void> =>
   if (!uuid.test(id)) { res.sendStatus(404); return; }
   try {
     const { rows } = await seguimientoDb().query(
-      'SELECT id, estado, resumen, contacto, vehiculo, cliente_id, vehiculo_id FROM taller_chat_sesiones WHERE empresa_id = $1 AND id = $2',
+      `SELECT s.id, s.estado, s.resumen, s.contacto, s.vehiculo, s.cliente_id, s.vehiculo_id, s.ingreso_id,
+         v.placa AS placa_vinculada
+       FROM taller_chat_sesiones s LEFT JOIN taller_vehiculos v ON v.empresa_id = s.empresa_id AND v.id = s.vehiculo_id
+       WHERE s.empresa_id = $1 AND s.id = $2`,
       [req.empresa_id, id]
     );
     if (!rows.length) { res.sendStatus(404); return; }
     res.json({ ...rows[0], mensajes: await getChatMessages(req.empresa_id!, id) });
   } catch { res.sendStatus(503); }
+};
+
+export const checkInChat = async (req: Request, res: Response): Promise<void> => {
+  if (req.user?.rol === 'compras') { res.sendStatus(403); return; }
+  const id = String(req.params.id);
+  if (!uuid.test(id)) { res.sendStatus(404); return; }
+  const { motivo_visita, kilometraje, nivel_gasolina, idempotency_key } = req.body ?? {};
+  const motivo = typeof motivo_visita === 'string' ? motivo_visita.trim() : '';
+  if (!motivo || typeof idempotency_key !== 'string' || !uuid.test(idempotency_key) ||
+      (kilometraje !== undefined && (!Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 2147483647)) ||
+      (nivel_gasolina !== undefined && !['Reserva', '1/4', '1/2', '3/4', 'Lleno'].includes(nivel_gasolina))) {
+    res.status(400).json({ error: 'datos_invalidos' });
+    return;
+  }
+  const empresa = req.empresa_id!;
+  try {
+    const result = await transaccionIngreso(async db => {
+      // La sesión es la unidad de idempotencia, incluso entre claves o asesores distintos.
+      const { rows: [session] } = await db.query(
+        'SELECT cliente_id, vehiculo_id, ingreso_id, estado FROM taller_chat_sesiones WHERE empresa_id = $1 AND id = $2 FOR UPDATE',
+        [empresa, id]
+      );
+      if (!session) return { status: 404, body: notFound };
+      if (session.ingreso_id) {
+        const { rows: [ingreso] } = await db.query(
+          'SELECT estado FROM taller_ingresos WHERE empresa_id = $1 AND id = $2', [empresa, session.ingreso_id]
+        );
+        return ingreso ? { status: 200, body: { ingreso_id: session.ingreso_id, estado: ingreso.estado } }
+          : { status: 404, body: notFound };
+      }
+      if (!session.cliente_id || !session.vehiculo_id) {
+        return { status: 409, body: { error: 'vinculo_requerido' } };
+      }
+      const { rowCount: clienteEncontrado } = await db.query(
+        'SELECT 1 FROM taller_clientes WHERE empresa_id = $1 AND id = $2', [empresa, session.cliente_id]
+      );
+      if (!clienteEncontrado) return { status: 404, body: notFound };
+      if (!['escalado', 'humano'].includes(session.estado)) return { status: 409, body: { error: 'sesion_no_disponible' } };
+      const result = await crearIngresoTaller(db, empresa, {
+        vehiculo_id: session.vehiculo_id, kilometraje, nivel_gasolina, motivo_visita: motivo,
+      }, { clienteId: session.cliente_id, autor: req.user_email! });
+      if (result.tipo === 'vehiculo_no_encontrado') return { status: 404, body: notFound };
+      if (result.tipo === 'vinculo_requerido') return { status: 409, body: { error: 'vinculo_requerido' } };
+      if (result.tipo === 'ingreso_activo') {
+        return { status: 409, body: { error: 'ingreso_activo', ingreso_id: result.activo.id } };
+      }
+      const { rows: [taller] } = await db.query('SELECT locale FROM taller_empresas WHERE id = $1', [empresa]);
+      const mensaje = taller?.locale === 'en-AE'
+        ? `Your vehicle ${result.placa} has been checked in. We'll keep you posted on its progress.`
+        : `Registramos el ingreso de tu vehículo ${result.placa}. Te avisaremos cuando avance.`;
+      await db.query('UPDATE taller_chat_sesiones SET ingreso_id = $3 WHERE empresa_id = $1 AND id = $2',
+        [empresa, id, result.ingreso.id]);
+      const confirmacion = await db.query('SELECT * FROM taller_chat_responder($1, $2, $3)', [empresa, id, mensaje]);
+      if (!confirmacion.rowCount) throw new Error('No se pudo registrar el mensaje de ingreso.');
+      return { status: 201, body: { ingreso_id: result.ingreso.id, estado: result.ingreso.estado } };
+    });
+    res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error('[checkInChat]', error);
+    res.sendStatus(503);
+  }
 };
 
 export const answerChat = async (req: Request, res: Response): Promise<void> => {

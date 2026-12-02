@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Client } from 'pg';
+import { Client, type PoolClient } from 'pg';
+import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
 
 async function main() {
@@ -42,7 +43,8 @@ async function main() {
       CREATE TABLE taller_ingresos (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(), empresa_id uuid, vehiculo_id uuid, estado text,
         items_factura jsonb, diagnostico_mecanico jsonb, motivo_visita text, motivo_cancelacion text,
-        kilometraje int, nivel_gasolina text, resena_estado text, estado_desde timestamptz,
+        kilometraje int NOT NULL DEFAULT 0, nivel_gasolina text, resena_estado text, estado_desde timestamptz,
+        checklist_inventario jsonb, estado_carroceria jsonb, observaciones_recepcion text,
         fecha_ingreso timestamptz DEFAULT now(), updated_at timestamptz
       );
     `);
@@ -61,6 +63,8 @@ async function main() {
     }
 
     process.env.DATABASE_URL = url;
+    process.env.SUPABASE_URL ||= 'http://localhost:1';
+    process.env.SUPABASE_ANON_KEY ||= 'test-only';
     const { seguimientoDb } = await import('../src/config/seguimientoDb');
     const pool = seguimientoDb();
     // Ejecutar el código de producción en la misma sesión y transacción del fixture.
@@ -70,6 +74,72 @@ async function main() {
     const uno = async (sql: string, valores: unknown[] = []) => (await db.query(sql, valores)).rows[0];
     const { id: empresa } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
     const { id: otra } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
+    const { checkInChat } = await import('../src/controllers/chatSession.controller');
+    const { createIngreso } = await import('../src/controllers/ingresos.controller');
+    // Mantiene todo el fixture dentro de su transacción sin abrir otra conexión.
+    Object.defineProperty(pool, 'connect', { value: async () => ({
+      query: (sql: string, params?: unknown[]) => {
+        if (sql === 'BEGIN') return db.query('SAVEPOINT endpoint');
+        if (sql === 'COMMIT') return db.query('RELEASE SAVEPOINT endpoint');
+        if (sql === 'ROLLBACK') return db.query('ROLLBACK TO SAVEPOINT endpoint');
+        return db.query(sql, params);
+      },
+      release() {},
+    }) as PoolClient });
+    await db.query('SAVEPOINT pruebas_chat');
+    const { id: clienteChat } = await uno('INSERT INTO taller_clientes (empresa_id) VALUES ($1) RETURNING id', [empresa]);
+    const auto = async (taller: string, cliente: string | null) => (await uno(
+      "INSERT INTO taller_vehiculos (empresa_id,cliente_id,placa) VALUES ($1,$2,'ABC123') RETURNING id", [taller,cliente])).id;
+    const autoChat = await auto(empresa, clienteChat);
+    const crearSesion = async (cliente: string | null, vehiculo: string | null) => (await uno(
+      `INSERT INTO taller_chat_sesiones (empresa_id, token_hash, expira_en, estado, cliente_id, vehiculo_id)
+       VALUES ($1,$2,now()+interval '1 day','escalado',$3,$4) RETURNING id`, [empresa, randomUUID(), cliente, vehiculo])).id;
+    const llamar = async (handler: typeof checkInChat, req: object) => {
+      const response = {
+        code: 200, body: undefined as any,
+        status(code: number) { this.code = code; return this; },
+        sendStatus(code: number) { this.code = code; return this; },
+        json(body: any) { this.body = body; return this; },
+      };
+      await handler(req as Request, response as unknown as Response);
+      return response;
+    };
+    const asesor = 'asesor@example.com';
+    const solicitud = { empresa_id: empresa, user_email: asesor, user: { rol: 'tecnico' },
+      body: { motivo_visita: 'Cambio de aceite', idempotency_key: randomUUID() } };
+    const registrar = (id: string, extra = {}) => llamar(checkInChat, { ...solicitud, params: { id }, ...extra });
+    const sesion = await crearSesion(clienteChat, autoChat);
+    assert.equal((await registrar(sesion, { user: { rol: 'compras' } })).code, 403);
+    assert.equal((await registrar(sesion, { empresa_id: otra })).code, 404);
+    assert.equal((await registrar(await crearSesion(clienteChat, await auto(otra, null)))).code, 404);
+    assert.equal((await registrar(await crearSesion(null, autoChat))).body.error, 'vinculo_requerido');
+    const alta = await registrar(sesion);
+    assert.equal(alta.code, 201);
+    assert.equal(alta.body.estado, 'recepcion');
+    const ordenChat = alta.body.ingreso_id;
+    for (const extra of [{}, { body: { ...solicitud.body, idempotency_key: randomUUID() } }]) {
+      const repetido = await registrar(sesion, extra);
+      assert.equal(repetido.code, 200);
+      assert.equal(repetido.body.ingreso_id, ordenChat);
+    }
+    const activo = await registrar(await crearSesion(clienteChat, autoChat));
+    assert.equal(activo.code, 409);
+    assert.deepEqual(activo.body, { error: 'ingreso_activo', ingreso_id: ordenChat });
+    const ordenRegistrada = await uno('SELECT estado_desde, kilometraje FROM taller_ingresos WHERE empresa_id = $1 AND id = $2',
+      [empresa, ordenChat]);
+    assert.ok(ordenRegistrada.estado_desde);
+    assert.equal(ordenRegistrada.kilometraje, null);
+    assert.deepEqual((await uno('SELECT metadata FROM taller_ingresos_bitacora WHERE empresa_id = $1 AND ingreso_id = $2',
+      [empresa, ordenChat])).metadata, { motivo_visita: 'Cambio de aceite', origen: 'Chat web', autor: asesor });
+    assert.deepEqual((await db.query('SELECT autor, contenido FROM taller_chat_mensajes WHERE empresa_id = $1 AND sesion_id = $2',
+      [empresa, sesion])).rows, [{ autor: 'asesor', contenido: 'Registramos el ingreso de tu vehículo ABC123. Te avisaremos cuando avance.' }]);
+    const reqManual = { empresa_id: empresa, body: { vehiculo_id: await auto(empresa, clienteChat), kilometraje: 200 } };
+    const manual = await llamar(createIngreso, reqManual);
+    assert.equal(manual.code, 201, JSON.stringify(manual.body));
+    assert.equal(manual.body.estado, 'recepcion');
+    assert.equal(manual.body.kilometraje, 200);
+    assert.equal((await llamar(createIngreso, reqManual)).code, 400);
+    await db.query('ROLLBACK TO SAVEPOINT pruebas_chat');
     const { id: admin } = await uno(
       'INSERT INTO taller_empresas_correos (empresa_id, rol, is_verified) VALUES ($1, $2, true) RETURNING id', [empresa, 'admin']);
     await db.query('SAVEPOINT ultimo_admin');

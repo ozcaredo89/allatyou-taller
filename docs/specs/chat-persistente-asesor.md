@@ -18,8 +18,13 @@
 * GET `/api/ai/public/sesion/:token/mensajes?empresa_slug=&desde=` devuelve estado y mensajes públicos con 404 uniforme. Aplica límite propio y omite presupuesto de IA.
 * POST /api/ai/public/sesion/:token/escalar y /mensajes reciben empresa_slug y contenido cuando corresponda. Conservan Turnstile y evitan el LLM.
 * Panel JWT usa GET /api/ai/admin/bandeja, /:id y /coincidencias, POST /:id/responder y /cerrar, y PUT /:id/vinculo.
+* GET /api/ai/admin/bandeja/:id incluye `ingreso_id` y `placa_vinculada`.
+* POST /api/ai/admin/bandeja/:id/ingreso admite admin y técnico. Recibe `motivo_visita`, `idempotency_key` UUID y opcionalmente `kilometraje` y `nivel_gasolina`.
+* Responde 201 con `{ ingreso_id, estado: 'recepcion' }`, 200 con la orden si ya estaba vinculada, 409 `vinculo_requerido` o 409 `ingreso_activo` con su ID.
+* `20261201_chat_ingreso.sql` agrega la FK con `ON DELETE SET NULL` y admite kilometraje desconocido. Una transacción bloquea sesión y vehículo y registra orden, bitácora y mensaje localizado. Nuevo Ingreso comparte el bloqueo del vehículo.
 
 ## 4. Frontend & Criterios
 * La página pública `GET /chat/:slug` recupera el hilo tras recargar y consulta cada 5 s durante la atención humana. Textos y aviso legal dependen del taller.
 * `/:slug/bandeja` muestra casos y tiempo de primera respuesta. Dos respuestas concurrentes fijan esa marca una sola vez.
 * Probar token vencido, aislamiento, pausa del bot, polling sin LLM y primera respuesta registrada una sola vez.
+* Solo el asesor inicia el ingreso desde el modal con el resumen editable. Los reintentos sobre la sesión devuelven la misma orden. El cliente recupera la confirmación desde el chat.
