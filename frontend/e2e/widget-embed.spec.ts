@@ -23,6 +23,8 @@ test('el bundle aislado cotiza, escala y recupera el hilo en una landing estáti
         ready() { throw new Error('Turnstile forbids ready() on an async script'); },
         render(element, config) {
           if (!document.body.contains(element)) throw new Error('Turnstile must be in the document');
+          // Cloudflare no ejecuta el reto en un contenedor con display:none.
+          if (getComputedStyle(element).display === 'none') throw new Error('Turnstile cannot run hidden');
           options = config;
           config.callback('token-prueba');
           return 'widget-id';
@@ -95,4 +97,66 @@ test('el bundle aislado cotiza, escala y recupera el hilo en una landing estáti
   await expect(dialog.getByText(reply)).toBeVisible({ timeout: 10_000 });
   await page.evaluate(() => (window as Window & { AllAtYouChat?: { close(): void } }).AllAtYouChat?.close());
   await expect(dialog).toBeHidden();
+});
+
+/** Landing estática con un Turnstile simulado que entrega cada token con retraso. */
+async function landingConTurnstileLento(page: import('@playwright/test').Page, delayMs: number | null) {
+  const landing = readFileSync('e2e/fixtures/widget-landing.html', 'utf8');
+  const bundle = readFileSync('dist/embed/chatbot.js', 'utf8');
+  const chatTokens: (string | undefined)[] = [];
+  await page.route('**/widget-fixture.html', route => route.fulfill({ contentType: 'text/html', body: landing }));
+  await page.route('https://taller.allatyou.com/embed/chatbot.js', route =>
+    route.fulfill({ contentType: 'text/javascript', body: bundle }));
+  await page.route('https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', route =>
+    route.fulfill({ contentType: 'text/javascript', body: `
+      let options; let issued = 0;
+      const emitir = () => { if (${delayMs} !== null) setTimeout(() => options.callback('token-' + (++issued)), ${delayMs ?? 0}); };
+      window.turnstile = {
+        render(element, config) { options = config; emitir(); return 'widget-id'; },
+        reset() { emitir(); },
+        remove() {},
+      };
+    ` }));
+  await page.route('https://api.example.com/api/**', async route => {
+    const request = route.request();
+    const headers = { 'Access-Control-Allow-Origin': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: {
+      ...headers, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type, cf-turnstile-token',
+    } });
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/auth/regional/')) return route.fulfill({ headers, json: {
+      timezone: 'America/Bogota', locale: 'es-CO', moneda: 'COP',
+    } });
+    if (path.endsWith('/chat')) {
+      chatTokens.push(request.headers()['cf-turnstile-token']);
+      return route.fulfill({ headers, json: { text: 'Respuesta ' + chatTokens.length, estado: 'bot' } });
+    }
+    return route.fulfill({ headers, json: {} });
+  });
+  await page.goto('/widget-fixture.html');
+  await page.getByRole('button', { name: 'Cotizar en línea' }).click();
+  return { dialog: page.getByRole('dialog', { name: /Eurofrenos Cali/ }), chatTokens };
+}
+
+test('el widget espera un token fresco de Turnstile antes de cada mensaje', async ({ page }) => {
+  const { dialog, chatTokens } = await landingConTurnstileLento(page, 1500);
+  const box = dialog.getByRole('textbox', { name: /escribe tu mensaje/i });
+  // El primer mensaje sale antes de que Turnstile entregue el token: debe esperarlo.
+  await box.fill('Primera pregunta');
+  await dialog.getByRole('button', { name: /enviar mensaje/i }).click();
+  await expect(dialog.getByText('Respuesta 1')).toBeVisible({ timeout: 8_000 });
+  // El segundo usa un token nuevo, nunca el ya consumido.
+  await box.fill('Segunda pregunta');
+  await dialog.getByRole('button', { name: /enviar mensaje/i }).click();
+  await expect(dialog.getByText('Respuesta 2')).toBeVisible({ timeout: 8_000 });
+  expect(chatTokens).toEqual(['token-1', 'token-2']);
+});
+
+test('sin token de Turnstile el widget no envía y lo explica', async ({ page }) => {
+  test.setTimeout(30_000);
+  const { dialog, chatTokens } = await landingConTurnstileLento(page, null);
+  await dialog.getByRole('textbox', { name: /escribe tu mensaje/i }).fill('Hola');
+  await dialog.getByRole('button', { name: /enviar mensaje/i }).click();
+  await expect(dialog.getByText(/No pudimos verificar tu conexión/)).toBeVisible({ timeout: 15_000 });
+  expect(chatTokens).toEqual([]);
 });

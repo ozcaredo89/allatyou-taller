@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef } from 'react';
-import type { ChatbotChallengeProps } from '../components/PublicAIChatbot';
+import type { ChatbotChallengeProps } from './PublicAIChatbot';
 
 interface TurnstileApi {
   render(element: HTMLElement, options: {
@@ -42,7 +42,13 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
-export function EmbedTurnstile({ siteKey, onToken, ref }: ChatbotChallengeProps) {
+/**
+ * Turnstile en modo administrado, fuera de pantalla.
+ * Cloudflare no ejecuta el reto dentro de un contenedor con display:none ni dentro de
+ * un Shadow DOM, así que el contenedor vive en el documento principal, visible para el
+ * navegador pero desplazado fuera del viewport (mismo enfoque del chatbot anterior).
+ */
+export function TurnstileChallenge({ siteKey, onToken, ref }: ChatbotChallengeProps) {
   const widget = useRef<{ api: TurnstileApi; id: string } | null>(null);
   useImperativeHandle(ref, () => ({
     reset() {
@@ -52,9 +58,11 @@ export function EmbedTurnstile({ siteKey, onToken, ref }: ChatbotChallengeProps)
   }), []);
 
   useEffect(() => {
-    // Cloudflare puede buscar el iframe en el documento principal al renovar el token.
     const element = document.createElement('div');
-    element.hidden = true;
+    element.setAttribute('aria-hidden', 'true');
+    Object.assign(element.style, {
+      position: 'fixed', left: '-9999px', top: '0', opacity: '0', pointerEvents: 'none',
+    });
     document.body.append(element);
     let active = true;
     void loadTurnstile().then(api => {

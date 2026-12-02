@@ -2136,6 +2136,7 @@
       "open_virtual_assistant": "Abrir asistente virtual",
       "close_virtual_assistant": "Cerrar asistente virtual",
       "connection_error_please_try_again_in_a_moment": "⚠️ Error de conexión. Por favor intenta de nuevo en un momento.",
+      "verification_failed": "⚠️ No pudimos verificar tu conexión. Recarga la página e intenta de nuevo.",
       "contact_us_directly_for_a_quote": "Por favor contáctanos directamente para cotizar.",
       "request_a_callback": "📞 Solicitar que me contacten",
       "a_phone_number_is_required": "El número de teléfono es obligatorio.",
