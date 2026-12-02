@@ -43,6 +43,7 @@ interface Gasto {
   ingreso_id?: string;
   item_id?: string;
   taller_categorias_gastos?: Categoria;
+  taller_gastos_recurrentes?: { id: string } | null;
   taller_ingresos?: {
     id: string;
     estado: string;
@@ -80,6 +81,13 @@ type AvisoPago = {
   params: { anterior?: OpcionVencimiento | null; siguiente?: OpcionVencimiento | null; actual?: OpcionVencimiento | null };
 };
 
+type RespuestaCalendario = {
+  error?: unknown;
+  params?: { periodo?: string; desde?: string; hasta?: string; con_calendario?: boolean; pago?: { fecha: string; monto: number } | null };
+};
+
+const CONFLICTOS_PAGO = ['GASTO_PERIODO_DUPLICADO', 'GASTO_PERIODO_SOLAPADO', 'GASTO_ABONO_NOTA_REQUERIDA'];
+
 const FRECUENCIA_VALUES = ['diario', 'semanal', 'quincenal', 'mensual', 'anual'];
 
 
@@ -104,7 +112,7 @@ const Gastos: React.FC = () => {
   const { t } = useTranslation();
   const calendarioFecha = new Intl.DateTimeFormat(displayLocale(), { dateStyle: 'medium', timeZone: 'UTC' });
   const fechaCalendario = (fecha: string) => calendarioFecha.format(new Date(fecha + 'T00:00:00Z'));
-  const mensajeCalendario = (respuesta: { error?: unknown; params?: { periodo?: string } } | undefined, fallback: string) => {
+  const mensajeCalendario = (respuesta: RespuestaCalendario | undefined, fallback: string) => {
     const { error, params } = respuesta ?? {};
     const claves: Record<string, string> = {
       CALENDARIO_GASTO_INVALIDO: 'calendario_invalido',
@@ -116,12 +124,22 @@ const Gastos: React.FC = () => {
       GASTO_PERIODO_SOLAPADO: 'solapado',
       GASTO_ABONO_NOTA_REQUERIDA: 'abono_nota_requerida',
     };
-    if (typeof error === 'string' && claves[error]) {
+    if (typeof error === 'string' && CONFLICTOS_PAGO.includes(error) && params?.pago && params.desde && params.hasta) {
+      return [
+        t(error === 'GASTO_PERIODO_SOLAPADO' ? 'gastos.calendario.detalle_solapado' : 'gastos.calendario.detalle_pago', {
+          monto: formatearDinero(params.pago.monto), fecha: fechaCalendario(params.pago.fecha),
+          desde: fechaCalendario(params.desde), hasta: fechaCalendario(params.hasta),
+        }),
+        t(params.con_calendario ? 'gastos.calendario.otro_vencimiento' : 'gastos.calendario.otra_fecha'),
+        error !== 'GASTO_PERIODO_SOLAPADO' && t('gastos.calendario.instrucciones_abono'),
+      ].filter(Boolean).join(' ');
+    }
+    if (typeof error === 'string' && Object.hasOwn(claves, error)) {
       return t('gastos.calendario.' + claves[error], {
         periodo: t('gastos.calendario.periodo.' + (params?.periodo || 'cubierto')),
       });
     }
-    return localizedApiError(error, fallback);
+    return fallback;
   };
   const descripcionVencimiento = ({ fecha, desde, hasta }: OpcionVencimiento) => t('gastos.calendario.vista', {
     fecha: fechaCalendario(fecha), desde: fechaCalendario(desde), hasta: fechaCalendario(hasta),
@@ -174,7 +192,7 @@ const Gastos: React.FC = () => {
     categoria_id: '',
     monto_estimado: '',
     frecuencia: 'mensual',
-    calendario_pago: calendarioInicial('mensual'),
+    calendario_pago: calendarioInicial('mensual') as CalendarioPago | null,
     fecha_inicio: bogotaToday(undefined, regional.timezone),
     notas: '',
   });
@@ -190,6 +208,11 @@ const Gastos: React.FC = () => {
 
   const [vencimientoConfirm, setVencimientoConfirm] = useState('');
   const [avisoPago, setAvisoPago] = useState<AvisoPago | null>(null);
+  const [ofrecerCalendario, setOfrecerCalendario] = useState(false);
+  const plantillaEditandoPago = recurrentes.find(rec => rec.id === gastos.find(gasto => gasto.id === editingGastoId)?.taller_gastos_recurrentes?.id);
+  const reportarConflicto = (respuesta: RespuestaCalendario | undefined) => {
+    setOfrecerCalendario(typeof respuesta?.error === 'string' && CONFLICTOS_PAGO.includes(respuesta.error) && respuesta.params?.con_calendario === false);
+  };
   const vistaPlantilla = useVistaCalendario(formRec.frecuencia,
     modalOpen && modalTab === 'recurrente' ? formRec.calendario_pago : null, formRec.fecha_inicio, false);
   const vistaPago = useVistaCalendario(confirmRecurrente?.frecuencia ?? '',
@@ -393,7 +416,8 @@ const Gastos: React.FC = () => {
       }
       await cargarGastos();
     } catch (err: any) {
-      setError(mensajeCalendario(err?.response?.data, t('gastos.error_monto')));
+      reportarConflicto(err?.response?.data);
+      setError(mensajeCalendario(err?.response?.data, t('ui.Gastos.could_not_record_the_expense')));
     } finally {
       setSaving(false);
     }
@@ -401,7 +425,7 @@ const Gastos: React.FC = () => {
 
   // ── Guardar o actualizar plantilla recurrente ──
   const handleGuardarRecurrente = async () => {
-    if (!vistaPlantilla?.vista) { setError(t('gastos.calendario.calendario_invalido')); return; }
+    if (formRec.calendario_pago && !vistaPlantilla?.vista) { setError(t('gastos.calendario.calendario_invalido')); return; }
     if (!formRec.nombre.trim()) { setError(t('gastos.error_nombre')); return; }
     const monto = parseInt(formRec.monto_estimado.replace(/\D/g, ''), 10);
     if (!monto || monto <= 0) { setError(t('gastos.error_monto_estimado')); return; }
@@ -467,7 +491,7 @@ const Gastos: React.FC = () => {
   };
 
   // ── Abrir edición de una plantilla recurrente ──
-  const handleAbrirEditarRecurrente = (rec: Recurrente) => {
+  const handleAbrirEditarRecurrente = (rec: Recurrente, configurar = false) => {
     resetForm();
     setEditingRecurrenteId(rec.id);
     setModalTab('recurrente');
@@ -476,9 +500,9 @@ const Gastos: React.FC = () => {
       categoria_id: rec.taller_categorias_gastos?.id || '',
       monto_estimado: formatearMonto(String(rec.monto_estimado || '')),
       frecuencia: rec.frecuencia || 'mensual',
-      calendario_pago: rec.calendario_pago ?? calendarioInicial(rec.frecuencia,
+      calendario_pago: rec.calendario_pago ?? (configurar ? calendarioInicial(rec.frecuencia,
         rec.dia_del_mes ?? Number(rec.fecha_inicio?.slice(8, 10) || 1),
-        rec.dia_semana ?? 1, Number(rec.fecha_inicio?.slice(5, 7) || 1)),
+        rec.dia_semana ?? 1, Number(rec.fecha_inicio?.slice(5, 7) || 1)) : null),
       fecha_inicio: rec.fecha_inicio || bogotaToday(undefined, regional.timezone),
       notas: rec.notas || '',
     });
@@ -498,7 +522,7 @@ const Gastos: React.FC = () => {
   };
 
   // ── Confirmar recurrente pendiente o registrar pago de plantilla ──
-  const handleConfirmarRecurrente = async (opcion?: 'anterior' | 'ambos') => {
+  const handleConfirmarRecurrente = async (opcion?: 'anterior' | 'ambos' | 'actual') => {
     if (hoyCaja && fechaConfirm > hoyCaja) { setError(t('ui.Caja.fecha_invalida')); return; }
     if (!confirmRecurrente || (confirmRecurrente.calendario_pago && vencimientoConfirm && !vistaPago?.vista)) return;
     const monto = parseInt(montoConfirm.replace(/\D/g, ''), 10);
@@ -523,6 +547,7 @@ const Gastos: React.FC = () => {
       await cargarTodo();
     } catch (err: any) {
       const respuesta = err?.response?.data;
+      reportarConflicto(respuesta);
       if (respuesta?.error === 'VENCIMIENTO_REQUERIDO' || respuesta?.error === 'PERIODO_ANTERIOR_PENDIENTE') {
         setAvisoPago(respuesta);
       } else {
@@ -555,6 +580,7 @@ const Gastos: React.FC = () => {
   };
 
   const resetForm = () => {
+    setOfrecerCalendario(false);
     setCuenta(undefined);
     setCuentaConfirm(undefined);
     setEditingGastoId(null);
@@ -733,6 +759,7 @@ const Gastos: React.FC = () => {
                       setConfirmRecurrente(p);
                       setNotaConfirm('');
                       setAvisoPago(null);
+                      setOfrecerCalendario(false);
                       setVencimientoConfirm(p.proxima_fecha || '');
                       setMontoConfirm(formatearMonto(p.monto_estimado.toString()));
                       setFechaConfirm(bogotaToday(undefined, regional.timezone));
@@ -844,6 +871,7 @@ const Gastos: React.FC = () => {
                             setConfirmRecurrente(rec);
                             setNotaConfirm('');
                             setAvisoPago(null);
+                            setOfrecerCalendario(false);
                             setVencimientoConfirm(rec.proxima_fecha || '');
                             setMontoConfirm(formatearMonto(rec.monto_estimado.toString()));
                             setFechaConfirm(bogotaToday(undefined, regional.timezone));
@@ -1217,6 +1245,12 @@ const Gastos: React.FC = () => {
                   <AlertCircle size={14} /> {error}
                 </div>
               )}
+              {error && ofrecerCalendario && plantillaEditandoPago && (
+                <button type="button" className="text-sm text-indigo-700 underline"
+                  onClick={() => handleAbrirEditarRecurrente(plantillaEditandoPago, true)}>
+                  {t('gastos.calendario.configurar')}
+                </button>
+              )}
               {aviso && (
                 <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-xl p-3 text-sm">
                   <Check size={14} /> {aviso}
@@ -1309,7 +1343,7 @@ const Gastos: React.FC = () => {
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="frecuencia-plantilla" className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_frecuencia')} *</label>
-                      <select id="frecuencia-plantilla" value={formRec.frecuencia} onChange={e => setFormRec(f => ({ ...f, frecuencia: e.target.value, calendario_pago: calendarioInicial(e.target.value) }))}
+                      <select id="frecuencia-plantilla" value={formRec.frecuencia} onChange={e => setFormRec(f => ({ ...f, frecuencia: e.target.value, calendario_pago: f.calendario_pago ? calendarioInicial(e.target.value) : null }))}
                         className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
                         {FRECUENCIA_VALUES.map(val => (
                           <option key={val} value={val}>{t(`gastos.frecuencia_${val}`)}</option>
@@ -1317,16 +1351,35 @@ const Gastos: React.FC = () => {
                       </select>
                     </div>
                   </div>
-                  <CamposCalendario frecuencia={formRec.frecuencia} valor={formRec.calendario_pago}
-                    cambiar={calendario_pago => setFormRec(f => ({ ...f, calendario_pago }))} />
-                  <p role="status" className="text-xs text-slate-600">
-                    {vistaPlantilla?.vista ? t('gastos.calendario.vista', {
-                      fecha: fechaCalendario(vistaPlantilla.vista.fecha),
-                      desde: fechaCalendario(vistaPlantilla.vista.desde),
-                      hasta: fechaCalendario(vistaPlantilla.vista.hasta),
-                    }) : vistaPlantilla?.error ? t('gastos.calendario.calendario_invalido') :
-                      t(formRec.fecha_inicio ? 'gastos.calendario.calculando' : 'gastos.calendario.sin_fecha')}
-                  </p>
+                  {formRec.calendario_pago ? (
+                    <>
+                      <CamposCalendario frecuencia={formRec.frecuencia} valor={formRec.calendario_pago}
+                        cambiar={calendario_pago => setFormRec(f => ({ ...f, calendario_pago }))} />
+                      <p role="status" className="text-xs text-slate-600">
+                        {vistaPlantilla?.vista ? t('gastos.calendario.vista', {
+                          fecha: fechaCalendario(vistaPlantilla.vista.fecha),
+                          desde: fechaCalendario(vistaPlantilla.vista.desde),
+                          hasta: fechaCalendario(vistaPlantilla.vista.hasta),
+                        }) : vistaPlantilla?.error ? t('gastos.calendario.calendario_invalido') :
+                          t(formRec.fecha_inicio ? 'gastos.calendario.calculando' : 'gastos.calendario.sin_fecha')}
+                      </p>
+                      {editingRecurrenteId && (
+                        <button type="button" className="text-sm text-indigo-700 underline"
+                          onClick={async () => {
+                            if (await ask(t('gastos.calendario.confirmar_quitar'))) {
+                              setFormRec(f => ({ ...f, calendario_pago: null }));
+                            }
+                          }}>
+                          {t('gastos.calendario.quitar')}
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button type="button" className="text-sm text-indigo-700 underline"
+                      onClick={() => setFormRec(f => ({ ...f, calendario_pago: calendarioInicial(f.frecuencia) }))}>
+                      {t('gastos.calendario.configurar')}
+                    </button>
+                  )}
                   <div>
                     <label htmlFor="inicio-plantilla" className="block text-xs font-bold text-slate-500 mb-1">{t('gastos.label_fecha_inicio')}</label>
                     <input id="inicio-plantilla" type="date" value={formRec.fecha_inicio} onChange={e => setFormRec(f => ({ ...f, fecha_inicio: e.target.value }))}
@@ -1360,7 +1413,7 @@ const Gastos: React.FC = () => {
                 )}
                 <button
                   onClick={modalTab === 'unico' ? () => handleGuardar(false) : handleGuardarRecurrente}
-                  disabled={saving || (modalTab === 'recurrente' && !vistaPlantilla?.vista)}
+                  disabled={saving || (modalTab === 'recurrente' && Boolean(formRec.calendario_pago) && !vistaPlantilla?.vista)}
                   className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold text-sm transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
@@ -1458,10 +1511,20 @@ const Gastos: React.FC = () => {
                 <button type="button" disabled={saving} className="block text-indigo-700 underline"
                   onClick={() => handleConfirmarRecurrente('anterior')}>{t('gastos.calendario.registrar_anterior')}</button>
                 <button type="button" disabled={saving} className="block text-indigo-700 underline"
+                  onClick={() => handleConfirmarRecurrente('actual')}>{t('gastos.calendario.registrar_actual')}</button>
+                <button type="button" disabled={saving} className="block text-indigo-700 underline"
                   onClick={() => handleConfirmarRecurrente('ambos')}>{t('gastos.calendario.registrar_ambos')}</button>
               </div>
             )}
-            {error && <p className="text-xs text-red-600">{error}</p>}
+            {error && <div className="text-sm text-red-700" role="alert">
+              <p>{error}</p>
+              {ofrecerCalendario && (
+                <button type="button" className="mt-2 text-indigo-700 underline"
+                  onClick={() => { setConfirmRecurrente(null); handleAbrirEditarRecurrente(confirmRecurrente, true); }}>
+                  {t('gastos.calendario.configurar')}
+                </button>
+              )}
+            </div>}
             <div className="flex gap-3">
               <button onClick={() => { setConfirmRecurrente(null); setError(''); }}
                 className="flex-1 border border-slate-200 text-slate-600 py-2.5 rounded-xl font-semibold text-sm hover:bg-slate-50 transition">

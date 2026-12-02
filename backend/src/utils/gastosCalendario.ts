@@ -118,7 +118,8 @@ export function coberturaVigente(frecuencia: string, calendario: Calendario, fec
   if (fecha < primerDia || (vigencia.fin && fecha > vigencia.fin) ||
       iso(vencimiento(frecuencia, calendario, fechaUTC(fecha), 1)) !== fecha) return null;
   const periodo = cobertura(frecuencia, calendario, fecha);
-  return { ...periodo, fechaProgramada: fecha, desde: vigencia.desde && fecha === primerDia ? vigencia.desde : periodo.desde };
+  return { ...periodo, fechaProgramada: fecha, desdeNormal: periodo.desde,
+    desde: vigencia.desde && fecha === primerDia ? vigencia.desde : periodo.desde };
 }
 
 export function opcionesVencimiento(frecuencia: string, calendario: Calendario, fecha: string, vigencia: VigenciaCalendario) {
@@ -157,7 +158,7 @@ export function coberturasEnRango(
     frecuencia === 'semanal' ? 7 : 1;
   const minimo = iso(mover(fechaUTC(desde), -maxDias));
   const maximo = iso(mover(fechaUTC(hasta), maxDias * (calendario.anterior ? 2 : 1)));
-  const resultados: ReturnType<typeof cobertura>[] = [];
+  const resultados: NonNullable<ReturnType<typeof coberturaVigente>>[] = [];
   const limite = fin && fin < maximo ? fin : maximo;
   const vigencia = { inicio: inicio || minimo, fin, desde: calendarioDesde };
   const primero = primerVencimiento(frecuencia, calendario, vigencia);

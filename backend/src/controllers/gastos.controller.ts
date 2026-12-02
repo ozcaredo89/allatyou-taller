@@ -352,6 +352,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
 
 type PeriodoPago = Omit<ReturnType<typeof calcularPeriodoPago>, 'periodo'> & {
   periodo: string;
+  conCalendario: boolean;
   fechaProgramada?: string;
   pagosDesde?: string;
   pagosHasta?: string;
@@ -360,14 +361,14 @@ type PeriodoPago = Omit<ReturnType<typeof calcularPeriodoPago>, 'periodo'> & {
 
 type ErrorPago = { error: string; params?: Record<string, unknown> };
 
-function periodoHistorico(frecuencia: string, fecha: string): PeriodoPago {
-  return { ...calcularPeriodoPago(frecuencia, fecha), periodo: frecuencia };
+function periodoHistorico(frecuencia: string, fecha: string, conCalendario = false): PeriodoPago {
+  return { ...calcularPeriodoPago(frecuencia, fecha), periodo: frecuencia, conCalendario };
 }
 
 const plantillaInexistente = { error: 'PLANTILLA_GASTO_INEXISTENTE' };
 
 async function obtenerPeriodoPago(
-  empresaId: string, plantillaId: string, fechaGasto: string, fechaProgramada?: string, editarHistorico = false
+  empresaId: string, plantillaId: string, fechaGasto: string, fechaProgramada?: string, historico?: { desde: string | null; hasta: string | null; vencimiento: string | null }
 ): Promise<PeriodoPago | ErrorPago> {
   const { data: plantilla, error } = await supabase
     .from('taller_gastos_recurrentes')
@@ -379,8 +380,16 @@ async function obtenerPeriodoPago(
   if (!plantilla) return plantillaInexistente;
 
   const { frecuencia, calendario_pago: calendario } = plantilla;
-  if (editarHistorico) return periodoHistorico(frecuencia, fechaGasto);
-  if (!calendarioValido(frecuencia, calendario)) {
+  const conCalendario = calendarioValido(frecuencia, calendario);
+  if (historico?.desde && historico.hasta) {
+    return {
+      desde: historico.desde, hasta: historico.hasta, periodo: 'cubierto', conCalendario,
+      fechaProgramada: historico.vencimiento ?? undefined,
+      pagosDesde: historico.vencimiento ?? undefined, pagosHasta: historico.vencimiento ?? undefined,
+    };
+  }
+  if (historico) return periodoHistorico(frecuencia, fechaGasto, conCalendario);
+  if (!conCalendario) {
     return fechaProgramada ? { error: 'VENCIMIENTO_GASTO_INVALIDO' } : periodoHistorico(frecuencia, fechaGasto);
   }
   const vigencia = { inicio: plantilla.fecha_inicio, fin: plantilla.fecha_fin, desde: plantilla.calendario_desde };
@@ -389,38 +398,68 @@ async function obtenerPeriodoPago(
   }
   const periodo = coberturaVigente(frecuencia, calendario, fechaProgramada, vigencia);
   if (!periodo) return { error: 'VENCIMIENTO_GASTO_INVALIDO' };
-  return {
-    ...periodo,
-    anterior: frecuencia === 'quincenal' && !calendario.anterior
-      ? vencimientoAnterior(frecuencia, calendario, fechaProgramada, vigencia)
-      : null,
-  };
+  const anterior = frecuencia === 'quincenal' && !calendario.anterior
+    ? vencimientoAnterior(frecuencia, calendario, fechaProgramada, vigencia) : null;
+  return { ...periodo, conCalendario, anterior: anterior && { ...anterior, conCalendario } };
 }
 
-function errorDuplicado(pagos: Array<{ monto: number; periodo_desde?: string | null; periodo_hasta?: string | null }>,
-  pago: PeriodoPago, monto: number, notas: unknown): ErrorPago | null {
-  const params = { periodo: pago.periodo, desde: pago.desde, hasta: pago.hasta };
-  if (pago.fechaProgramada && pagos.some(p => p.periodo_desde && p.periodo_hasta &&
-      (p.periodo_desde !== pago.desde || p.periodo_hasta !== pago.hasta))) {
-    return { error: 'GASTO_PERIODO_SOLAPADO', params };
-  }
-  if (pagos.some(p => Number(p.monto) === monto)) return { error: 'GASTO_PERIODO_DUPLICADO', params };
+type PagoExistente = { fecha: string; monto: number | string; periodo_desde?: string | null; periodo_hasta?: string | null };
+type CodigoConflicto = 'GASTO_PERIODO_SOLAPADO' | 'GASTO_PERIODO_DUPLICADO' | 'GASTO_ABONO_NOTA_REQUERIDA';
+
+function conflictoPago(error: CodigoConflicto, periodo: PeriodoPago, existente?: PagoExistente): ErrorPago {
+  return { error, params: {
+    periodo: periodo.periodo, desde: periodo.desde, hasta: periodo.hasta, con_calendario: periodo.conCalendario,
+    pago: existente ? { fecha: existente.fecha, monto: Number(existente.monto) } : null,
+  } };
+}
+
+function encontrarSolapado(pagos: PagoExistente[], periodo: PeriodoPago) {
+  return periodo.fechaProgramada ? pagos.find(pago => pago.periodo_desde && pago.periodo_hasta &&
+    (pago.periodo_desde !== periodo.desde || pago.periodo_hasta !== periodo.hasta)) : undefined;
+}
+
+function errorDuplicado(pagos: PagoExistente[], periodo: PeriodoPago, monto: number, notas: unknown): ErrorPago | null {
+  const solapado = encontrarSolapado(pagos, periodo);
+  if (solapado) return conflictoPago('GASTO_PERIODO_SOLAPADO', periodo, solapado);
+  const duplicado = pagos.find(pago => Number(pago.monto) === monto);
+  if (duplicado) return conflictoPago('GASTO_PERIODO_DUPLICADO', periodo, duplicado);
   if (pagos.length && !(typeof notas === 'string' && notas.trim())) {
-    return { error: 'GASTO_ABONO_NOTA_REQUERIDA', params };
+    return conflictoPago('GASTO_ABONO_NOTA_REQUERIDA', periodo, pagos[0]);
   }
   return null;
 }
 
 async function buscarPagosPeriodo(empresaId: string, plantillaId: string, pago: PeriodoPago, excluirId?: unknown) {
   let query = supabase.from('taller_gastos')
-    .select('monto, periodo_desde, periodo_hasta')
+    .select('fecha, monto, periodo_desde, periodo_hasta')
     .eq('empresa_id', empresaId)
     .eq('plantilla_id', plantillaId)
     .or(filtroPeriodo(pago.desde, pago.hasta, pago.pagosDesde, pago.pagosHasta));
   if (excluirId) query = query.neq('id', excluirId);
-  const { data, error } = await query;
+  const { data, error } = await query.order('fecha', { ascending: false }).order('id');
   if (error) throw error;
   return data ?? [];
+}
+
+async function consultarConflicto(
+  codigo: 'GASTO_PERIODO_SOLAPADO' | 'GASTO_PERIODO_DUPLICADO', empresaId: string, plantillaId: string,
+  periodos: PeriodoPago[], monto: number, excluirId?: unknown
+) {
+  for (const periodo of periodos) {
+    const pagos = await buscarPagosPeriodo(empresaId, plantillaId, periodo, excluirId);
+    const existente = codigo === 'GASTO_PERIODO_SOLAPADO'
+      ? encontrarSolapado(pagos, periodo)
+      : pagos.find(p => Number(p.monto) === monto && p.periodo_desde === periodo.desde && p.periodo_hasta === periodo.hasta);
+    if (existente) return conflictoPago(codigo, periodo, existente);
+  }
+  // El pago que causó la colisión pudo borrarse antes de esta consulta.
+  return conflictoPago(codigo, periodos[0]);
+}
+
+function codigoConflictoDb(error: { code: string; message?: string } | null) {
+  if (error?.code === 'P0001' && error.message === 'GASTO_PERIODO_SOLAPADO') return 'GASTO_PERIODO_SOLAPADO';
+  if (error?.code === '23505' && error.message?.includes('taller_gastos_periodo_monto_unique')) return 'GASTO_PERIODO_DUPLICADO';
+  return null;
 }
 
 function datosCobertura(pago: PeriodoPago) {
@@ -540,7 +579,7 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
       return;
     }
     const opcionAnterior = req.body.opcion_periodo_anterior;
-    if (opcionAnterior !== undefined && opcionAnterior !== 'anterior' && opcionAnterior !== 'ambos') {
+    if (opcionAnterior !== undefined && opcionAnterior !== 'anterior' && opcionAnterior !== 'ambos' && opcionAnterior !== 'actual') {
       res.status(400).json({ error: 'VENCIMIENTO_GASTO_INVALIDO' });
       return;
     }
@@ -605,12 +644,14 @@ export const createGasto = async (req: Request, res: Response): Promise<void> =>
     const filas = segundoPago ? [fila, { ...fila, ...datosCobertura(segundoPago), idempotency_key: null }] : [fila];
     const insercion = supabase.from('taller_gastos').insert(filas).select(expenseSelect);
     const { data, error } = segundoPago ? await insercion : await insercion.single();
-    if (error?.code === 'P0001' && (error.message === 'VENCIMIENTO_GASTO_INVALIDO' || error.message === 'GASTO_PERIODO_SOLAPADO')) {
-      res.status(400).json({ error: error.message, params: { periodo: periodoPago?.periodo } });
+    if (error?.code === 'P0001' && error.message === 'VENCIMIENTO_GASTO_INVALIDO') {
+      res.status(400).json({ error: error.message });
       return;
     }
-    if (error?.code === '23505' && error.message?.includes('taller_gastos_periodo_monto_unique')) {
-      res.status(400).json({ error: 'GASTO_PERIODO_DUPLICADO', params: { periodo: periodoPago?.periodo } });
+    const conflictoDb = codigoConflictoDb(error);
+    if (conflictoDb && plantilla_id && periodoPago) {
+      const periodos = segundoPago ? [periodoPago, segundoPago] : [periodoPago];
+      res.status(400).json(await consultarConflicto(conflictoDb, req.empresa_id!, plantilla_id, periodos, montoNum));
       return;
     }
     if (error?.code === '23505' && idempotency_key) {
@@ -1136,18 +1177,16 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
     const effectiveMonto = payload.monto !== undefined ? payload.monto : Number(gastoActual.monto);
     const effectiveNotas = payload.notas !== undefined ? payload.notas : gastoActual.notas;
 
+    let periodoPago: PeriodoPago | undefined;
     if (effectivePlantillaId && effectiveFecha) {
-      const periodoPago: PeriodoPago | ErrorPago = gastoActual.periodo_desde && gastoActual.periodo_hasta
-        ? {
-          desde: gastoActual.periodo_desde, hasta: gastoActual.periodo_hasta, periodo: 'cubierto',
-          fechaProgramada: gastoActual.vencimiento_programado,
-          pagosDesde: gastoActual.vencimiento_programado, pagosHasta: gastoActual.vencimiento_programado,
-        }
-        : await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha, undefined, true);
-      if ('error' in periodoPago) {
-        res.status(400).json(periodoPago);
+      const resultado = await obtenerPeriodoPago(req.empresa_id!, effectivePlantillaId, effectiveFecha, undefined, {
+        desde: gastoActual.periodo_desde, hasta: gastoActual.periodo_hasta, vencimiento: gastoActual.vencimiento_programado,
+      });
+      if ('error' in resultado) {
+        res.status(400).json(resultado);
         return;
       }
+      periodoPago = resultado;
       const otrosPagos = await buscarPagosPeriodo(req.empresa_id!, effectivePlantillaId, periodoPago, id);
       const rechazo = errorDuplicado(otrosPagos, periodoPago, effectiveMonto, effectiveNotas);
       if (rechazo) {
@@ -1168,8 +1207,9 @@ export const updateGasto = async (req: Request, res: Response): Promise<void> =>
         taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
       `)
       .single();
-    if (error?.code === '23505' && error.message?.includes('taller_gastos_periodo_monto_unique')) {
-      res.status(400).json({ error: 'GASTO_PERIODO_DUPLICADO', params: { periodo: 'cubierto' } });
+    const conflictoDb = codigoConflictoDb(error);
+    if (conflictoDb && effectivePlantillaId && periodoPago) {
+      res.status(400).json(await consultarConflicto(conflictoDb, req.empresa_id!, effectivePlantillaId, [periodoPago], effectiveMonto, id));
       return;
     }
     if (error) throw error;
@@ -1379,7 +1419,9 @@ function calcularProximaFecha(plantilla: any): Date | null {
       plantilla.calendario_desde);
     return plantilla.fecha_fin && proxima.toISOString().slice(0, 10) > plantilla.fecha_fin ? null : proxima;
   }
-  const baseStr = (plantilla.ultimo_registro || plantilla.fecha_inicio || '').split('T')[0];
+  const ultimoPago = plantilla.ultimo_vencimiento > (plantilla.ultimo_registro || '')
+    ? plantilla.ultimo_vencimiento : plantilla.ultimo_registro;
+  const baseStr = (ultimoPago || plantilla.fecha_inicio || '').split('T')[0];
   if (!baseStr || !/^\d{4}-\d{2}-\d{2}$/.test(baseStr)) return null;
 
   const [y, m, d] = baseStr.split('-').map(Number);
@@ -1485,7 +1527,7 @@ export const updateRecurrente = async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    if (req.body.calendario_pago !== undefined && !calendarioValido(frecuencia, req.body.calendario_pago)) {
+    if (req.body.calendario_pago != null && !calendarioValido(frecuencia, req.body.calendario_pago)) {
       res.status(400).json({ error: 'CALENDARIO_GASTO_INVALIDO' });
       return;
     }
@@ -1510,7 +1552,7 @@ export const updateRecurrente = async (req: Request, res: Response): Promise<voi
       return;
     }
     const previo = anterior.calendario_pago;
-    const calendario = req.body.calendario_pago ?? previo;
+    const calendario = req.body.calendario_pago === undefined ? previo : req.body.calendario_pago;
     if (calendario && !calendarioValido(frecuencia, calendario)) {
       res.status(400).json({ error: 'CALENDARIO_GASTO_INVALIDO' });
       return;
@@ -1533,15 +1575,15 @@ export const updateRecurrente = async (req: Request, res: Response): Promise<voi
       categoria_id: categoria_id || null,
       monto_estimado: Number(monto_estimado),
       frecuencia,
-      dia_del_mes: dia_del_mes ? Number(dia_del_mes) : null,
       notas: typeof notas === 'string' ? notas.trim() || null : null,
     };
+    if (dia_del_mes !== undefined) updatePayload.dia_del_mes = dia_del_mes ? Number(dia_del_mes) : null;
     if (req.body.calendario_pago !== undefined) updatePayload.calendario_pago = req.body.calendario_pago;
     if (fecha_inicio) updatePayload.fecha_inicio = fecha_inicio;
     if (fecha_fin !== undefined) updatePayload.fecha_fin = fecha_fin || null;
     if (activa !== undefined) updatePayload.activa = Boolean(activa);
 
-    if (desde) {
+    if (desde || req.body.calendario_pago === null) {
       updatePayload.calendario_desde = desde;
       updatePayload.ultimo_vencimiento_calendario = null;
     }

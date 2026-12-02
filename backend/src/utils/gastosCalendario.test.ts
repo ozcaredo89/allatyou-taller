@@ -68,3 +68,22 @@ assert.deepEqual([pendiente?.fechaProgramada, pendiente?.desde, pendiente?.hasta
 const periodoActual = coberturaVigente('quincenal', actual, '2026-12-30', vigencia);
 assert.deepEqual([periodoActual?.desde, periodoActual?.hasta], ['2026-12-31', '2027-01-15']);
 console.log('Calendarios de gastos y prorrateo verificados.');
+
+const mensual = { ...base, dias: [31] };
+const plantillaIrregular = {
+  id: 'irregular', nombre: 'Renta', monto_estimado: 3100, frecuencia: 'mensual',
+  fecha_inicio: '2026-12-01', calendario_pago: mensual,
+};
+const corta = calcularGastosPeriodoConProrrateo([], '2026-12-27', '2027-01-31', [
+  { ...plantillaIrregular, calendario_desde: '2026-12-27' },
+]);
+assert.deepEqual(corta.gastosDetalle.map(p => [p.fecha, p.monto]).sort(), [
+  ['2026-12-27', 500], ['2027-01-01', 3100],
+]);
+const larga = { ...plantillaIrregular, fecha_inicio: '2027-01-01', calendario_desde: '2026-12-11' };
+assert.equal(calcularGastosPeriodoConProrrateo([], '2026-12-11', '2027-01-31', [larga]).totalGastos, 5200);
+const pagada = calcularGastosPeriodoConProrrateo([{
+  id: 'real', fecha: '2027-01-31', descripcion: 'Renta pagada', monto: 3100, plantilla_id: larga.id,
+  periodo_desde: '2026-12-11', periodo_hasta: '2027-01-31',
+}], '2026-12-11', '2027-01-31', [larga]);
+assert.equal(pagada.totalGastos, 3100);

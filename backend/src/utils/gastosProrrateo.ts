@@ -717,16 +717,19 @@ export function calcularGastosPeriodoConProrrateo(
       const pagos = gastosVentana.filter(g => g.plantilla_id === plantilla.id);
       const periodos = coberturasEnRango(frec, plantilla.calendario_pago, startStr, endStr,
         plantilla.fecha_inicio, plantilla.fecha_fin, plantilla.calendario_desde);
-      for (const { desde, hasta, pagosDesde, pagosHasta } of periodos) {
+      for (const { desde, hasta, desdeNormal, pagosDesde, pagosHasta } of periodos) {
         const pagado = pagos.some(pago => pago.periodo_desde && pago.periodo_hasta
           ? pago.periodo_desde <= hasta && pago.periodo_hasta >= desde
           : pago.fecha >= pagosDesde && pago.fecha <= pagosHasta);
         if (pagado) continue;
+        const monto = desde === plantilla.calendario_desde
+          ? montoEstimado * (diffDiasStr(desde, hasta) + 1) / (diffDiasStr(desdeNormal, hasta) + 1)
+          : montoEstimado;
         registrarCobertura({
           id: 'prov-' + plantilla.id + '-' + desde,
           fecha: desde,
           descripcion: plantilla.nombre,
-          monto: montoEstimado,
+          monto,
           tipo: 'recurrente',
           plantilla_id: plantilla.id,
           categoria_id: catId || null,
