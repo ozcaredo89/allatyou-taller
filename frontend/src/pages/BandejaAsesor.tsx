@@ -93,7 +93,7 @@ function ChatCheckIn({ id, thread, resumen }: { id: string; thread: Thread; resu
           <textarea className="rounded border p-2" rows={3} required value={motivo} onChange={e => setMotivo(e.target.value)} />
         </label>
         <div className="grid grid-cols-2 gap-3">
-          <label className="grid gap-1">{t('nuevo_ingreso.km_label')}
+          <label className="grid gap-1">{t('asesor.ingreso.mileage')}
             <input className="min-w-0 rounded border p-2" type="number" min={0} max={2147483647} value={km} onChange={e => setKm(e.target.value)} />
           </label>
           <label className="grid gap-1">{t('nuevo_ingreso.gasOLINA_label')}

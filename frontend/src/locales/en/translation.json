@@ -63,6 +63,7 @@
       "viewActive": "View active order",
       "cancel": "Cancel",
       "error": "Could not check in the vehicle. Try again.",
+      "mileage": "Current mileage (optional)",
       "reserve": "Reserve",
       "full": "Full"
     },

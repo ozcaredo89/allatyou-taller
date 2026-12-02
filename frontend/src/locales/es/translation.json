@@ -63,6 +63,7 @@
       "viewActive": "Ver orden activa",
       "cancel": "Cancelar",
       "error": "No se pudo registrar el ingreso. Intenta de nuevo.",
+      "mileage": "Kilometraje actual (opcional)",
       "reserve": "Reserva",
       "full": "Lleno"
     },
