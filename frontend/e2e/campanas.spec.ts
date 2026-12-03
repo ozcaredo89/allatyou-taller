@@ -18,9 +18,12 @@ for (const english of [false, true]) {
     await page.getByRole('button', { name: english ? 'Continue to message' : 'Continuar al mensaje' }).click();
     await page.getByLabel(english ? 'Goal' : 'Objetivo').selectOption('oferta');
     await page.getByRole('button', { name: english ? 'Draft with AI' : 'Redactar con IA' }).click();
-    await page.getByLabel(english ? 'Fill in {oferta}' : 'Completar {oferta}').fill(english ? 'AED 50 off' : '$50.000 COP de descuento');
-    await expect(page.getByLabel(english ? 'WhatsApp message' : 'Mensaje de WhatsApp')).toHaveValue(/\{oferta\}/);
-    await expect(page.getByRole('button', { name: english ? 'Draft with AI' : 'Redactar con IA' })).toBeDisabled();
+    await page.getByLabel(english ? 'Fill in {offer}' : 'Completar {oferta}').fill(english ? 'AED 50 off' : '$50.000 COP de descuento');
+    // Las variables se muestran en el idioma de la interfaz.
+    await expect(page.getByLabel(english ? 'WhatsApp message' : 'Mensaje de WhatsApp'))
+      .toHaveValue(english ? /\{name\}.*\{vehicle\}.*\{shop\}.*\{offer\}/ : /\{nombre\}.*\{vehiculo\}.*\{taller\}.*\{oferta\}/);
+    await expect(page.getByLabel(english ? 'Social media post' : 'Publicación para redes')).toHaveValue(/#Audi/);
+    await expect(page.getByRole('button', { name: english ? 'Regenerate with AI (2 left)' : 'Regenerar con IA (quedan 2)' })).toBeEnabled();
     await capturar('step-2-message');
     await page.getByRole('button', { name: english ? 'Review sending' : 'Revisar envío' }).click();
     const modal = page.getByRole('dialog', { name: english ? 'Send to 18 customers' : 'Enviar a 18 clientes' });
@@ -37,8 +40,10 @@ for (const english of [false, true]) {
       await expect(fila.getByText(english ? 'Sent' : 'Enviado', { exact: true })).toBeVisible();
     }
     await expect(envio.getByRole('status')).toHaveText(english ? '2 / 18 sent' : '2 / 18 enviados');
+    await expect(envio.getByRole('button', { name: english ? 'Copy text for social media' : 'Copiar texto para redes' })).toBeVisible();
     await capturar('step-3-approve-send');
     expect(mock.ia()).toBe(1);
     expect(mock.campana()?.mensaje).not.toContain('{oferta}');
+    expect(mock.campana()?.copy_redes).toContain(english ? 'Demo Garage has AED 50 off' : 'Taller Demo tiene $50.000 COP de descuento');
   });
 }

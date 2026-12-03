@@ -56,7 +56,10 @@ async function main() {
   Object.defineProperty(GoogleGenerativeAI.prototype, 'getGenerativeModel', { value: () => ({
     async generateContent(input: string) {
       prompts.push(input);
-      return { response: { text: () => JSON.stringify({ mensaje: 'Hi {nombre}, visit {taller} with your {vehiculo} for {oferta}.' }) } };
+      return { response: { text: () => JSON.stringify({
+        mensaje: 'Hi {nombre}, your 2024 {vehiculo} is due — visit {taller} for {oferta}.',
+        copy_redes: 'Audi owners: {taller} has {oferta} this month 🔧 #Audi',
+      }) } };
     },
   }) });
 
@@ -93,6 +96,9 @@ async function main() {
     const migracion = await readFile('migrations/20261203_campanas_segmento.sql', 'utf8');
     await db.query(migracion);
     await db.query(migracion);
+    const regenerar = await readFile('migrations/20261203_campanas_segmento_regenerar.sql', 'utf8');
+    await db.query(regenerar);
+    await db.query(regenerar);
     const empresa = randomUUID(), otra = randomUUID(), admin = randomUUID();
     await db.query(
       "INSERT INTO taller_empresas VALUES ($1, 'Demo Garage', 'demo', 'en-AE', 'AED', 'Asia/Dubai', '{}'), ($2, 'Taller ajeno', 'otro','es-CO','COP','America/Bogota','{}')",
@@ -143,22 +149,36 @@ async function main() {
       assert.equal(res.code, 403);
     }
     const cuerpo = { id: randomUUID(), segmento: filtros, objetivo: 'oferta' };
+    // Números sí (años, cantidades); precios, monedas y porcentajes no.
+    assert.ok(campanas.validarRedaccion('Hi {nombre}, your 2019 {vehiculo} at {taller}.'));
+    assert.equal(campanas.validarRedaccion('Hi {nombre}, {vehiculo} at {taller}: AED 50 off.'), null);
+    assert.equal(campanas.validarRedaccion('Hi {nombre}, {vehiculo} at {taller}: 10% off.'), null);
+    assert.equal(campanas.validarCopyRedes('Hi {nombre} at {taller}'), null);
+    assert.ok(campanas.validarCopyRedes('Visit {taller} for {oferta} #Audi'));
+
     const fallback = await invoke(campanas.redactarCampana, { ...request, body: cuerpo });
     assert.equal(fallback.body.fuente, 'plantilla');
     assert.match(fallback.body.mensaje, /\{oferta\}/);
+    assert.match(fallback.body.copy_redes, /\{taller\}/);
+    assert.equal(fallback.body.restantes, 2);
     assert.equal(prompts.length, 0);
     presupuestoAgotado = false;
-    await invoke(campanas.redactarCampana, { ...request, body: cuerpo });
-    assert.equal(prompts.length, 0);
     const id = randomUUID();
     const redactada = await invoke(campanas.redactarCampana, { ...request, body: { ...cuerpo, id } });
     assert.equal(redactada.body.fuente, 'ia');
+    assert.match(redactada.body.copy_redes, /#Audi/);
+    assert.equal(redactada.body.restantes, 2);
     assert.equal(prompts.length, 1);
     assert.doesNotMatch(prompts[0], /Nombre Privado|ABC123|971500001234|Modelo Libre/);
     assert.match(prompts[0], /Audi|audi/);
-    await invoke(campanas.redactarCampana, { ...request, body: { ...cuerpo, id } });
-    assert.equal(prompts.length, 1);
-    assert.equal(cobros, 1);
+    // Regenerar: hasta 3 redacciones por campaña; la cuarta no llama a la IA.
+    assert.equal((await invoke(campanas.redactarCampana, { ...request, body: { ...cuerpo, id } })).body.restantes, 1);
+    assert.equal((await invoke(campanas.redactarCampana, { ...request, body: { ...cuerpo, id } })).body.restantes, 0);
+    const agotada = await invoke(campanas.redactarCampana, { ...request, body: { ...cuerpo, id } });
+    assert.equal(agotada.body.restantes, 0);
+    assert.equal(agotada.body.fuente, 'ia');
+    assert.equal(prompts.length, 3);
+    assert.equal(cobros, 3);
 
     const guardada = await invoke(campanas.guardarCampana, { ...request, body: {
       id, nombre: 'Audi', mensaje: redactada.body.mensaje.replace('{oferta}', 'AED 50 off'), segmento: filtros,

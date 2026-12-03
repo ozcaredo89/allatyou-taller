@@ -5,8 +5,10 @@ export async function simularCampanas(context: BrowserContext, english: boolean,
     : { timezone: 'America/Bogota', locale: 'es-CO', moneda: 'COP' };
   const shop = english ? 'Demo Garage' : 'Taller Demo';
   const email = 'advisor@example.test';
+  const nombres = ['Omar', 'Priya', 'James', 'Layla', 'Daniel', 'Aisha', 'Khalid', 'Maria', 'Ahmed', 'Sofia',
+    'Rashid', 'Elena', 'Yusuf', 'Hannah', 'Tariq', 'Nadia', 'Victor', 'Mariam'];
   const recipients = Array.from({ length: 18 }, (_, index) => ({
-    cliente_id: 'customer-' + index, nombre: index === 0 ? 'Omar' : index === 1 ? 'Priya' : 'Customer ' + (index + 1),
+    cliente_id: 'customer-' + index, nombre: nombres[index],
     vehiculo: 'Audi ' + (index % 2 ? 'A4' : 'Q5'), telefono: english ? '+971 50 000 1200' : '+57 300 000 1200',
     estado: 'pendiente',
   }));
@@ -35,7 +37,9 @@ export async function simularCampanas(context: BrowserContext, english: boolean,
       ia++;
       const { id } = req.postDataJSON();
       return route.fulfill({ json: {
-        id, fuente: 'ia', copy_redes: null,
+        id, fuente: 'ia', restantes: 3 - ia,
+        copy_redes: english ? 'Audi owners: your oil change is due 🔧 {taller} has {oferta} this month. Book now! #Audi #CarCare'
+          : 'Dueños de Audi: llegó la hora del cambio de aceite 🔧 {taller} tiene {oferta} este mes. ¡Agenda ya! #Audi',
         mensaje: english ? 'Hi {nombre}, book an oil change for your {vehiculo} at {taller} and enjoy {oferta}.'
           : 'Hola {nombre}, agenda un cambio de aceite para tu {vehiculo} en {taller} y disfruta {oferta}.',
       } });

@@ -407,6 +407,7 @@ test('T13 admin sees the expense with its receipt', async ({ browser }) => {
 
 test('T15 targeted campaign', async ({ browser }) => {
   const context = await staffContext(browser, 'admin');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:5173' });
   await simularCampanas(context, true);
   const page = await context.newPage();
   const video = page.video();
@@ -418,8 +419,11 @@ test('T15 targeted campaign', async ({ browser }) => {
   await point(page, page.getByLabel('Goal'));
   await page.getByLabel('Goal').selectOption('oferta');
   await click(page, page.getByRole('button', { name: 'Draft with AI' }));
-  await type(page, page.getByLabel('Fill in {oferta}'), 'AED 50 off');
-  await pause(page, 1200);
+  await page.getByRole('button', { name: /Regenerate with AI/ }).waitFor();
+  await pause(page, 900);
+  await type(page, page.getByLabel('Fill in {offer}'), 'AED 50 off');
+  await point(page, page.getByLabel('Social media post'));
+  await pause(page, 1800);
   await click(page, page.getByRole('button', { name: 'Review sending' }));
   await click(page, page.getByRole('button', { name: 'Approve campaign' }));
   const envio = page.getByRole('region', { name: 'Approve and send' });
@@ -431,6 +435,9 @@ test('T15 targeted campaign', async ({ browser }) => {
     await fila.getByText('Sent', { exact: true }).waitFor();
   }
   await envio.getByText('2 / 18 sent').waitFor();
+  await pause(page, 900);
+  await click(page, envio.getByRole('button', { name: 'Copy text for social media' }));
+  await envio.getByRole('button', { name: 'Text copied' }).waitFor();
   await pause(page, 1600);
   await context.close();
   await video?.saveAs('test-results-demo/videos/T15-targeted-campaign.webm');
