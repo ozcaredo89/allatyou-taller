@@ -42,7 +42,7 @@ test('la bandeja incluye consultas automáticas, badge y reloj', async ({ page }
     await expect(menu.getByLabel('1 consulta pendiente')).toBeVisible();
     await menu.getByRole('button', { name: /cerrar menú/i }).click();
   } else {
-    await expect(page.getByRole('navigation').getByLabel('1 consulta pendiente')).toBeVisible();
+    await expect(page.getByRole('navigation').getByLabel('1 consulta pendiente', { exact: true })).toBeVisible();
   }
   await expect(page.getByText('Respuesta promedio hoy')).toBeVisible();
   await expect(page.getByText('2:10', { exact: true })).toBeVisible();

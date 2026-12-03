@@ -151,6 +151,11 @@
     "option_aed": "AED"
   },
   "navbar": {
+    "mainPanel": "Dashboard",
+    "newEntry": "New check-in",
+    "finance": "Finance",
+    "workshop": "Workshop",
+    "operation": "Operations",
     "dashboard": "Dashboard",
     "nuevo_ingreso": "New Intake",
     "historial": "History",
