@@ -103,7 +103,7 @@ async function main() {
         sendStatus(code: number) { this.code = code; return this; },
         json(body: any) { this.body = body; return this; },
       };
-      await handler(req as Request, response as unknown as Response);
+      await handler({ query: {}, ...req } as Request, response as unknown as Response);
       return response;
     };
     const asesor = 'asesor@example.com';
@@ -179,7 +179,8 @@ async function main() {
       const summary = await llamar(summarizeChats, { empresa_id: empresa });
       assert.equal(summary.code, 200);
       assert.deepEqual(summary.body, { pendientes: 1, sin_escalar_hoy: 1, respondidas_hoy: 2,
-        tiempo_promedio_respuesta_seg: 120, peor_tiempo_respuesta_seg: 180 });
+        tiempo_promedio_respuesta_seg: 120, peor_tiempo_respuesta_seg: 180,
+        tomadas_por_asesor_hoy: 0, escaladas_por_cliente_hoy: 0, perdidas_30d: 0 });
     } finally { supabase.from = originalFrom; }
     await db.query('ROLLBACK TO SAVEPOINT pruebas_chat');
     const { id: admin } = await uno(

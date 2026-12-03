@@ -53,11 +53,15 @@
     }
   },
   "asesor": {
+    "takeChat": "Take over chat",
+    "assignedTo": "Handled by {{email}}",
     "nav": "Inbox",
     "pendingBadge_one": "{{count}} pending conversation",
     "pendingBadge_other": "{{count}} pending conversations",
     "noVehicle": "No vehicle",
     "caseStatus": {
+      "expired": "Expired",
+      "expiredUnanswered": "Expired without a reply",
       "registered": "Vehicle checked in",
       "unassigned": "Not escalated",
       "waiting": "Waiting for advisor",
@@ -66,11 +70,15 @@
     "waitTime": "Waiting · {{time}}",
     "answeredIn": "Answered in {{time}}",
     "stats": {
+      "takenToday": "Taken over today",
+      "escalatedToday": "Escalated by customers today",
+      "lost30d": "Lost in the last 30 days",
       "pending": "Pending",
       "average": "Average response today",
       "worst": "Longest response today"
     },
     "filters": {
+      "expired": "Expired",
       "pending": "Pending",
       "all": "All",
       "unassigned": "Not escalated",
@@ -795,6 +803,17 @@
     "confirm_date_range": "{{from}} to {{to}}"
   },
   "configuracion": {
+    "resumen_dispositivos": "Linked devices",
+    "dispositivos_activos_one": "{{count}} active device",
+    "dispositivos_activos_other": "{{count}} active devices",
+    "ultimo_uso_resumen": " · last used {{fecha}}",
+    "ver_todos": "View all ({{count}})",
+    "ver_menos": "Show fewer",
+    "inactivos": "Inactive ({{count}})",
+    "buscar_dispositivo": "Search by name or email",
+    "este_dispositivo": "This device",
+    "dispositivo_inactivo": "Inactive",
+    "sin_coincidencias_dispositivos": "No devices match your search.",
     "titulo": "Linked Devices",
     "subtitulo": "Manage authorized devices for passwordless sign-in.",
     "actualizar": "Refresh",

@@ -50,10 +50,18 @@ export async function openChatSession(empresa: string) {
 
 export async function writeChatMessage(empresa: string, session: string, author: 'cliente' | 'bot', text: string) {
   const result = await seguimientoDb().query(
-    `INSERT INTO taller_chat_mensajes (empresa_id, sesion_id, autor, contenido)
-     SELECT empresa_id, id, $3, $4 FROM taller_chat_sesiones
-     WHERE empresa_id = $1 AND id = $2 AND expira_en > now() AND estado <> 'cerrado'
-       AND ($3 <> 'bot' OR estado = 'bot') FOR SHARE`,
+    `WITH cliente AS (
+       UPDATE taller_chat_sesiones SET expira_en = greatest(expira_en, now() + interval '7 days')
+       WHERE empresa_id = $1 AND id = $2 AND expira_en > now() AND estado <> 'cerrado' AND $3 = 'cliente'
+       RETURNING empresa_id, id
+     ), bot AS (
+       SELECT empresa_id, id FROM taller_chat_sesiones
+       WHERE empresa_id = $1 AND id = $2 AND expira_en > now() AND estado = 'bot' AND $3 = 'bot'
+       FOR SHARE
+     )
+     INSERT INTO taller_chat_mensajes (empresa_id, sesion_id, autor, contenido)
+     SELECT empresa_id, id, $3, $4 FROM cliente
+     UNION ALL SELECT empresa_id, id, $3, $4 FROM bot`,
     [empresa, session, author, text.slice(0, 4000)]
   );
   return Boolean(result.rowCount);
@@ -87,6 +95,7 @@ export const listChats = async (req: Request, res: Response): Promise<void> => {
   try {
     const { rows } = await seguimientoDb().query(
       `SELECT s.id, s.estado, COALESCE(NULLIF(s.resumen, ''), left(primero.contenido, 500)) AS resumen,
+         s.expira_en, s.expira_en <= now() AS vencida, s.tomado_por, u.email AS asesor_email,
          s.created_at, s.escalado_en, s.primera_respuesta_humana_en, ultimo.created_at AS ultimo_mensaje_en,
          left(ultimo.contenido, 120) AS ultimo_mensaje, s.ingreso_id, s.cliente_id, s.vehiculo_id,
          COALESCE(v.placa, s.vehiculo->>'placa') AS placa, COALESCE(c.nombre_completo, s.contacto->>'nombre') AS contacto_nombre
@@ -102,10 +111,14 @@ export const listChats = async (req: Request, res: Response): Promise<void> => {
        ) ultimo ON true
        LEFT JOIN taller_vehiculos v ON v.empresa_id = s.empresa_id AND v.id = s.vehiculo_id
        LEFT JOIN taller_clientes c ON c.empresa_id = s.empresa_id AND c.id = s.cliente_id
-       WHERE s.empresa_id = $1 AND s.estado <> 'cerrado'
-       ORDER BY CASE WHEN s.estado = 'escalado' AND s.primera_respuesta_humana_en IS NULL THEN s.escalado_en END ASC NULLS LAST,
+       LEFT JOIN taller_empresas_correos u ON u.empresa_id = s.empresa_id AND u.id = s.tomado_por
+       WHERE s.empresa_id = $1 AND (
+         ($2::boolean AND s.expira_en <= now() AND s.expira_en >= now() - interval '30 days')
+         OR (NOT $2 AND s.estado <> 'cerrado' AND (s.estado <> 'bot' OR s.expira_en > now()))
+       )
+       ORDER BY CASE WHEN s.escalado_en IS NOT NULL AND s.primera_respuesta_humana_en IS NULL THEN s.escalado_en END ASC NULLS LAST,
          ultimo.created_at DESC, s.id LIMIT 100`,
-      [req.empresa_id]
+      [req.empresa_id, req.query.vencidas === 'true']
     );
     res.json(rows);
   } catch { res.sendStatus(503); }
@@ -119,19 +132,24 @@ export const summarizeChats = async (req: Request, res: Response): Promise<void>
     const today = bogotaToday(new Date(), timezone);
     const { startISO, endExclusiveISO } = bogotaDayBounds(today, today, timezone);
     const { rows: [summary] } = await seguimientoDb().query(
-      `WITH casos AS (
-         SELECT estado, created_at, primera_respuesta_humana_en, escalado_en,
+      `WITH limpieza AS MATERIALIZED (SELECT taller_chat_cerrar_vencidas($1)), casos AS (
+         SELECT estado, created_at, primera_respuesta_humana_en, escalado_en, origen_escalamiento, expira_en,
            primera_respuesta_humana_en >= $2 AND primera_respuesta_humana_en < $3 AS respondida_hoy,
            extract(epoch FROM primera_respuesta_humana_en - escalado_en) AS segundos
          FROM taller_chat_sesiones s WHERE empresa_id = $1 AND EXISTS (
            SELECT 1 FROM taller_chat_mensajes m WHERE m.empresa_id = s.empresa_id AND m.sesion_id = s.id AND m.autor = 'cliente'
          )
        )
-       SELECT (count(*) FILTER (WHERE estado = 'escalado' AND primera_respuesta_humana_en IS NULL))::int AS pendientes,
-         (count(*) FILTER (WHERE estado = 'bot' AND created_at >= $2 AND created_at < $3))::int AS sin_escalar_hoy,
+       SELECT (count(*) FILTER (WHERE escalado_en IS NOT NULL AND estado <> 'cerrado' AND primera_respuesta_humana_en IS NULL))::int AS pendientes,
+         (count(*) FILTER (WHERE estado = 'bot' AND expira_en > now() AND created_at >= $2 AND created_at < $3))::int AS sin_escalar_hoy,
          round(avg(segundos) FILTER (WHERE respondida_hoy))::int AS tiempo_promedio_respuesta_seg,
          round(max(segundos) FILTER (WHERE respondida_hoy))::int AS peor_tiempo_respuesta_seg,
-         (count(*) FILTER (WHERE respondida_hoy))::int AS respondidas_hoy FROM casos`,
+         (count(*) FILTER (WHERE respondida_hoy))::int AS respondidas_hoy,
+         (count(*) FILTER (WHERE origen_escalamiento = 'asesor' AND escalado_en >= $2 AND escalado_en < $3))::int AS tomadas_por_asesor_hoy,
+         (count(*) FILTER (WHERE origen_escalamiento = 'cliente' AND escalado_en >= $2 AND escalado_en < $3))::int AS escaladas_por_cliente_hoy,
+         (count(*) FILTER (WHERE escalado_en IS NOT NULL AND primera_respuesta_humana_en IS NULL
+           AND expira_en <= now() AND expira_en >= now() - interval '30 days'))::int AS perdidas_30d
+       FROM limpieza LEFT JOIN casos ON true`,
       [empresa, startISO, endExclusiveISO]
     );
     res.json(summary);
@@ -144,8 +162,9 @@ export const inspectChat = async (req: Request, res: Response): Promise<void> =>
   try {
     const { rows } = await seguimientoDb().query(
       `SELECT s.id, s.estado, s.resumen, s.contacto, s.vehiculo, s.cliente_id, s.vehiculo_id, s.ingreso_id,
-         v.placa AS placa_vinculada
+         s.expira_en <= now() AS vencida, s.tomado_por, u.email AS asesor_email, v.placa AS placa_vinculada
        FROM taller_chat_sesiones s LEFT JOIN taller_vehiculos v ON v.empresa_id = s.empresa_id AND v.id = s.vehiculo_id
+       LEFT JOIN taller_empresas_correos u ON u.empresa_id = s.empresa_id AND u.id = s.tomado_por
        WHERE s.empresa_id = $1 AND s.id = $2`,
       [req.empresa_id, id]
     );
@@ -171,7 +190,7 @@ export const checkInChat = async (req: Request, res: Response): Promise<void> =>
     const result = await transaccionIngreso(async db => {
       // La sesión es la unidad de idempotencia, incluso entre claves o asesores distintos.
       const { rows: [session] } = await db.query(
-        'SELECT cliente_id, vehiculo_id, ingreso_id, estado FROM taller_chat_sesiones WHERE empresa_id = $1 AND id = $2 FOR UPDATE',
+        'SELECT cliente_id, vehiculo_id, ingreso_id, estado, expira_en > now() AS vigente FROM taller_chat_sesiones WHERE empresa_id = $1 AND id = $2 FOR UPDATE',
         [empresa, id]
       );
       if (!session) return { status: 404, body: notFound };
@@ -189,7 +208,7 @@ export const checkInChat = async (req: Request, res: Response): Promise<void> =>
         'SELECT 1 FROM taller_clientes WHERE empresa_id = $1 AND id = $2', [empresa, session.cliente_id]
       );
       if (!clienteEncontrado) return { status: 404, body: notFound };
-      if (!['escalado', 'humano'].includes(session.estado)) return { status: 409, body: { error: 'sesion_no_disponible' } };
+      if (!session.vigente || !['escalado', 'humano'].includes(session.estado)) return { status: 409, body: { error: 'sesion_no_disponible' } };
       const result = await crearIngresoTaller(db, empresa, {
         vehiculo_id: session.vehiculo_id, kilometraje, nivel_gasolina, motivo_visita: motivo,
       }, { clienteId: session.cliente_id, autor: req.user_email! });
@@ -204,7 +223,7 @@ export const checkInChat = async (req: Request, res: Response): Promise<void> =>
         : `Registramos el ingreso de tu vehículo ${result.placa}. Te avisaremos cuando avance.`;
       await db.query('UPDATE taller_chat_sesiones SET ingreso_id = $3 WHERE empresa_id = $1 AND id = $2',
         [empresa, id, result.ingreso.id]);
-      const confirmacion = await db.query('SELECT * FROM taller_chat_responder($1, $2, $3)', [empresa, id, mensaje]);
+      const confirmacion = await db.query('SELECT * FROM taller_chat_responder($1, $2, $3, $4)', [empresa, id, mensaje, req.user?.id]);
       if (!confirmacion.rowCount) throw new Error('No se pudo registrar el mensaje de ingreso.');
       return { status: 201, body: { ingreso_id: result.ingreso.id, estado: result.ingreso.estado } };
     });
@@ -215,13 +234,26 @@ export const checkInChat = async (req: Request, res: Response): Promise<void> =>
   }
 };
 
+export const takeChat = async (req: Request, res: Response): Promise<void> => {
+  if (req.user?.rol !== 'admin' && req.user?.rol !== 'tecnico') { res.sendStatus(403); return; }
+  const id = String(req.params.id);
+  if (!uuid.test(id)) { res.status(404).json(notFound); return; }
+  try {
+    const { rows: [session] } = await seguimientoDb().query(
+      'SELECT * FROM taller_chat_tomar($1, $2, $3)', [req.empresa_id, id, req.user.id]
+    );
+    if (!session) { res.status(404).json(notFound); return; }
+    res.json(session);
+  } catch { res.sendStatus(503); }
+};
+
 export const answerChat = async (req: Request, res: Response): Promise<void> => {
   const id = String(req.params.id);
   if (!uuid.test(id)) { res.sendStatus(404); return; }
   const text = typeof req.body?.contenido === 'string' ? req.body.contenido.trim() : '';
   if (!text || text.length > 4000) { res.sendStatus(400); return; }
   try {
-    const { rows } = await seguimientoDb().query('SELECT * FROM taller_chat_responder($1, $2, $3)', [req.empresa_id, id, text]);
+    const { rows } = await seguimientoDb().query('SELECT * FROM taller_chat_responder($1, $2, $3, $4)', [req.empresa_id, id, text, req.user?.id]);
     if (!rows.length) { res.sendStatus(404); return; }
     const { id: messageId, autor, contenido, created_at } = rows[0];
     res.status(201).json({ id: messageId, autor, contenido, created_at });
@@ -241,7 +273,7 @@ export const closeChat = async (req: Request, res: Response): Promise<void> => {
 };
 export async function markChatEscalated(empresa: string, sessionId: string) {
     const { rows } = await seguimientoDb().query(
-      `UPDATE taller_chat_sesiones SET estado = 'escalado', escalado_en = now(),
+      `UPDATE taller_chat_sesiones SET estado = 'escalado', escalado_en = now(), origen_escalamiento = 'cliente',
          resumen = coalesce((SELECT left(string_agg(contenido, ' · ' ORDER BY created_at), 500)
            FROM (SELECT contenido, created_at FROM taller_chat_mensajes
              WHERE empresa_id = $1 AND sesion_id = $2 AND autor = 'cliente'
@@ -270,9 +302,13 @@ export const sendHumanChat = async (req: Request, res: Response): Promise<void> 
     const hash = hashChatToken(req.params.token);
     if (!hash) { res.status(404).json(notFound); return; }
     const result = await seguimientoDb().query(
-      `INSERT INTO taller_chat_mensajes (empresa_id, sesion_id, autor, contenido)
-       SELECT empresa_id, id, 'cliente', $3 FROM taller_chat_sesiones
-       WHERE empresa_id = $1 AND token_hash = $2 AND expira_en > now() AND estado IN ('escalado', 'humano') FOR SHARE`,
+      `WITH sesion AS (
+         UPDATE taller_chat_sesiones SET expira_en = greatest(expira_en, now() + interval '7 days')
+         WHERE empresa_id = $1 AND token_hash = $2 AND expira_en > now() AND estado IN ('escalado', 'humano')
+         RETURNING empresa_id, id
+       )
+       INSERT INTO taller_chat_mensajes (empresa_id, sesion_id, autor, contenido)
+       SELECT empresa_id, id, 'cliente', $3 FROM sesion`,
       [publicTenant(req), hash, text]
     );
     if (!result.rowCount) { res.status(404).json(notFound); return; }
