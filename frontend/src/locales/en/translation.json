@@ -1541,6 +1541,33 @@
       "open_whatsapp": "Open WhatsApp"
     },
     "Configuracion": {
+      "informacionTaller": {
+        "saved": "Settings saved.",
+        "invalidMap": "Enter a valid HTTPS link or leave the field empty.",
+        "saveError": "Could not save the settings.",
+        "title": "Information for the assistant",
+        "counter": "{{count}} of {{max}} characters",
+        "direccion": {
+          "label": "Address",
+          "example": "125 Main Street"
+        },
+        "enlace_mapa": {
+          "label": "Google Maps link",
+          "example": "https://maps.app.goo.gl/example"
+        },
+        "horario": {
+          "label": "Opening hours",
+          "example": "Mon–Fri 8:00–18:00, Sat 8:00–13:00"
+        },
+        "servicios_si": {
+          "label": "Services we offer",
+          "example": "Brakes, wheel alignment and oil changes"
+        },
+        "servicios_no": {
+          "label": "Services we don’t offer",
+          "example": "Automatic transmission repairs"
+        }
+      },
       "customers_who_leave_their_details_in_the_chatbot": "Customers who leave their details in the chatbot will appear here.",
       "no_leads_yet": "No leads yet",
       "could_not_load_virtual_assistant_settings": "Could not load virtual assistant settings.",

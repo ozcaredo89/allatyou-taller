@@ -1,6 +1,6 @@
 # Ficha — Inteligencia artificial (chatbot público y usos internos)
 
-**Leer si:** la tarea llama a un modelo de IA, toca el chatbot público, sus defensas o el presupuesto · **Actualizada:** 2026-11-16
+**Leer si:** la tarea llama a un modelo de IA, toca el chatbot público, sus defensas o el presupuesto · **Actualizada:** 2026-12-02
 
 ## Archivos
 - Rutas y lógica: `backend/src/routes/ai.routes.ts`, `backend/src/controllers/ai.controller.ts`
@@ -13,9 +13,11 @@
 - `POST /api/ai/public/chat` (sin JWT) — pasa en orden por Turnstile → límite de peticiones → `tenantGuard` → `budgetGuard` → `chatPublicoCotizacion`.
 - `POST /api/ai/public/lead` (sin JWT) — exige `acepta_terminos: true` (Habeas Data, Ley 1581 de 2012).
 - Internos con `requireAuth`: `POST /chat`, `POST /justificar-repuesto`, `POST /pulir-nota` → `{ texto, pulido, sin_contenido? }`.
-- Administración con `requireAuth`: `GET|PUT /admin/config`, `GET /admin/leads`, `PUT /admin/leads/:id`, `GET /admin/usage`.
+- Administración con `requireAuth` y rol `admin`: `GET|PUT /admin/config`, `GET /admin/leads`, `PUT /admin/leads/:id`, `GET /admin/usage`.
 
 ## Reglas de negocio
+- `updateConfigAI` guarda en `taller_empresas.config_ai` los textos `direccion` (200), `enlace_mapa` (HTTPS, 2048), `horario` (300), `servicios_si` y `servicios_no` (500 cada uno). Una cadena vacía borra el dato.
+- `chatPublicoCotizacion` lee esos datos del taller actual para COP (es/en) y AED. El bloque delimitado se omite si está vacío. Un servicio excluido tiene prioridad y uno desconocido se deriva a un asesor. El filtro AED admite dirección, horario y enlace configurados cuando se citan literalmente.
 - Orden de proveedores: `gemini-2.5-flash` → `gpt-4o-mini` → respuesta fija. El costo se acumula después de cada llamada con `acumular_costo_diario`.
 - Topes diarios en USD: global `AI_BUDGET_GLOBAL_USD` (2.00 por defecto) y por taller `config_ai.presupuesto_diario_usd` (0.50 por defecto). Correo de alerta al 70 % y al 100 %, una vez por día.
 - `budgetGuard` falla **cerrado**: error de base de datos o tope alcanzado → 503 con derivación a WhatsApp. El limitador de peticiones falla abierto.
