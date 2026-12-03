@@ -61,7 +61,9 @@ test('los grupos muestran destinos, resaltan la ruta y responden al mouse', asyn
   await workshop.hover();
   await expect(workshop).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByRole('menuitem')).toHaveText(['Inventario', 'Equipo', 'CRM']);
-  await page.getByRole('heading', { level: 1 }).click();
+  // El menú abierto cubre el título: el clic de "afuera" va a un punto del contenido que no tapa.
+  const heading = await page.getByRole('heading', { level: 1 }).boundingBox();
+  await page.mouse.click(heading!.x + 4, heading!.y + heading!.height / 2);
   await expect(workshop).toHaveAttribute('aria-expanded', 'false');
 
   for (const [label, path] of [['Caja', 'caja'], ['Gastos', 'gastos'], ['Registrar gasto', 'compras'], ['Liquidaciones', 'liquidaciones']]) {
