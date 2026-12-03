@@ -12,6 +12,7 @@ Cada ficha le dice a un agente **dónde tocar y qué no romper** en un módulo, 
 | Promesa de entrega, alertas de avance, pestañas de `Reportes` | [`reportes-operativos-y-seguimiento.md`](./reportes-operativos-y-seguimiento.md) |
 | Envío de gastos a AllAtYou Renting al dar salida | [`sincronizacion-gastos-renting.md`](./sincronizacion-gastos-renting.md) |
 | Reseñas de Google, descarte de tarjetas del CRM | [`crm-resenas-mejoras.md`](./crm-resenas-mejoras.md) |
+| Campañas CRM y vista previa de segmentos | [`campanas-segmento.md`](./campanas-segmento.md) |
 | Login, OTP, contraseñas, dispositivos autorizados | [`recuperacion-contrasena.md`](./recuperacion-contrasena.md) |
 | Modales, colores, botones, cualquier pantalla nueva | [`ui-design-system.md`](./ui-design-system.md) |
 | Caja, cuentas, cobros y recorridos | [`caja-cuentas.md`](./caja-cuentas.md) |

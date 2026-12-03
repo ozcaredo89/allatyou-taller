@@ -34,6 +34,7 @@ Rutas en `backend/src/routes/<x>.routes.ts`, lógica en `backend/src/controllers
 | Inventario | `inventario`, `services/ventasMostrador`, `ingresos.updateIngreso` | `pages/Inventario`, `pages/Checkout` | `inventario.md` |
 | Sincronización con Renting | `ingresos`, `services/allatyouSync.service` | `components/RentingSyncModal` | `sincronizacion-gastos-renting.md` |
 | CRM (retención y reseñas) | `crm` | `pages/CRM`, `utils/whatsapp` | `crm-resenas-mejoras.md` |
+| Campañas por segmento | `campanas` (bajo `/api/crm`) | `components/CampanasSegmento` | `campanas-segmento.md` |
 | Acceso, equipo, dispositivos | `auth`, `middlewares/auth.middleware` | `pages/{Login,Registro,Equipo,Configuracion}`, `context/AuthContext` | `recuperacion-contrasena.md` |
 | Técnicos y liquidaciones | `tecnicos`, `liquidaciones` | `pages/ReporteLiquidaciones`, `components/ModalAsignarTecnicos` | — |
 | IA (chatbot público y usos internos) | `ai`, `services/aiRouter.service`, `middlewares/{turnstile,distributedRateLimiter,tenantGuard,budgetGuard}` | `components/{PublicAIChatbot,AIChatDrawer,NotaPorVoz}` | `ia.md` |

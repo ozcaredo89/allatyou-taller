@@ -12,9 +12,25 @@ import {
   updateCrmConfig,
   toggleNoContactar,
 } from '../controllers/crm.controller';
-import { requireAuth } from '../middlewares/auth.middleware';
+import { requireAuth, requireRole } from '../middlewares/auth.middleware';
+
+import {
+  aprobarCampana, guardarCampana, listarCampanas, marcarEnviadoCampana,
+  redactarCampana, sugerenciasCampanas, verCampana, vistaPreviaCampana,
+} from '../controllers/campanas.controller';
 
 const router = Router();
+const campanas = Router();
+campanas.use(requireAuth, requireRole('admin'));
+campanas.get('/sugerencias', sugerenciasCampanas);
+campanas.post('/segmento/vista-previa', vistaPreviaCampana);
+campanas.post('/borrador', redactarCampana);
+campanas.get('/', listarCampanas);
+campanas.post('/', guardarCampana);
+campanas.get('/:id', verCampana);
+campanas.post('/:id/aprobar', aprobarCampana);
+campanas.post('/:id/destinatarios/:clienteId/enviado', marcarEnviadoCampana);
+router.use('/campanas', campanas);
 
 // Retención predictiva
 router.get('/retencion', requireAuth, getRetencionProspectos);

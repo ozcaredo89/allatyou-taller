@@ -2,6 +2,7 @@
  * Clips del video comercial con un taller ficticio ("Demo Garage", en-AE, AED).
  * Toda la data es inventada y la API está simulada: muestra el flujo real de la interfaz.
  */
+import { simularCampanas } from '../e2e/fixtures/campanas';
 import { test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 const slug = 'demo-garage';
@@ -401,4 +402,36 @@ test('T13 admin sees the expense with its receipt', async ({ browser }) => {
   if (await receipt.count()) await point(page, receipt);
   await pause(page, 2500);
   await context.close();
+});
+
+
+test('T15 targeted campaign', async ({ browser }) => {
+  const context = await staffContext(browser, 'admin');
+  await simularCampanas(context, true);
+  const page = await context.newPage();
+  const video = page.video();
+  await page.goto('/demo-garage/crm');
+  await click(page, page.getByRole('button', { name: 'Campaigns', exact: true }));
+  await click(page, page.getByRole('button', { name: /18 .*Audi/ }));
+  await pause(page, 1400);
+  await click(page, page.getByRole('button', { name: 'Continue to message' }));
+  await point(page, page.getByLabel('Goal'));
+  await page.getByLabel('Goal').selectOption('oferta');
+  await click(page, page.getByRole('button', { name: 'Draft with AI' }));
+  await type(page, page.getByLabel('Fill in {oferta}'), 'AED 50 off');
+  await pause(page, 1200);
+  await click(page, page.getByRole('button', { name: 'Review sending' }));
+  await click(page, page.getByRole('button', { name: 'Approve campaign' }));
+  const envio = page.getByRole('region', { name: 'Approve and send' });
+  for (const nombre of ['Omar', 'Priya']) {
+    const fila = envio.getByRole('listitem').filter({ has: page.getByText(nombre, { exact: true }) });
+    const popup = page.waitForEvent('popup');
+    await click(page, fila.getByRole('button', { name: 'Open WhatsApp' }));
+    await (await popup).close();
+    await fila.getByText('Sent', { exact: true }).waitFor();
+  }
+  await envio.getByText('2 / 18 sent').waitFor();
+  await pause(page, 1600);
+  await context.close();
+  await video?.saveAs('test-results-demo/videos/T15-targeted-campaign.webm');
 });
