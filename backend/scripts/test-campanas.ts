@@ -96,7 +96,7 @@ async function main() {
     const migracion = await readFile('migrations/20261203_campanas_segmento.sql', 'utf8');
     await db.query(migracion);
     await db.query(migracion);
-    const regenerar = await readFile('migrations/20261203_campanas_regenerar.sql', 'utf8');
+    const regenerar = await readFile('migrations/20261203_campanas_segmento_regenerar.sql', 'utf8');
     await db.query(regenerar);
     await db.query(regenerar);
     const empresa = randomUUID(), otra = randomUUID(), admin = randomUUID();

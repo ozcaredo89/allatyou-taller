@@ -5,7 +5,7 @@
 - `/api/crm/campanas/*` requiere sesión y rol admin; la aprobación registra el ID del miembro autenticado.
 - `POST /segmento/vista-previa`: filtros de vehículo, visita, servicio y reactivación. Fechas inclusivas en zona del taller. Deduplica por cliente y excluye bajas y teléfonos vacíos.
 - `GET /sugerencias`: tres marcas con más clientes elegibles atendidos en los últimos 30 días, con servicio predominante.
-- `POST /borrador`: una llamada redacta `mensaje` (WhatsApp) y `copy_redes` (post público). Hasta 3 redacciones por campaña (`redaccion_intentos`, migración `20261203_campanas_regenerar.sql`) y 10 por taller cada 10 min; presupuesto compartido fail-closed. Sin IA devuelve plantillas editables de ambos. Responde `restantes`.
+- `POST /borrador`: una llamada redacta `mensaje` (WhatsApp) y `copy_redes` (post público). Hasta 3 redacciones por campaña (`redaccion_intentos`, migración `20261203_campanas_segmento_regenerar.sql`) y 10 por taller cada 10 min; presupuesto compartido fail-closed. Sin IA devuelve plantillas editables de ambos. Responde `restantes`.
 - Validación de la IA: números sí; moneda, códigos de moneda y porcentajes no (los descuentos van en `{oferta}`). `copy_redes` solo admite `{taller}` y `{oferta}`.
 - Variables canónicas `{nombre} {vehiculo} {taller} {oferta}`; la UI las muestra traducidas (`campanas.tokens`, p. ej. `{name}` en inglés).
 - Gemini recibe nombre, locale y moneda del taller, objetivo y agregados acotados; nunca filas, teléfonos, nombres ni placas de clientes.
