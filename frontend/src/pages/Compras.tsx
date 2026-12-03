@@ -1,5 +1,6 @@
 import InstallExpenseApp from '../components/InstallExpenseApp';
 import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Loader2, Receipt, ScanLine, Search, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CuentaOperacion, errorCaja, useOpcionesCaja } from '../components/CajaComun';
 import { ExpenseFields, ExpenseReceipt, type ExpenseDraft } from '../components/ExpenseFields';
@@ -119,40 +120,76 @@ export default function Compras() {
     } finally { setBusy(false); }
   }
 
-  const orderFields = <div className="space-y-2">
-    <label className="block text-xs font-bold">{t('compras.plate')}
-      <input className="w-full rounded border p-2" value={plate} maxLength={70} onChange={event => {
-        setPlate(event.target.value); setOrder(''); setOrders([]); setSearched(false);
-      }} />
-    </label>
-    <button type="button" disabled={!plate.trim()} onClick={() => void findOrders()}>{t('compras.findOrder')}</button>
-    {searched && <label className="block text-xs font-bold">{t('compras.order')}
-      <select className="w-full rounded border p-2" value={order} onChange={event => setOrder(event.target.value)}>
+  const orderFields = <div className="space-y-2 rounded-2xl border border-slate-100 bg-slate-50 p-3">
+    <div className="flex items-end gap-2">
+      <label className="block flex-1 text-xs font-bold text-slate-500">{t('compras.plate')}
+        <input className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-sm font-black uppercase tracking-widest text-slate-900"
+          value={plate} maxLength={70} onChange={event => {
+            setPlate(event.target.value); setOrder(''); setOrders([]); setSearched(false);
+          }} />
+      </label>
+      <button type="button" disabled={!plate.trim()} onClick={() => void findOrders()}
+        className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">
+        <Search size={15} aria-hidden="true" />{t('compras.findOrder')}
+      </button>
+    </div>
+    {searched && <label className="block text-xs font-bold text-slate-500">{t('compras.order')}
+      <select className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900" value={order} onChange={event => setOrder(event.target.value)}>
         <option value="">{t('compras.noOrder')}</option>
         {orders.map(item => <option key={item.id} value={item.id}>{formatting.dateTime(new Date(item.fecha_ingreso))}</option>)}
       </select>
     </label>}
   </div>;
 
-  return <section className="mx-auto max-w-lg space-y-6">
-    <h1 className="text-2xl font-bold">{t('compras.title')}</h1>
+  const banner = message === 'error'
+    ? 'border-red-200 bg-red-50 text-red-700'
+    : message === 'saved' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-indigo-200 bg-indigo-50 text-indigo-700';
+
+  return <section className="mx-auto max-w-lg space-y-5 pb-8">
+    <header className="space-y-1">
+      <div className="flex items-center gap-2">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white"><ScanLine size={20} aria-hidden="true" /></span>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900">{t('compras.title')}</h1>
+      </div>
+      <p className="text-sm text-slate-500">{t('compras.subtitle')}</p>
+    </header>
     <InstallExpenseApp />
-    {message && <p role={message === 'error' ? 'alert' : 'status'}>{t('compras.' + message)}</p>}
-    <form onSubmit={save} className="space-y-4 rounded-xl border bg-white p-4">
-      {errorCuenta && <p role="alert">{t('ui.Caja.' + errorCuenta)}</p>}
+    {message && <p role={message === 'error' ? 'alert' : 'status'} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium ${banner}`}>
+      {message === 'saved' ? <CheckCircle2 size={16} aria-hidden="true" /> : message === 'review' ? <Sparkles size={16} aria-hidden="true" /> : <AlertCircle size={16} aria-hidden="true" />}
+      {t('compras.' + message)}
+    </p>}
+    <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="space-y-2">
+        <ExpenseReceipt url={receipt} uploading={uploading} choose={uploadReceipt} capture remove={() => { setReceipt(''); setFile(null); }} />
+        {file && <button type="button" disabled={inspection || busy} onClick={() => void readInvoice()}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-3 text-sm font-bold text-white shadow-sm disabled:opacity-60">
+          {inspection ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Sparkles size={16} aria-hidden="true" />}
+          {t('compras.readInvoice')}
+        </button>}
+      </div>
+      {errorCuenta && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{t('ui.Caja.' + errorCuenta)}</p>}
       <CuentaOperacion caja={caja} fecha={draft.fecha} value={cuenta} onChange={setCuenta} />
       <ExpenseFields maxDate={caja.datos?.caja_desde ? caja.datos.hoy : undefined} value={draft} change={fields => setDraft(current => ({ ...current, ...fields }))} categories={categories} order={orderFields} />
-      <ExpenseReceipt url={receipt} uploading={uploading} choose={uploadReceipt} capture remove={() => { setReceipt(''); setFile(null); }} />
-      {file && <button type="button" disabled={inspection || busy} onClick={() => void readInvoice()}>{t('compras.readInvoice')}</button>}
-      <button className="w-full rounded-lg bg-indigo-600 p-3 text-white" type="submit" disabled={busy || uploading || inspection}>{t('compras.save')}</button>
+      <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60"
+        type="submit" disabled={busy || uploading || inspection}>
+        {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}{t('compras.save')}
+      </button>
     </form>
-    <h2 className="text-lg font-semibold">{t('compras.myExpenses')}</h2>
-    {!expenses.length && <p>{t('compras.empty')}</p>}
+    <h2 className="text-lg font-bold tracking-tight text-slate-900">{t('compras.myExpenses')}</h2>
+    {!expenses.length && <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">{t('compras.empty')}</p>}
     <ul className="space-y-2">
-      {expenses.map(expense => <li key={expense.id} className="rounded border p-3">
-        <p>{expense.descripcion} · {formatting.money(expense.monto)}</p>
-        <p>{expense.fecha}{expense.placa_referencia && ' · ' + expense.placa_referencia}</p>
-        {expense.comprobante_url && <a className="underline" href={expense.comprobante_url} target="_blank" rel="noreferrer">{t('gastos.ver_archivo')}</a>}
+      {expenses.map(expense => <li key={expense.id} className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="min-w-0 space-y-1">
+          <p className="truncate text-sm font-semibold text-slate-900">{expense.descripcion}</p>
+          <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            {expense.fecha}
+            {expense.placa_referencia && <span className="rounded-md border border-slate-300 px-1.5 font-mono font-black uppercase tracking-widest text-slate-700">{expense.placa_referencia}</span>}
+          </p>
+          {expense.comprobante_url && <a className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline" href={expense.comprobante_url} target="_blank" rel="noreferrer">
+            <Receipt size={13} aria-hidden="true" />{t('gastos.ver_archivo')}
+          </a>}
+        </div>
+        <p className="shrink-0 text-sm font-bold text-slate-900">{formatting.money(expense.monto)}</p>
       </li>)}
     </ul>
   </section>;
