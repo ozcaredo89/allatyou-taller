@@ -21,6 +21,8 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
+      - name: Información del taller en el chat público
+        run: npx ts-node src/controllers/aiTaller.test.ts
       - name: Build
         run: npm run build
       - name: Arranque del API (smoke test /health)

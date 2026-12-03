@@ -9,7 +9,7 @@
     "db:migrate": "node dist/scripts/migrate.js",
     "db:migrate:dev": "ts-node src/scripts/migrate.ts",
     "backfill:precios": "ts-node src/scripts/backfill-precios.ts",
-    "test": "ts-node src/utils/gastosProrrateo.test.ts && ts-node src/utils/gastosPeriodos.test.ts && ts-node src/utils/gastosCalendario.test.ts && ts-node src/utils/dateUtils.test.ts && ts-node src/utils/regionalDates.test.ts && ts-node src/controllers/regional.test.ts && ts-node src/controllers/chatSession.test.ts && ts-node src/controllers/ocr.test.ts && ts-node src/controllers/compras.test.ts",
+    "test": "ts-node src/utils/gastosProrrateo.test.ts && ts-node src/utils/gastosPeriodos.test.ts && ts-node src/utils/gastosCalendario.test.ts && ts-node src/utils/dateUtils.test.ts && ts-node src/utils/regionalDates.test.ts && ts-node src/controllers/regional.test.ts && ts-node src/controllers/chatSession.test.ts && ts-node src/controllers/ocr.test.ts && ts-node src/controllers/compras.test.ts && ts-node src/controllers/aiTaller.test.ts",
     "test:inventario": "ts-node --files --preferTsExts scripts/test-inventario.ts",
     "test:caja": "ts-node --files scripts/test-caja.ts"
   },

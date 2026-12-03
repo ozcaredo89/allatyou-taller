@@ -56,7 +56,10 @@ const formatRelative = (dateStr: string, t: (k: string) => string): string => {
 };
 
 // ─── Types: Módulo IA ────────────────────────────────────────────────────
-interface ConfigAI {
+const camposInformacionTaller = { direccion: 200, enlace_mapa: 2048, horario: 300, servicios_si: 500, servicios_no: 500 } as const;
+type CampoInformacionTaller = keyof typeof camposInformacionTaller;
+
+interface ConfigAI extends Partial<Record<CampoInformacionTaller, string>> {
   activo: boolean;
   modo_precios: 'rangos' | 'exacto';
   presupuesto_diario_usd: number;
@@ -125,6 +128,7 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
     }
   }
 
+  const [estadoGuardadoIA, setEstadoGuardadoIA] = useState<'saved' | 'invalidMap' | 'saveError' | null>(null);
   const [configAI, setConfigAI] = useState<ConfigAI | null>(null);
   const [loadingAI, setLoadingAI] = useState(true);
   const [savingAI, setSavingAI] = useState(false);
@@ -175,10 +179,15 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
 
   const handleGuardarConfigAI = async () => {
     if (!configAI) return;
+    setEstadoGuardadoIA(null);
     setSavingAI(true);
     try {
       await api.put('/ai/admin/config', configAI);
-    } catch { /* silencioso */ } finally {
+      setEstadoGuardadoIA('saved');
+    } catch (error) {
+      const campo = (error as { response?: { data?: { campo?: string } } }).response?.data?.campo;
+      setEstadoGuardadoIA(campo === 'enlace_mapa' ? 'invalidMap' : 'saveError');
+    } finally {
       setSavingAI(false);
     }
   };
@@ -556,6 +565,48 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
                   />
                   <p className="text-xs text-slate-400 mt-1">{appI18n.t("ui.Configuracion.the_chatbot_pauses_automatically_if_it_exceeds_this")}</p>
                 </div>
+
+                <section aria-labelledby="informacion-asistente" className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+                  <h3 id="informacion-asistente" className="text-lg font-bold text-slate-900 tracking-tight">
+                    {appI18n.t('ui.Configuracion.informacionTaller.title')}
+                  </h3>
+                  {Object.entries(camposInformacionTaller).map(([key, max]) => {
+                    const campo = key as CampoInformacionTaller;
+                    const id = 'informacion-taller-' + campo;
+                    const value = configAI[campo] ?? '';
+                    const props = {
+                      id, value, maxLength: max,
+                      'aria-describedby': id + '-contador',
+                      placeholder: appI18n.t('ui.Configuracion.informacionTaller.' + campo + '.example'),
+                      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                        setEstadoGuardadoIA(null);
+                        const texto = e.target.value;
+                        setConfigAI(prev => prev ? { ...prev, [campo]: texto } : prev);
+                      },
+                      className: 'w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500',
+                    };
+                    return (
+                      <div key={campo}>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1" htmlFor={id}>
+                          {appI18n.t('ui.Configuracion.informacionTaller.' + campo + '.label')}
+                        </label>
+                        {campo === 'direccion' || campo === 'enlace_mapa'
+                          ? <input {...props} type={campo === 'enlace_mapa' ? 'url' : 'text'} />
+                          : <textarea {...props} rows={2} />}
+                        <p id={id + '-contador'} className="text-right text-xs text-slate-500">
+                          {appI18n.t('ui.Configuracion.informacionTaller.counter', { count: value.length, max })}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </section>
+
+                {estadoGuardadoIA && (
+                  <p role={estadoGuardadoIA === 'saved' ? 'status' : 'alert'}
+                    className={estadoGuardadoIA === 'saved' ? 'text-sm text-emerald-700' : 'text-sm text-red-700'}>
+                    {appI18n.t('ui.Configuracion.informacionTaller.' + estadoGuardadoIA)}
+                  </p>
+                )}
 
                 {/* Guardar */}
                 <button
