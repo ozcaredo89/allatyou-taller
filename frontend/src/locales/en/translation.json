@@ -47,7 +47,7 @@
     "text": "WhatsApp message",
     "characters_one": "{{count}} / 400 characters",
     "characters_other": "{{count}} / 400 characters",
-    "offer": "Fill in {oferta}",
+    "offer": "Fill in {offer}",
     "sample": "Message preview",
     "sampleName": "Customer",
     "sampleVehicle": "vehicle",
@@ -76,6 +76,16 @@
       "aprobada": "Approved",
       "enviada": "Sent",
       "cancelada": "Cancelled"
+    },
+    "regenerate": "Regenerate with AI ({{count}} left)",
+    "noDrafts": "No AI drafts left for this campaign. You can still edit the text.",
+    "social": "Social media post",
+    "socialHint": "Ready to paste on Instagram, Facebook or TikTok.",
+    "tokens": {
+      "nombre": "name",
+      "vehiculo": "vehicle",
+      "taller": "shop",
+      "oferta": "offer"
     }
   },
   "perfiles": {

@@ -24,7 +24,9 @@ interface Preview {
 }
 interface Sugerencia { marca: string; servicio: string | null; total: number; segmento: Segmento }
 interface Campana { id: string; nombre: string; segmento: Segmento; mensaje: string; copy_redes: string | null; estado: Estado }
-interface Detalle extends Campana { destinatarios: Destinatario[]; redaccion_solicitada: boolean }
+interface Detalle extends Campana { destinatarios: Destinatario[]; redaccion_solicitada: boolean; redacciones_restantes?: number }
+const MAX_REDACCIONES = 3;
+const variables = ['nombre', 'vehiculo', 'taller', 'oferta'] as const;
 interface Historial extends Campana { created_at: string; aprobada_email: string | null; total: number; enviados: number }
 
 const tarjeta = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5';
@@ -60,7 +62,13 @@ export default function CampanasSegmento() {
   const [mensaje, setMensaje] = useState('');
   const [oferta, setOferta] = useState('');
   const [copy, setCopy] = useState<string | null>(null);
-  const [redactada, setRedactada] = useState(false);
+  const [restantes, setRestantes] = useState(MAX_REDACCIONES);
+  const redactada = restantes < MAX_REDACCIONES;
+  // Los textos se guardan con variables canónicas ({nombre}…) y se muestran en el idioma de la interfaz ({name}…).
+  const token = (clave: typeof variables[number]) => t('campanas.tokens.' + clave);
+  const aVista = (texto: string) => texto.replace(/\{(nombre|vehiculo|taller|oferta)\}/g, (_m, clave: typeof variables[number]) => '{' + token(clave) + '}');
+  const aCanonico = (texto: string) => variables.reduce(
+    (acumulado, clave) => acumulado.replaceAll('{' + token(clave) + '}', '{' + clave + '}'), texto);
   const [fuente, setFuente] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [cargando, setCargando] = useState(true);
@@ -121,23 +129,28 @@ export default function CampanasSegmento() {
     const draftId = id ?? crypto.randomUUID();
     setId(draftId);
     await ejecutar(async () => {
-      const { data } = await api.post<{ mensaje: string; copy_redes: string | null; fuente: string }>(base + '/borrador', { id: draftId, objetivo, segmento });
+      const { data } = await api.post<{ mensaje: string; copy_redes: string | null; fuente: string; restantes?: number }>(base + '/borrador', { id: draftId, objetivo, segmento });
       setMensaje(data.mensaje);
       setCopy(data.copy_redes);
-      setRedactada(true);
+      setRestantes(data.restantes ?? 0);
       setFuente(data.fuente);
       await actualizarHistorial();
     });
   }
 
   const final = mensaje.replaceAll('{oferta}', () => oferta.trim() || '{oferta}');
-  const mensajeValido = Boolean(nombre.trim() && final.trim() && final.length <= 400 && !final.includes('{oferta}'));
+  const copyFinal = copy?.trim()
+    ? copy.replaceAll('{oferta}', () => oferta.trim() || '{oferta}').replaceAll('{taller}', () => empresaNombre)
+    : null;
+  const mensajeValido = Boolean(nombre.trim() && final.trim() && final.length <= 400 && !final.includes('{oferta}') &&
+    (!copyFinal || (copyFinal.length <= 300 && !copyFinal.includes('{oferta}'))));
+  const pideOferta = mensaje.includes('{oferta}') || Boolean(copy?.includes('{oferta}'));
 
   async function aprobar() {
     await ejecutar(async () => {
       const draftId = id ?? crypto.randomUUID();
       setId(draftId);
-      await api.post(base, { id: draftId, segmento, nombre, mensaje: final, copy_redes: copy });
+      await api.post(base, { id: draftId, segmento, nombre, mensaje: final, copy_redes: copyFinal });
       await api.post(base + '/' + draftId + '/aprobar');
       setConfirmar(false);
       await abrirCampana(draftId);
@@ -165,7 +178,7 @@ export default function CampanasSegmento() {
     setMensaje(data.mensaje);
     setOferta('');
     setCopy(data.copy_redes);
-    setRedactada(data.redaccion_solicitada);
+    setRestantes(data.redacciones_restantes ?? (data.redaccion_solicitada ? 0 : MAX_REDACCIONES));
     setFuente('');
     setPaso(2);
   }
@@ -179,7 +192,7 @@ export default function CampanasSegmento() {
     setCopy(null);
     setFuente('');
     setObjetivo('mantenimiento');
-    setRedactada(false);
+    setRestantes(MAX_REDACCIONES);
     setEstadoAccion('');
     cambiar({});
     setPaso(1);
@@ -262,23 +275,29 @@ export default function CampanasSegmento() {
           <input className={campo} value={nombre} maxLength={120} onChange={event => setNombre(event.target.value)} />
         </label>
         <label className="grid gap-1 text-sm font-medium text-slate-700">{t('campanas.goal')}
-          <select className={campo} value={objetivo} disabled={redactada || ocupado} onChange={event => setObjetivo(event.target.value as Objetivo)}>
+          <select className={campo} value={objetivo} disabled={ocupado} onChange={event => setObjetivo(event.target.value as Objetivo)}>
             {(['mantenimiento', 'oferta', 'reactivacion'] as const).map(key => <option key={key} value={key}>{t('campanas.goals.' + key)}</option>)}
           </select>
         </label>
       </div>
-      <button type="button" className={principal + ' my-3'} disabled={redactada || ocupado || !preview?.total} onClick={() => void redactar()}>
-        {ocupado ? spinner : <Sparkles size={16} aria-hidden="true" />}{t('campanas.draft')}
+      <button type="button" className={principal + ' my-3'} disabled={restantes === 0 || ocupado || !preview?.total} onClick={() => void redactar()}>
+        {ocupado ? spinner : <Sparkles size={16} aria-hidden="true" />}
+        {redactada ? t('campanas.regenerate', { count: restantes }) : t('campanas.draft')}
       </button>
       {fuente === 'plantilla' && <p role="status" className="mb-2 text-sm text-slate-600">{t('campanas.template')}</p>}
+      {redactada && restantes === 0 && <p className="mb-2 text-sm text-slate-600">{t('campanas.noDrafts')}</p>}
       <label className="grid gap-1 text-sm font-medium text-slate-700">{t('campanas.text')}
-        <textarea className={campo} rows={4} maxLength={400} value={mensaje} onChange={event => setMensaje(event.target.value)} />
+        <textarea className={campo} rows={4} maxLength={400} value={aVista(mensaje)} onChange={event => setMensaje(aCanonico(event.target.value))} />
       </label>
       <p className="mt-1 text-xs text-slate-600">{t('campanas.characters', { count: final.length })}</p>
-      {mensaje.includes('{oferta}') && <label className="mt-3 grid gap-1 text-sm font-medium text-slate-700">
+      {pideOferta && <label className="mt-3 grid gap-1 text-sm font-medium text-slate-700">
         {t('campanas.offer')} <input className={campo} value={oferta} maxLength={300} onChange={event => setOferta(event.target.value)} />
       </label>}
       <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-wrap">{t('campanas.sample')}{mensaje && <><br />{personalizar(final, preview?.muestra[0])}</>}</p>
+      {copy !== null && <label className="mt-4 grid gap-1 text-sm font-medium text-slate-700">{t('campanas.social')}
+        <textarea className={campo} rows={3} maxLength={300} value={aVista(copy)} onChange={event => setCopy(aCanonico(event.target.value))} />
+        <span className="text-xs font-normal text-slate-500">{t('campanas.socialHint')} · {copyFinal?.length ?? 0} / 300</span>
+      </label>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className={secundario} disabled={ocupado} onClick={() => setPaso(1)}>{t('campanas.back')}</button>
         <button type="button" className={principal} disabled={ocupado || !preview?.total || !mensajeValido} onClick={() => setConfirmar(true)}>{t('campanas.review')}</button>

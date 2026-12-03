@@ -76,6 +76,16 @@
       "aprobada": "Aprobada",
       "enviada": "Enviada",
       "cancelada": "Cancelada"
+    },
+    "regenerate": "Regenerar con IA (quedan {{count}})",
+    "noDrafts": "Ya no quedan redacciones con IA para esta campaña. Puedes seguir editando el texto.",
+    "social": "Publicación para redes",
+    "socialHint": "Lista para pegar en Instagram, Facebook o TikTok.",
+    "tokens": {
+      "nombre": "nombre",
+      "vehiculo": "vehiculo",
+      "taller": "taller",
+      "oferta": "oferta"
     }
   },
   "perfiles": {
