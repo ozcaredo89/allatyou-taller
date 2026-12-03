@@ -75,6 +75,12 @@ function parsearMensaje(text: string): MensajeParsed {
   return { texto, sugerencias };
 }
 
+/** Convierte **negritas** en <strong> sin interpretar HTML (el saludo y la IA usan Markdown simple). */
+function conNegritas(texto: string): React.ReactNode[] {
+  return texto.split(/(\*\*[^*\n]+\*\*)/g).map((parte, i) =>
+    /^\*\*[^*\n]+\*\*$/.test(parte) ? <strong key={i}>{parte.slice(2, -2)}</strong> : parte);
+}
+
 function generarLinkWA(phone: string, mensaje: string): string {
   return generarLinkWhatsApp(phone, mensaje);
 }
@@ -106,15 +112,15 @@ const BurbujaMensaje: React.FC<{
             {texto.split(/(⚠️[^⚠️]*)/g).map((parte, i) =>
               parte.startsWith('⚠️') ? (
                 <div key={i} className="ai-regla-de-oro">
-                  {parte}
+                  {conNegritas(parte)}
                 </div>
               ) : (
-                <span key={i} style={{ whiteSpace: 'pre-wrap' }}>{parte}</span>
+                <span key={i} style={{ whiteSpace: 'pre-wrap' }}>{conNegritas(parte)}</span>
               )
             )}
           </div>
         ) : (
-          <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{texto}</p>
+          <p style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{conNegritas(texto)}</p>
         )}
 
         {sugerencias.length > 0 && (
