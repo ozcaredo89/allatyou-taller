@@ -6,7 +6,7 @@ import PublicAIChatbot from './components/PublicAIChatbot';
 import appI18n, { chooseLanguage } from "./i18n";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, Outlet, useParams } from 'react-router-dom';
 import SeguimientoCliente from './pages/SeguimientoCliente';
-import { Wrench, PlusCircle, LayoutDashboard, LogOut, History, Globe, BarChart3, Users, Coins, Target, Sparkles, ChevronDown, ShieldCheck, UserCircle2, Receipt, Package, Menu, X, MessageSquarePlus } from 'lucide-react';
+import { Wrench, LayoutDashboard, LogOut, History, Globe, BarChart3, Users, Wallet, Landmark, HandCoins, ScanLine, Plus, Gauge, type LucideIcon, Target, Sparkles, ChevronDown, ShieldCheck, UserCircle2, Receipt, Package, Menu, X, MessageSquarePlus } from 'lucide-react';
 import { useRegional } from './utils/regional';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { useState, useRef, useEffect } from 'react';
 import { trackEvent, trackPageview, seccionDesdePath, isAnalyticsEnabled } from './utils/analytics';
 import { FeedbackModal } from './components/FeedbackModal';
 import api from './services/api';
+import { NavigationDropdown, type NavigationItem } from './components/NavigationDropdown';
 
 import Dashboard from './pages/Dashboard';
 import NuevoIngreso from './pages/NuevoIngreso';
@@ -223,76 +224,35 @@ const Navbar = () => {
     };
   }, [mobileOpen]);
 
-  const navItems = [
-    {
-      to: `/${slug}/bandeja`,
-      label: t('asesor.nav'),
-      icon: MessageSquarePlus,
-      active: location.pathname.endsWith('/bandeja'),
-    },
-    {
-      to: `/${slug}`,
-      label: t('navbar.dashboard'),
-      icon: LayoutDashboard,
-      active: location.pathname === `/${slug}`,
-    },
-    {
-      to: `/${slug}/nuevo-ingreso`,
-      label: t('navbar.nuevo_ingreso'),
-      icon: PlusCircle,
-      active: location.pathname === `/${slug}/nuevo-ingreso`,
-    },
-    {
-      to: `/${slug}/historial`,
-      label: t('navbar.historial'),
-      icon: History,
-      active: location.pathname.includes('/historial'),
-      onClick: () => trackEvent('navbar.click_historial', { from_path: location.pathname }),
-    },
-    {
-      to: `/${slug}/reportes`,
-      label: t('navbar.reportes'),
-      icon: BarChart3,
-      active: location.pathname.includes('/reportes'),
-    },
-    {
-      to: `/${slug}/crm`,
-      label: t('navbar.crm', 'CRM'),
-      icon: Target,
-      active: location.pathname.includes('/crm'),
-    },
-    {
-      to: `/${slug}/equipo`,
-      label: t('navbar.equipo'),
-      icon: Users,
-      active: location.pathname.includes('/equipo'),
-    },
-    {
-      to: `/${slug}/liquidaciones`,
-      label: t('navbar.liquidaciones'),
-      icon: Coins,
-      active: location.pathname.includes('/liquidaciones'),
-    },
-    { to: `/${slug}/caja`, label: t('ui.Caja.titulo'), icon: Coins, active: location.pathname.endsWith('/caja') },
-    {
-      to: `/${slug}/gastos`,
-      label: t('navbar.gastos'),
-      icon: Receipt,
-      active: location.pathname.includes('/gastos'),
-      activeClass: 'bg-red-600 text-white shadow-md',
-    },
-    {
-      to: `/${slug}/inventario`,
-      label: appI18n.t('ui.App.inventory'),
-      icon: Package,
-      active: location.pathname.includes('/inventario'),
-    },
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  useEffect(() => setOpenGroup(null), [location.pathname]);
+  function item(path: string, label: string, icon: LucideIcon, onClick?: () => void): NavigationItem {
+    const to = path ? `/${slug}/${path}` : `/${slug}`;
+    return { to, label, icon, onClick, active: location.pathname === to || (!!path && location.pathname.startsWith(to + '/')) };
+  }
+  const operation = [
+    item('', t('navbar.mainPanel'), LayoutDashboard),
+    item('bandeja', t('asesor.nav'), MessageSquarePlus),
+    item('historial', t('navbar.historial'), History, () => trackEvent('navbar.click_historial', { from_path: location.pathname })),
+    item('reportes', t('navbar.reportes'), BarChart3),
   ];
-
-  const visibleItems = roleFromToken(token) === 'admin'
-    ? [...navItems, { to: `/${slug}/compras`, label: t('perfiles.recordExpense'), icon: Receipt, active: location.pathname.endsWith('/compras') }]
-    : navItems.filter(item => !['equipo', 'gastos', 'liquidaciones', 'caja'].includes(item.to.split('/').at(-1) ?? ''));
-  const activeItem = visibleItems.find(item => item.active);
+  const admin = roleFromToken(token) === 'admin';
+  const groups = [
+    { id: 'finance', label: t('navbar.finance'), icon: Wallet, items: admin ? [
+      item('caja', t('ui.Caja.titulo'), Landmark),
+      item('gastos', t('navbar.gastos'), Receipt),
+      item('compras', t('perfiles.recordExpense'), ScanLine),
+      item('liquidaciones', t('navbar.liquidaciones'), HandCoins),
+    ] : [] },
+    { id: 'workshop', label: t('navbar.workshop'), icon: Wrench, items: [
+      item('inventario', t('ui.App.inventory'), Package),
+      ...(admin ? [item('equipo', t('navbar.equipo'), Users)] : []),
+      item('crm', t('navbar.crm'), Target),
+    ] },
+  ].filter(group => group.items.length);
+  const newEntry = item('nuevo-ingreso', t('navbar.newEntry'), Plus);
+  const activeItem = [...operation, ...groups.flatMap(group => group.items), newEntry].find(item => item.active);
+  const primary = 'shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-500';
 
   return (
     <>
@@ -314,10 +274,10 @@ const Navbar = () => {
               <Link
                 to={`/${slug}`}
                 className="flex items-center gap-2.5 shrink-0"
-                aria-label={t('navbar.dashboard')}
+                aria-label={empresaNombre || 'TallerPro'}
               >
                 <div className="p-2 bg-indigo-500 rounded-lg shadow-lg shadow-indigo-500/30">
-                  <Wrench className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
+                  <Gauge className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
                 </div>
               </Link>
 
@@ -326,29 +286,21 @@ const Navbar = () => {
               </span>
             </div>
 
-            {/* Links en escritorio (lg+) */}
-            <div className="hidden lg:flex min-w-0 gap-1.5 items-center flex-1 overflow-x-auto [scrollbar-width:none] justify-start px-2">
-              {visibleItems.map(item => {
-                const Icon = item.icon;
-                const activeClasses = item.activeClass ?? 'bg-indigo-600 text-white shadow-md';
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={item.onClick}
-                    className={`flex items-center gap-1.5 px-2.5 py-2 rounded-md transition-all duration-200 whitespace-nowrap text-sm ${
-                      item.active
-                        ? activeClasses
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    <Icon size={16} />
-                    <span>{item.label}</span>
-                    {item.icon === MessageSquarePlus && badge}
-                  </Link>
-                );
-              })}
+            <div className="hidden flex-1 items-center gap-1 lg:flex">
+              {operation.map((item, index) => <Link key={item.to} to={item.to} onClick={item.onClick}
+                aria-current={item.active ? 'page' : undefined} title={item.label}
+                aria-label={item.icon === MessageSquarePlus && pending > 0 ? `${item.label} · ${t('asesor.pendingBadge', { count: pending })}` : item.label}
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-2 text-sm font-medium ${item.active ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}>
+                <item.icon size={17} aria-hidden="true" />
+                <span className={index ? 'hidden xl:inline' : ''}>{item.label}</span>
+                {item.icon === MessageSquarePlus && badge}
+              </Link>)}
+              {groups.map(group => <NavigationDropdown key={group.id} {...group} open={openGroup === group.id}
+                onOpenChange={open => setOpenGroup(current => open ? group.id : current === group.id ? null : current)} />)}
             </div>
+            <Link to={newEntry.to} aria-current={newEntry.active ? 'page' : undefined} className={`hidden lg:flex ${primary}`}>
+              <Plus size={18} aria-hidden="true" /> {newEntry.label}
+            </Link>
 
             {/* Profile menu — always visible */}
             <ProfileMenu />
@@ -370,7 +322,7 @@ const Navbar = () => {
             <div className="flex items-center justify-between h-16 px-4 border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="p-2 bg-indigo-500 rounded-lg shadow-lg shadow-indigo-500/30 shrink-0">
-                  <Wrench className="h-5 w-5 text-white" />
+                  <Gauge className="h-5 w-5 text-white" />
                 </div>
                 <span className="text-white font-bold text-sm truncate">
                   {empresaNombre || 'TallerPro'}
@@ -386,31 +338,25 @@ const Navbar = () => {
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-              {visibleItems.map(item => {
-                const Icon = item.icon;
-                const activeClasses = item.activeClass ?? 'bg-indigo-600 text-white shadow-md';
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => {
-                      item.onClick?.();
-                      setMobileOpen(false);
-                    }}
-                    className={`flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition-colors ${
-                      item.active
-                        ? activeClasses
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    <Icon size={18} className="shrink-0" />
+            <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+              <Link to={newEntry.to} aria-current={newEntry.active ? 'page' : undefined} className={`flex ${primary}`} onClick={() => setMobileOpen(false)}>
+                <Plus size={18} aria-hidden="true" /> {newEntry.label}
+              </Link>
+              {[{ id: 'operation', label: t('navbar.operation'), items: operation }, ...groups].map(group =>
+                <section key={group.id}>
+                  <h2 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{group.label}</h2>
+                  {group.items.map(item => <Link key={item.to} to={item.to}
+                    aria-current={item.active ? 'page' : undefined}
+                    onClick={() => { item.onClick?.(); setMobileOpen(false); }}
+                    className={`flex items-center gap-2.5 rounded-xl px-2 py-2 text-sm font-medium ${item.active ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}>
+                    <item.icon size={17} aria-hidden="true" />
                     <span>{item.label}</span>
                     {item.icon === MessageSquarePlus && badge}
-                  </Link>
-                );
-              })}
+                  </Link>)}
+                </section>
+              )}
             </div>
+
           </div>
         </div>
       )}

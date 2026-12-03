@@ -159,6 +159,11 @@
     "option_aed": "AED"
   },
   "navbar": {
+    "mainPanel": "Panel",
+    "newEntry": "Nuevo ingreso",
+    "finance": "Finanzas",
+    "workshop": "Taller",
+    "operation": "Operación",
     "dashboard": "Panel Principal",
     "nuevo_ingreso": "Nuevo Ingreso",
     "historial": "Historial",
