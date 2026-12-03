@@ -1,3 +1,5 @@
+import CampanasSegmento from '../components/CampanasSegmento';
+import { roleFromToken } from '../utils/userRole';
 import appI18n, { displayLocale, localizedApiError } from '../i18n';
 import { useLocalizedDialog } from '../components/useLocalizedDialog';
 import React, { useEffect, useState, useCallback } from 'react';
@@ -100,7 +102,7 @@ interface ProspectoAgrupado {
   algun_vencido: boolean;
 }
 
-type Tab = 'resenas' | 'retencion';
+type Tab = 'resenas' | 'retencion' | 'campanas';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -203,7 +205,8 @@ export function construirMensajeResena(
 
 const CRM: React.FC = () => {
   const { ask, dialog } = useLocalizedDialog();
-  const { empresaNombre } = useAuth();
+  const { empresaNombre, token } = useAuth();
+  const puedeVerCampanas = roleFromToken(token) === 'admin';
 
   const [tab, setTab] = useState<Tab>('resenas');
   const [loading, setLoading] = useState(true);
@@ -604,7 +607,7 @@ const CRM: React.FC = () => {
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 bg-slate-100 rounded-xl p-1 w-fit">
+      <div className="flex flex-wrap gap-2 bg-slate-100 rounded-xl p-1 w-fit">
         <button
           onClick={() => { setTab('resenas'); setSearchTerm(''); }}
           className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold transition-all ${
@@ -627,10 +630,17 @@ const CRM: React.FC = () => {
           <RefreshCw size={16} />
           {appI18n.t("ui.CRM.predictive_maintenance")}
         </button>
+        {puedeVerCampanas && <button type="button" onClick={() => setTab('campanas')}
+          aria-pressed={tab === 'campanas'}
+          className={'rounded-lg px-5 py-2 text-sm font-semibold ' + (tab === 'campanas' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500')}>
+          {appI18n.t('campanas.title')}
+        </button>}
       </div>
 
+      {tab === 'campanas' && puedeVerCampanas && <CampanasSegmento />}
+
       {/* Buscador */}
-      <div className="flex items-center bg-white rounded-xl shadow-sm border border-slate-200 p-2 max-w-md">
+      {tab !== 'campanas' && <div className="flex items-center bg-white rounded-xl shadow-sm border border-slate-200 p-2 max-w-md">
         <Search className="text-slate-400 ml-2" size={20} />
         <input
           type="text"
@@ -639,7 +649,7 @@ const CRM: React.FC = () => {
           onChange={e => setSearchTerm(e.target.value)}
           className="w-full px-3 py-1 outline-none text-sm"
         />
-      </div>
+      </div>}
 
       {/* ── Pestaña Reseñas ─────────────────────────────────────────────────── */}
       {tab === 'resenas' && (

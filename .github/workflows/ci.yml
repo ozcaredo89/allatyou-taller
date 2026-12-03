@@ -143,5 +143,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run test:caja
+      - name: Campañas por segmento en PostgreSQL
+        run: npx ts-node scripts/test-campanas.ts
       - name: Pruebas de chat con PostgreSQL
         run: npx ts-node scripts/test-chat-sql.ts

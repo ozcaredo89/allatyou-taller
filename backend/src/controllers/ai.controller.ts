@@ -834,7 +834,7 @@ function excedeLimiteDictados(empresaId: string): boolean {
  * Verifica presupuesto global y del taller para hoy (America/Bogota).
  * Fail-CLOSED: ante cualquier error de BD devuelve false y no se llama al LLM.
  */
-async function hayPresupuestoIA(empresaSlug: string, configAI: Record<string, any> | null): Promise<boolean> {
+export async function hayPresupuestoIA(empresaSlug: string, configAI: Record<string, any> | null): Promise<boolean> {
   try {
     const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' });
     const limiteGlobal = parseFloat(process.env.AI_BUDGET_GLOBAL_USD || '2.00');
