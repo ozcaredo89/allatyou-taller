@@ -143,3 +143,5 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npm run test:caja
+      - name: Pruebas de chat con PostgreSQL
+        run: npx ts-node scripts/test-chat-sql.ts

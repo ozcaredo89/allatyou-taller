@@ -515,7 +515,6 @@ export const getDispositivos = async (req: Request, res: Response): Promise<void
       .from('taller_dispositivos_autorizados')
       .select('id, device_name, usuario_email, is_active, last_used_at, expires_at, created_at')
       .eq('empresa_id', req.empresa_id)
-      .eq('is_active', true)
       .order('last_used_at', { ascending: false });
 
     if (error) throw error;

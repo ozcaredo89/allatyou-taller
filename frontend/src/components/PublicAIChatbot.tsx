@@ -378,13 +378,17 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   }, [storageKey]);
 
   useEffect(() => {
-    if (!sessionToken) return;
+    if (!sessionToken || !abierto || cargando || chatState === 'cerrado') return;
     const controller = new AbortController();
+    let polling = false;
     async function poll() {
+      if (document.visibilityState !== 'visible' || polling) return;
+      polling = true;
       try {
         const response = await fetch(`${apiUrl}/ai/public/sesion/${sessionToken}/mensajes?empresa_slug=${encodeURIComponent(empresaSlug)}`, {
           signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
         if (response.status === 404) {
           try { localStorage.removeItem(storageKey); } catch {}
           setSessionToken(null);
@@ -401,12 +405,17 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           parts: [{ text: message.contenido }],
           timestamp: new Date(message.created_at),
         })));
-      } catch { /* The next poll can recover. */ }
+      } catch { /* The next poll can recover. */ } finally { polling = false; }
     }
     void poll();
-    const timer = chatState === 'escalado' || chatState === 'humano' ? setInterval(poll, 5000) : undefined;
-    return () => { controller.abort(); clearInterval(timer); };
-  }, [apiUrl, empresaSlug, sessionToken, chatState, storageKey]);
+    const timer = setInterval(poll, chatState === 'bot' ? 15_000 : 5_000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [abierto, apiUrl, cargando, empresaSlug, sessionToken, chatState, storageKey]);
 
   const scrollBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

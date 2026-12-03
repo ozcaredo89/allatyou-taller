@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import ConfigurarCuentas from '../components/ConfigurarCuentas';
 import { Link, useParams } from 'react-router-dom';
 import { type Regional, useRegional } from '../utils/regional';
@@ -21,13 +22,10 @@ interface Dispositivo {
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
-const getDeviceIdFromToken = (): string | null => {
+const getDeviceIdFromToken = (token: string | null): string | null => {
   try {
-    const saved = localStorage.getItem('taller_auth');
-    if (!saved) return null;
-    const { token } = JSON.parse(saved);
     if (!token) return null;
-    const payload = JSON.parse(atob(token.split('.')[1]));
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     return payload.device_id ?? null;
   } catch {
     return null;
@@ -102,6 +100,11 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
   const { t } = useTranslation();
 
   const [dispositivos, setDispositivos] = useState<Dispositivo[]>([]);
+  const [verTodos, setVerTodos] = useState(() => {
+    try { return localStorage.getItem('taller_dispositivos_desplegados') === 'true'; } catch { return false; }
+  });
+  const [verInactivos, setVerInactivos] = useState(false);
+  const [busqueda, setBusqueda] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -137,26 +140,21 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
   const [usage, setUsage] = useState<UsageIA | null>(null);
   const [tabIA, setTabIA] = useState<'config' | 'leads'>('config');
 
-  const currentDeviceId = getDeviceIdFromToken();
+  const { token } = useAuth();
+  const currentDeviceId = getDeviceIdFromToken(token);
 
   const cargarDispositivos = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const { data } = await api.get<Dispositivo[]>('/auth/dispositivos');
-      // Put current device first
-      const sorted = [...data].sort((a, b) => {
-        if (a.id === currentDeviceId) return -1;
-        if (b.id === currentDeviceId) return 1;
-        return new Date(b.last_used_at).getTime() - new Date(a.last_used_at).getTime();
-      });
-      setDispositivos(sorted);
+      setDispositivos([...data].sort((a, b) => Date.parse(b.last_used_at) - Date.parse(a.last_used_at)));
     } catch {
       setError(t('configuracion.error_cargar'));
     } finally {
       setLoading(false);
     }
-  }, [t, currentDeviceId]);
+  }, [t]);
 
   // ─── Cargar datos del módulo IA ────────────────────────────────────────
   const cargarDatosIA = useCallback(async () => {
@@ -216,7 +214,7 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
     setRevoking(id);
     try {
       await api.delete(`/auth/dispositivos/${id}`);
-      setDispositivos(prev => prev.filter(d => d.id !== id));
+      setDispositivos(prev => prev.map(d => d.id === id ? { ...d, is_active: false } : d));
     } catch {
       setError(t('configuracion.error_revocar'));
     } finally {
@@ -225,6 +223,98 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
   };
 
   // ─── Render ────────────────────────────────────────────────────────────
+  const ahora = Date.now();
+  const estaActivo = (dispositivo: Dispositivo) => dispositivo.is_active && Date.parse(dispositivo.expires_at) > ahora;
+  const activos = dispositivos.filter(estaActivo);
+  const inactivos = dispositivos.filter(dispositivo => !estaActivo(dispositivo));
+  const mostrarBusqueda = verTodos && dispositivos.length > 10;
+  const termino = mostrarBusqueda ? busqueda.trim().toLocaleLowerCase(displayLocale()) : '';
+  const coincide = (dispositivo: Dispositivo) => [dispositivo.device_name, dispositivo.usuario_email]
+    .some(valor => valor?.toLocaleLowerCase(displayLocale()).includes(termino));
+  const activosVisibles = verTodos ? activos.filter(coincide) : activos.slice(0, 3);
+  const inactivosVisibles = inactivos.filter(coincide);
+  const inactivosAbiertos = verInactivos || Boolean(termino);
+
+  function cambiarVistaDispositivos() {
+    const siguiente = !verTodos;
+    setVerTodos(siguiente);
+    setBusqueda('');
+    try { localStorage.setItem('taller_dispositivos_desplegados', String(siguiente)); } catch { /* Preferencia opcional. */ }
+  }
+
+  function renderDispositivo(dispositivo: Dispositivo) {
+    const isCurrentDevice = dispositivo.id === currentDeviceId;
+    const isExpired = Date.parse(dispositivo.expires_at) <= ahora;
+    const isBeingRevoked = revoking === dispositivo.id;
+
+    return (
+      <div
+        key={dispositivo.id}
+        className={`
+          relative bg-white border rounded-2xl p-5 flex items-center gap-4 transition-all duration-200
+          ${isCurrentDevice
+            ? 'border-indigo-200 shadow-sm shadow-indigo-100 ring-1 ring-indigo-100'
+            : 'border-slate-100 hover:border-slate-200 hover:shadow-sm'
+          }
+          ${isBeingRevoked ? 'opacity-50 pointer-events-none' : ''}
+        `}
+      >
+        {/* Device icon */}
+        <div className={`p-2.5 rounded-xl ${isCurrentDevice ? 'bg-indigo-50' : 'bg-slate-50'}`}>
+          <DeviceIcon name={dispositivo.device_name} isCurrentDevice={isCurrentDevice} />
+        </div>
+
+        {/* Device info */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-semibold text-slate-800 truncate">
+              {dispositivo.device_name || t('configuracion.dispositivo_desconocido')}
+            </span>
+            {isCurrentDevice && (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
+                <ShieldCheck size={10} />
+                {t('configuracion.este_dispositivo')}
+              </span>
+            )}
+            {(isExpired || !dispositivo.is_active) && (
+              <span className="text-xs font-medium bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
+                {t(isExpired ? 'configuracion.expirado' : 'configuracion.dispositivo_inactivo')}
+              </span>
+            )}
+          </div>
+          {dispositivo.usuario_email && (
+            <p className="text-slate-500 text-xs font-medium mt-0.5 truncate">{dispositivo.usuario_email}</p>
+          )}
+          <p className="text-slate-400 text-sm mt-0.5">
+            {t('configuracion.ultimo_uso')}: {formatRelative(dispositivo.last_used_at, t)}
+          </p>
+          <p className="text-slate-300 text-xs mt-0.5">
+            {t('configuracion.expira')}: {new Date(dispositivo.expires_at).toLocaleString(displayLocale())}
+          </p>
+        </div>
+
+        {/* Revoke button */}
+        <button
+          onClick={() => handleRevocar(dispositivo.id, dispositivo.device_name)}
+          disabled={isBeingRevoked || !dispositivo.is_active}
+          className={`
+            p-2.5 rounded-xl border transition-colors shrink-0
+            ${isCurrentDevice
+              ? 'border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-300'
+              : 'border-slate-200 text-slate-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200'
+            }
+          `}
+          title={t('configuracion.revocar')}
+        >
+          {isBeingRevoked
+            ? <Loader2 size={18} className="animate-spin" />
+            : <Trash2 size={18} />
+          }
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-2xl mx-auto">
       <nav aria-label={t('configuracion.titulo')} className="mb-6 flex flex-wrap gap-2">
@@ -328,92 +418,39 @@ const Configuracion: React.FC<{ cuentas?: boolean }> = ({ cuentas }) => {
         </div>
       )}
 
-      {/* Device list */}
       {!loading && dispositivos.length > 0 && (
-        <div className="space-y-3">
-          {dispositivos.map(dispositivo => {
-            const isCurrentDevice = dispositivo.id === currentDeviceId;
-            const isExpired = new Date(dispositivo.expires_at) < new Date();
-            const isBeingRevoked = revoking === dispositivo.id;
-
-            return (
-              <div
-                key={dispositivo.id}
-                className={`
-                  relative bg-white border rounded-2xl p-5 flex items-center gap-4 transition-all duration-200
-                  ${isCurrentDevice
-                    ? 'border-indigo-200 shadow-sm shadow-indigo-100 ring-1 ring-indigo-100'
-                    : 'border-slate-100 hover:border-slate-200 hover:shadow-sm'
-                  }
-                  ${isBeingRevoked ? 'opacity-50 pointer-events-none' : ''}
-                `}
-              >
-                {/* Device icon */}
-                <div className={`p-2.5 rounded-xl ${isCurrentDevice ? 'bg-indigo-50' : 'bg-slate-50'}`}>
-                  <DeviceIcon name={dispositivo.device_name} isCurrentDevice={isCurrentDevice} />
-                </div>
-
-                {/* Device info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-slate-800 truncate">
-                      {dispositivo.device_name || t('configuracion.dispositivo_desconocido')}
-                    </span>
-                    {isCurrentDevice && (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
-                        <ShieldCheck size={10} />
-                        {t('configuracion.sesion_actual')}
-                      </span>
-                    )}
-                    {isExpired && (
-                      <span className="text-xs font-medium bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
-                        {t('configuracion.expirado')}
-                      </span>
-                    )}
-                  </div>
-                  {dispositivo.usuario_email && (
-                    <p className="text-slate-500 text-xs font-medium mt-0.5 truncate">{dispositivo.usuario_email}</p>
-                  )}
-                  <p className="text-slate-400 text-sm mt-0.5">
-                    {t('configuracion.ultimo_uso')}: {formatRelative(dispositivo.last_used_at, t)}
-                  </p>
-                  <p className="text-slate-300 text-xs mt-0.5">
-                    {t('configuracion.expira')}: {new Date(dispositivo.expires_at).toLocaleString(displayLocale())}
-                  </p>
-                </div>
-
-                {/* Revoke button */}
-                <button
-                  onClick={() => handleRevocar(dispositivo.id, dispositivo.device_name)}
-                  disabled={isBeingRevoked}
-                  className={`
-                    p-2.5 rounded-xl border transition-colors shrink-0
-                    ${isCurrentDevice
-                      ? 'border-red-200 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-300'
-                      : 'border-slate-200 text-slate-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200'
-                    }
-                  `}
-                  title={t('configuracion.revocar')}
-                >
-                  {isBeingRevoked
-                    ? <Loader2 size={18} className="animate-spin" />
-                    : <Trash2 size={18} />
-                  }
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Count footer */}
-      {!loading && dispositivos.length > 0 && (
-        <p className="text-center text-xs text-slate-400 mt-6">
-          {dispositivos.length === 1
-            ? t('configuracion.un_dispositivo')
-            : `${dispositivos.length} ${t('configuracion.n_dispositivos')}`
-          }
-        </p>
+        <section className="space-y-3" aria-label={t('configuracion.resumen_dispositivos')}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-medium text-slate-600">
+              {t('configuracion.dispositivos_activos', { count: activos.length })}
+              {activos[0] && t('configuracion.ultimo_uso_resumen', { fecha: formatRelative(activos[0].last_used_at, t) })}
+            </p>
+            {dispositivos.length > 3 && <button type="button" aria-expanded={verTodos} aria-controls="dispositivos-activos"
+              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-indigo-700"
+              onClick={cambiarVistaDispositivos}>
+              {verTodos ? t('configuracion.ver_menos') : t('configuracion.ver_todos', { count: dispositivos.length })}
+            </button>}
+          </div>
+          {mostrarBusqueda && <div>
+            <label htmlFor="buscar-dispositivo" className="mb-1 block text-sm font-medium text-slate-700">{t('configuracion.buscar_dispositivo')}</label>
+            <input id="buscar-dispositivo" type="search" value={busqueda} onChange={e => setBusqueda(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" />
+          </div>}
+          <div id="dispositivos-activos" className="space-y-3">{activosVisibles.map(renderDispositivo)}</div>
+          {inactivos.length > 0 && <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            <button type="button" aria-expanded={inactivosAbiertos} disabled={Boolean(termino)} aria-controls="dispositivos-inactivos"
+              className="rounded-xl px-2 py-1 text-sm font-semibold text-slate-700"
+              onClick={() => setVerInactivos(!verInactivos)}>
+              {t('configuracion.inactivos', { count: inactivos.length })}
+            </button>
+            <div id="dispositivos-inactivos" hidden={!inactivosAbiertos} className="mt-2 space-y-3">
+              {inactivosAbiertos && inactivosVisibles.map(renderDispositivo)}
+            </div>
+          </div>}
+          {termino && !activosVisibles.length && !inactivosVisibles.length && (
+            <p className="text-sm text-slate-500">{t('configuracion.sin_coincidencias_dispositivos')}</p>
+          )}
+        </section>
       )}
 
       {/* ─── Sección: Asistente Virtual IA ─────────────────────────────── */}

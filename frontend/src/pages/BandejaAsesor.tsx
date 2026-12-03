@@ -13,6 +13,9 @@ interface Session {
   id: string;
   estado: 'bot' | 'escalado' | 'humano' | 'cerrado';
   resumen: string;
+  vencida: boolean;
+  tomado_por: string | null;
+  asesor_email: string | null;
   escalado_en: string | null;
   primera_respuesta_humana_en: string | null;
   placa: string | null;
@@ -23,6 +26,9 @@ interface Session {
 
 interface Summary {
   pendientes: number;
+  tomadas_por_asesor_hoy: number;
+  escaladas_por_cliente_hoy: number;
+  perdidas_30d: number;
   tiempo_promedio_respuesta_seg: number | null;
   peor_tiempo_respuesta_seg: number | null;
 }
@@ -39,7 +45,7 @@ interface Records {
   vehiculos: { id: string; placa: string; marca: string; linea: string; cliente_id: string | null }[];
 }
 
-interface Thread {
+interface Thread extends Pick<Session, 'estado' | 'vencida' | 'tomado_por' | 'asesor_email'> {
   mensajes: Message[];
   contacto: { telefono?: string; nombre?: string };
   vehiculo: { vin?: string; placa?: string; marca?: string; linea?: string; modelo?: string;
@@ -204,7 +210,7 @@ function ChatRecords({ id, thread, onSaved }: { id: string; thread: Thread; onSa
   </div>;
 }
 
-const filters = ['pending', 'all', 'unassigned', 'withOrder'] as const;
+const filters = ['pending', 'all', 'unassigned', 'withOrder', 'expired'] as const;
 type Filter = typeof filters[number];
 
 function elapsed(from: string, to: number) {
@@ -219,20 +225,22 @@ function duration(seconds: number | null | undefined) {
 }
 
 function isPending(session: Session) {
-  return session.estado === 'escalado' && !session.primera_respuesta_humana_en;
+  return !!session.escalado_en && session.estado !== 'cerrado' && !session.primera_respuesta_humana_en;
 }
 
 function CaseCard({ session, selected, now, onClick }: {
   session: Session; selected: boolean; now: number; onClick: () => void;
 }) {
   const { t } = useTranslation();
-  const status = session.ingreso_id ? 'registered' : session.estado === 'bot' ? 'unassigned'
-    : isPending(session) ? 'waiting' : 'attending';
+  const status = session.vencida && session.escalado_en && !session.primera_respuesta_humana_en ? 'expiredUnanswered'
+    : session.vencida ? 'expired' : session.ingreso_id ? 'registered' : session.estado === 'bot' ? 'unassigned'
+    : session.estado === 'escalado' && isPending(session) ? 'waiting' : 'attending';
   const colors = {
     registered: 'bg-emerald-100 text-emerald-800', unassigned: 'bg-slate-100 text-slate-700',
+    expiredUnanswered: 'bg-red-100 text-red-800', expired: 'bg-slate-100 text-slate-700',
     waiting: 'bg-amber-100 text-amber-900', attending: 'bg-indigo-100 text-indigo-800',
   };
-  const waiting = isPending(session) && session.escalado_en ? elapsed(session.escalado_en, now) : null;
+  const waiting = !session.vencida && isPending(session) && session.escalado_en ? elapsed(session.escalado_en, now) : null;
   const answered = session.primera_respuesta_humana_en && session.escalado_en
     ? elapsed(session.escalado_en, Date.parse(session.primera_respuesta_humana_en)) : null;
   const urgency = waiting === null || waiting < 120 ? 'emerald' : waiting <= 600 ? 'amber' : 'red';
@@ -276,6 +284,10 @@ export default function BandejaAsesor() {
   const messageList = useRef<HTMLDivElement>(null);
   const replyField = useRef<HTMLTextAreaElement>(null);
   const selected = sessions?.find(session => session.id === id);
+  const estado = thread?.estado ?? selected?.estado;
+  const vencida = thread?.vencida ?? selected?.vencida;
+  const puedeResponder = !vencida && (estado === 'escalado' || estado === 'humano');
+  const asesorEmail = thread?.asesor_email ?? selected?.asesor_email;
   const responseSeconds = selected?.escalado_en && selected.primera_respuesta_humana_en
     ? elapsed(selected.escalado_en, Date.parse(selected.primera_respuesta_humana_en)) : null;
   const messages = thread?.mensajes ?? [];
@@ -293,7 +305,7 @@ export default function BandejaAsesor() {
     async function refresh() {
       if (document.visibilityState !== 'visible') return;
       try {
-        const { data } = await api.get<Session[]>('/ai/admin/bandeja', { signal: controller.signal });
+        const { data } = await api.get<Session[]>('/ai/admin/bandeja', { signal: controller.signal, params: filter === 'expired' ? { vencidas: true } : undefined });
         if (!controller.signal.aborted) { setSessions(data); setLoadError(false); }
       } catch { if (!controller.signal.aborted) setLoadError(true); }
     }
@@ -309,7 +321,7 @@ export default function BandejaAsesor() {
     const casesTimer = setInterval(refresh, 5000);
     const summaryTimer = setInterval(refreshSummary, 30_000);
     return () => { controller.abort(); clearInterval(casesTimer); clearInterval(summaryTimer); };
-  }, [retry]);
+  }, [filter, retry]);
 
   useEffect(() => {
     if (!id) return;
@@ -348,8 +360,8 @@ export default function BandejaAsesor() {
     setId(nextId);
   }
 
-  async function action(kind: 'responder' | 'cerrar') {
-    if (!id || busy || (kind === 'responder' && (!reply.trim() || selected?.estado === 'bot'))) return;
+  async function action(kind: 'responder' | 'cerrar' | 'tomar') {
+    if (!id || busy || (kind === 'responder' && (!reply.trim() || !puedeResponder))) return;
     setBusy(true);
     setActionError(false);
     try {
@@ -358,6 +370,10 @@ export default function BandejaAsesor() {
         setThread(previous => previous && !previous.mensajes.some(item => item.id === data.id)
           ? { ...previous, mensajes: [...previous.mensajes, data] } : previous);
         setReply('');
+      } else if (kind === 'tomar') {
+        const { data } = await api.post<Pick<Session, 'estado' | 'tomado_por' | 'asesor_email'>>('/ai/admin/bandeja/' + id + '/tomar');
+        setSessions(current => current?.map(item => item.id === id ? { ...item, ...data } : item) ?? null);
+        setThread(current => current && { ...current, ...data });
       } else {
         await api.post(`/ai/admin/bandeja/${id}/cerrar`);
         setSessions(current => current?.filter(item => item.id !== id) ?? []);
@@ -370,7 +386,7 @@ export default function BandejaAsesor() {
     } catch { setActionError(true); setConfirmClose(false); } finally { setBusy(false); }
   }
 
-  const visible = (sessions ?? []).filter(session => filter === 'all'
+  const visible = (sessions ?? []).filter(session => filter === 'all' || filter === 'expired'
     || (filter === 'pending' && isPending(session))
     || (filter === 'unassigned' && session.estado === 'bot')
     || (filter === 'withOrder' && session.ingreso_id));
@@ -378,13 +394,16 @@ export default function BandejaAsesor() {
     ['pending', summary?.pendientes ?? (sessions ? sessions.filter(isPending).length : '—')],
     ['average', duration(summary?.tiempo_promedio_respuesta_seg)],
     ['worst', duration(summary?.peor_tiempo_respuesta_seg)],
+    ['takenToday', summary?.tomadas_por_asesor_hoy ?? '—'],
+    ['escalatedToday', summary?.escaladas_por_cliente_hoy ?? '—'],
+    ['lost30d', summary?.perdidas_30d ?? '—'],
   ] as const;
   const retryButton = <button type="button" className="font-semibold text-indigo-700 underline" onClick={() => setRetry(value => value + 1)}>{t('asesor.retry')}</button>;
 
   return <section className="space-y-4 text-slate-900">
     <div className={id ? 'hidden lg:block' : ''}>
       <h1 className="mb-3 text-3xl font-bold tracking-tight">{t('asesor.title')}</h1>
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:grid-cols-6">
         {stats.map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm sm:p-4">
           <p className="text-xs font-medium text-slate-600 sm:text-sm">{t(`asesor.stats.${label}`)}</p>
           <p className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{value}</p>
@@ -395,7 +414,13 @@ export default function BandejaAsesor() {
       <aside className={id ? 'hidden lg:block' : ''}>
         <div className="mb-3 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
           {filters.map(key => <button type="button" key={key} aria-pressed={filter === key}
-            onClick={() => setFilter(key)} className={`rounded-lg px-2 py-2 text-xs font-semibold ${filter === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-700'}`}>
+            onClick={() => {
+              if ((filter === 'expired') !== (key === 'expired')) {
+                select('');
+                setSessions(null);
+              }
+              setFilter(key);
+            }} disabled={busy} className={`rounded-lg px-2 py-2 text-xs font-semibold ${filter === key ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-700'}`}>
             {t(`asesor.filters.${key}`)}
           </button>)}
         </div>
@@ -417,10 +442,16 @@ export default function BandejaAsesor() {
           <button type="button" className="text-sm font-semibold text-indigo-700 lg:hidden" onClick={() => select('')} disabled={busy}>{t('asesor.back')}</button>
           <h2 className="truncate text-lg font-bold">{selected?.placa || t('asesor.noVehicle')}</h2>
           {responseSeconds !== null && <p className="text-xs text-slate-600 lg:hidden">{t('asesor.answeredIn', { time: duration(responseSeconds) })}</p>}
+          {asesorEmail && <p className="text-sm text-slate-600">{t('asesor.assignedTo', { email: asesorEmail })}</p>}
           <div className="flex flex-wrap items-start gap-2 text-sm">
+            {estado === 'bot' && !vencida && <button type="button"
+              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 font-semibold text-white disabled:opacity-50"
+              disabled={!thread || busy} onClick={() => void action('tomar')}>
+              {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}{t('asesor.takeChat')}
+            </button>}
             <button type="button" className="rounded-xl bg-slate-100 px-3 py-2 font-semibold disabled:opacity-50"
               disabled={!thread} onClick={() => setRecordsOpen(true)}>{t('asesor.linkRecords')}</button>
-            {thread && selected?.estado !== 'bot' && <ChatCheckIn key={id} id={id} thread={thread} resumen={selected?.resumen ?? ''}
+            {thread && puedeResponder && <ChatCheckIn key={id} id={id} thread={thread} resumen={selected?.resumen ?? ''}
               onRegistered={() => setRetry(value => value + 1)} />}
             <button type="button" className="rounded-xl px-3 py-2 font-semibold text-red-700 hover:bg-red-50"
               disabled={busy} onClick={() => setConfirmClose(true)}>{t('asesor.closeCase')}</button>
@@ -450,11 +481,10 @@ export default function BandejaAsesor() {
         </div>
         <form className="shrink-0 border-t border-slate-200 bg-white p-3 sm:p-4" onSubmit={event => { event.preventDefault(); void action('responder'); }}>
           {actionError && <p role="alert" className="mb-2 text-red-700">{t('asesor.error')}</p>}
-          {selected?.estado === 'bot' && <p className="mb-2 text-sm text-slate-600">{t('asesor.waitForEscalation')}</p>}
           <label className="mb-1 block text-sm font-medium" htmlFor="advisor-reply">{t('asesor.reply')}</label>
           <div className="flex items-end gap-2">
             <textarea ref={replyField} id="advisor-reply" rows={1} className="max-h-36 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-slate-300 p-2.5"
-              value={reply} maxLength={4000} disabled={!thread || selected?.estado === 'bot'}
+              value={reply} maxLength={4000} disabled={!thread || !puedeResponder}
               onChange={event => setReply(event.target.value)} onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
@@ -462,7 +492,7 @@ export default function BandejaAsesor() {
                 }
               }} />
             <button type="submit" className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
-              disabled={busy || !reply.trim() || !thread || selected?.estado === 'bot'}>
+              disabled={busy || !reply.trim() || !thread || !puedeResponder}>
               {busy && <Loader2 size={16} className="animate-spin" aria-hidden="true" />}{t('asesor.send')}
             </button>
           </div>

@@ -53,11 +53,15 @@
     }
   },
   "asesor": {
+    "takeChat": "Tomar conversación",
+    "assignedTo": "Atendido por {{email}}",
     "nav": "Bandeja",
     "pendingBadge_one": "{{count}} consulta pendiente",
     "pendingBadge_other": "{{count}} consultas pendientes",
     "noVehicle": "Sin vehículo",
     "caseStatus": {
+      "expired": "Vencida",
+      "expiredUnanswered": "Vencida sin respuesta",
       "registered": "Ingreso registrado",
       "unassigned": "Sin escalar",
       "waiting": "Esperando asesor",
@@ -66,11 +70,15 @@
     "waitTime": "En espera · {{time}}",
     "answeredIn": "Respondido en {{time}}",
     "stats": {
+      "takenToday": "Tomadas por asesor hoy",
+      "escalatedToday": "Escaladas por cliente hoy",
+      "lost30d": "Perdidas en 30 días",
       "pending": "Pendientes",
       "average": "Respuesta promedio hoy",
       "worst": "Peor tiempo hoy"
     },
     "filters": {
+      "expired": "Vencidas",
       "pending": "Pendientes",
       "all": "Todas",
       "unassigned": "Sin escalar",
@@ -795,6 +803,17 @@
     "confirm_date_range": "{{from}} a {{to}}"
   },
   "configuracion": {
+    "resumen_dispositivos": "Dispositivos vinculados",
+    "dispositivos_activos_one": "{{count}} dispositivo activo",
+    "dispositivos_activos_other": "{{count}} dispositivos activos",
+    "ultimo_uso_resumen": " · último uso {{fecha}}",
+    "ver_todos": "Ver todos ({{count}})",
+    "ver_menos": "Ver menos",
+    "inactivos": "Inactivos ({{count}})",
+    "buscar_dispositivo": "Buscar por nombre o correo",
+    "este_dispositivo": "Este dispositivo",
+    "dispositivo_inactivo": "Inactivo",
+    "sin_coincidencias_dispositivos": "No hay dispositivos que coincidan con la búsqueda.",
     "titulo": "Dispositivos Vinculados",
     "subtitulo": "Administra los dispositivos autorizados para iniciar sesión sin contraseña.",
     "actualizar": "Actualizar",
