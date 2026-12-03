@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useState, useRef, useEffect } from 'react';
 import { trackEvent, trackPageview, seccionDesdePath, isAnalyticsEnabled } from './utils/analytics';
 import { FeedbackModal } from './components/FeedbackModal';
+import api from './services/api';
 
 import Dashboard from './pages/Dashboard';
 import NuevoIngreso from './pages/NuevoIngreso';
@@ -105,10 +106,6 @@ const ProfileMenu = () => {
 
           {/* Menu items */}
           <div className="py-1.5">
-            <Link to={`/${slug}/bandeja`} onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white">
-              <MessageSquarePlus size={16} className="shrink-0" />
-              <span>{t('asesor.title')}</span>
-            </Link>
             {/* Dispositivos Vinculados */}
             {roleFromToken(token) === 'admin' && <Link
               to={`/${slug}/configuracion`}
@@ -182,6 +179,29 @@ const Navbar = () => {
   const { empresaNombre, token } = useAuth();
   const { t } = useTranslation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (!slug || !token || roleFromToken(token) === 'compras') return;
+    setPending(0);
+    const controller = new AbortController();
+    async function refresh() {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const { data } = await api.get<{ pendientes: number }>('/ai/admin/bandeja/resumen', { signal: controller.signal });
+        if (!controller.signal.aborted) setPending(data.pendientes || 0);
+      } catch { /* Retry on visibility change or next interval. */ }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [slug, token]);
+  const badge = pending > 0 && <span className="rounded-full bg-amber-300 px-1.5 text-xs font-bold text-amber-950"
+    aria-label={t('asesor.pendingBadge', { count: pending })}>{pending}</span>;
 
   // Cerrar drawer al cambiar de ruta
   useEffect(() => {
@@ -204,6 +224,12 @@ const Navbar = () => {
   }, [mobileOpen]);
 
   const navItems = [
+    {
+      to: `/${slug}/bandeja`,
+      label: t('asesor.nav'),
+      icon: MessageSquarePlus,
+      active: location.pathname.endsWith('/bandeja'),
+    },
     {
       to: `/${slug}`,
       label: t('navbar.dashboard'),
@@ -318,6 +344,7 @@ const Navbar = () => {
                   >
                     <Icon size={16} />
                     <span>{item.label}</span>
+                    {item.icon === MessageSquarePlus && badge}
                   </Link>
                 );
               })}
@@ -379,6 +406,7 @@ const Navbar = () => {
                   >
                     <Icon size={18} className="shrink-0" />
                     <span>{item.label}</span>
+                    {item.icon === MessageSquarePlus && badge}
                   </Link>
                 );
               })}

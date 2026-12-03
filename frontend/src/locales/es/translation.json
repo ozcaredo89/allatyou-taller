@@ -53,6 +53,41 @@
     }
   },
   "asesor": {
+    "nav": "Bandeja",
+    "pendingBadge_one": "{{count}} consulta pendiente",
+    "pendingBadge_other": "{{count}} consultas pendientes",
+    "noVehicle": "Sin vehículo",
+    "caseStatus": {
+      "registered": "Ingreso registrado",
+      "unassigned": "Sin escalar",
+      "waiting": "Esperando asesor",
+      "attending": "En atención"
+    },
+    "waitTime": "En espera · {{time}}",
+    "answeredIn": "Respondido en {{time}}",
+    "stats": {
+      "pending": "Pendientes",
+      "average": "Respuesta promedio hoy",
+      "worst": "Peor tiempo hoy"
+    },
+    "filters": {
+      "pending": "Pendientes",
+      "all": "Todas",
+      "unassigned": "Sin escalar",
+      "withOrder": "Con ingreso"
+    },
+    "retry": "Reintentar",
+    "loading": "Cargando consultas",
+    "noPending": "No hay consultas pendientes 🎉",
+    "back": "Volver a consultas",
+    "linkRecords": "Vincular cliente y vehículo",
+    "closeCase": "Cerrar caso",
+    "closeDescription": "La conversación se cerrará para el cliente.",
+    "bot": "Bot",
+    "waitForEscalation": "El cliente puede solicitar un asesor desde el chat.",
+    "selectCase": "Selecciona una consulta para ver la conversación.",
+    "done": "Cerrar",
+    "waitingHint": "Un asesor te responderá en breve",
     "ingreso": {
       "action": "Registrar ingreso",
       "title": "Registrar ingreso · {{plate}}",

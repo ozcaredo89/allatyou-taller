@@ -74,7 +74,9 @@ async function main() {
     const uno = async (sql: string, valores: unknown[] = []) => (await db.query(sql, valores)).rows[0];
     const { id: empresa } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
     const { id: otra } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
-    const { checkInChat } = await import('../src/controllers/chatSession.controller');
+    const { checkInChat, listChats, summarizeChats } = await import('../src/controllers/chatSession.controller');
+    const { supabase } = await import('../src/config/supabase');
+    const { bogotaDayBounds, bogotaToday } = await import('../src/utils/dateUtils');
     const { createIngreso } = await import('../src/controllers/ingresos.controller');
     // Mantiene todo el fixture dentro de su transacción sin abrir otra conexión.
     Object.defineProperty(pool, 'connect', { value: async () => ({
@@ -139,6 +141,46 @@ async function main() {
     assert.equal(manual.body.estado, 'recepcion');
     assert.equal(manual.body.kilometraje, 200);
     assert.equal((await llamar(createIngreso, reqManual)).code, 400);
+    const day = bogotaToday(new Date(), 'Asia/Dubai');
+    const { startISO } = bogotaDayBounds(day, day, 'Asia/Dubai');
+    const addCase = async (state: string, message: string | null, wait: number | null, created = startISO) => {
+      const { id } = await uno(`INSERT INTO taller_chat_sesiones
+        (empresa_id, token_hash, estado, created_at, expira_en, escalado_en, primera_respuesta_humana_en)
+        VALUES ($1,$2,$3,$4::timestamptz,now()+interval '1 day',
+          CASE WHEN $3 = 'bot' THEN NULL ELSE $4::timestamptz - make_interval(secs => COALESCE($5::int, 0)) END,
+          CASE WHEN $5::int IS NOT NULL THEN $4::timestamptz END) RETURNING id`,
+      [empresa, randomUUID(), state, created, wait]);
+      if (message) await db.query(`INSERT INTO taller_chat_mensajes (empresa_id,sesion_id,autor,contenido)
+        VALUES ($1,$2,'cliente',$3)`, [empresa, id, message]);
+      return id;
+    };
+    const bot = await addCase('bot', 'Primera consulta', null);
+    await db.query("INSERT INTO taller_chat_mensajes (empresa_id,sesion_id,autor,contenido,created_at) VALUES ($1,$2,'bot',$3,statement_timestamp())",
+      [empresa, bot, 'x'.repeat(150)]);
+    const pendienteAsesor = await addCase('escalado', 'Esperando asesor', null);
+    await addCase('bot', null, null);
+    await addCase('humano', 'Consulta respondida', 60);
+    await addCase('cerrado', 'Consulta cerrada', 180);
+    await addCase('cerrado', 'Respuesta del día anterior', 600, new Date(Date.parse(startISO) - 1000).toISOString());
+    const list = await llamar(listChats, { empresa_id: empresa });
+    assert.equal(list.code, 200);
+    assert.equal(list.body.length, 3);
+    assert.equal(list.body[0].id, pendienteAsesor);
+    const consulta = list.body.find((item: { id: string }) => item.id === bot);
+    assert.equal(consulta.resumen, 'Primera consulta');
+    assert.equal(consulta.ultimo_mensaje.length, 120);
+    assert.deepEqual((await llamar(listChats, { empresa_id: otra })).body, []);
+    const originalFrom = supabase.from;
+    supabase.from = (() => ({ select: () => ({ eq: (_key: string, value: string) => {
+      assert.equal(value, empresa);
+      return { single: async () => ({ data: { timezone: 'Asia/Dubai' }, error: null }) };
+    } }) })) as unknown as typeof supabase.from;
+    try {
+      const summary = await llamar(summarizeChats, { empresa_id: empresa });
+      assert.equal(summary.code, 200);
+      assert.deepEqual(summary.body, { pendientes: 1, sin_escalar_hoy: 1, respondidas_hoy: 2,
+        tiempo_promedio_respuesta_seg: 120, peor_tiempo_respuesta_seg: 180 });
+    } finally { supabase.from = originalFrom; }
     await db.query('ROLLBACK TO SAVEPOINT pruebas_chat');
     const { id: admin } = await uno(
       'INSERT INTO taller_empresas_correos (empresa_id, rol, is_verified) VALUES ($1, $2, true) RETURNING id', [empresa, 'admin']);

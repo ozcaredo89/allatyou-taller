@@ -53,6 +53,41 @@
     }
   },
   "asesor": {
+    "nav": "Inbox",
+    "pendingBadge_one": "{{count}} pending conversation",
+    "pendingBadge_other": "{{count}} pending conversations",
+    "noVehicle": "No vehicle",
+    "caseStatus": {
+      "registered": "Vehicle checked in",
+      "unassigned": "Not escalated",
+      "waiting": "Waiting for advisor",
+      "attending": "In progress"
+    },
+    "waitTime": "Waiting · {{time}}",
+    "answeredIn": "Answered in {{time}}",
+    "stats": {
+      "pending": "Pending",
+      "average": "Average response today",
+      "worst": "Longest response today"
+    },
+    "filters": {
+      "pending": "Pending",
+      "all": "All",
+      "unassigned": "Not escalated",
+      "withOrder": "With order"
+    },
+    "retry": "Retry",
+    "loading": "Loading conversations",
+    "noPending": "No pending conversations 🎉",
+    "back": "Back to conversations",
+    "linkRecords": "Link customer and vehicle",
+    "closeCase": "Close case",
+    "closeDescription": "The conversation will be closed for the customer.",
+    "bot": "Bot",
+    "waitForEscalation": "The customer can request an advisor from the chat.",
+    "selectCase": "Select a case to view the conversation.",
+    "done": "Close",
+    "waitingHint": "An advisor will reply shortly",
     "ingreso": {
       "action": "Check in vehicle",
       "title": "Check in vehicle · {{plate}}",
