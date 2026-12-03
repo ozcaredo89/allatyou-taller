@@ -46,7 +46,7 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
       expect(route.request().postDataJSON().contenido).toBe(answer);
       answered = true;
       estado = 'humano';
-      return route.fulfill({ status: 201, json: { id: 'm3', autor: 'asesor', contenido: answer } });
+      return route.fulfill({ status: 201, json: { id: 'm3', autor: 'asesor', contenido: answer, created_at: '2026-11-29T20:02:00Z' } });
     }
     if (path.endsWith('/ingreso')) {
       expect(route.request().postDataJSON()).toMatchObject({
@@ -70,6 +70,10 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
   await page.getByRole('button', { name: /enviar mensaje/i }).click();
   await page.getByRole('button', { name: 'Hablar con un asesor' }).click();
   await expect(page.getByRole('status')).toContainText('bandeja de atención');
+  await expect(page.getByText('Un asesor te responderá en breve')).toBeVisible();
+  if (testInfo.project.name === 'mobile') {
+    await page.screenshot({ path: testInfo.outputPath('widget-esperando.png'), animations: 'disabled' });
+  }
   await page.goto('/taller-demo/bandeja');
   await page.getByRole('button', { name: question }).click();
   const checkIn = page.getByRole('button', { name: 'Registrar ingreso', exact: true });
@@ -77,7 +81,7 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
   await expect(page.getByText('Vincula el cliente y el vehículo para registrar el ingreso')).toBeVisible();
   await page.getByLabel('Respuesta', { exact: true }).fill(answer);
   await page.getByRole('button', { name: 'Enviar respuesta' }).click();
-  await expect(page.getByText('Primera respuesta en 2 min')).toBeVisible();
+  await expect(page.getByText('Respondido en 2:00', { exact: true }).filter({ visible: true })).toBeVisible();
   linked = true;
   await expect(checkIn).toBeEnabled({ timeout: 12000 });
   await checkIn.click();

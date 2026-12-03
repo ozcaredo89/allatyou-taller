@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { seguimientoDb } from '../config/seguimientoDb';
 import { createChatToken, hashChatToken } from '../services/chatSession.service';
 import { crearIngresoTaller, transaccionIngreso } from '../services/crearIngresoTaller';
+import { bogotaDayBounds, bogotaToday } from '../utils/dateUtils';
 
 const notFound = { error: 'Servicio no disponible para este taller.' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,10 +86,55 @@ export const pollChat = async (req: Request, res: Response): Promise<void> => {
 export const listChats = async (req: Request, res: Response): Promise<void> => {
   try {
     const { rows } = await seguimientoDb().query(
-      "SELECT id, estado, resumen, escalado_en, primera_respuesta_humana_en FROM taller_chat_sesiones WHERE empresa_id = $1 AND estado IN ('escalado', 'humano') ORDER BY escalado_en DESC LIMIT 100",
+      `SELECT s.id, s.estado, COALESCE(NULLIF(s.resumen, ''), left(primero.contenido, 500)) AS resumen,
+         s.created_at, s.escalado_en, s.primera_respuesta_humana_en, ultimo.created_at AS ultimo_mensaje_en,
+         left(ultimo.contenido, 120) AS ultimo_mensaje, s.ingreso_id, s.cliente_id, s.vehiculo_id,
+         COALESCE(v.placa, s.vehiculo->>'placa') AS placa, COALESCE(c.nombre_completo, s.contacto->>'nombre') AS contacto_nombre
+       FROM taller_chat_sesiones s
+       JOIN LATERAL (
+         SELECT contenido FROM taller_chat_mensajes
+         WHERE empresa_id = s.empresa_id AND sesion_id = s.id AND autor = 'cliente'
+         ORDER BY created_at, id LIMIT 1
+       ) primero ON true
+       JOIN LATERAL (
+         SELECT contenido, created_at FROM taller_chat_mensajes
+         WHERE empresa_id = s.empresa_id AND sesion_id = s.id ORDER BY created_at DESC, id DESC LIMIT 1
+       ) ultimo ON true
+       LEFT JOIN taller_vehiculos v ON v.empresa_id = s.empresa_id AND v.id = s.vehiculo_id
+       LEFT JOIN taller_clientes c ON c.empresa_id = s.empresa_id AND c.id = s.cliente_id
+       WHERE s.empresa_id = $1 AND s.estado <> 'cerrado'
+       ORDER BY CASE WHEN s.estado = 'escalado' AND s.primera_respuesta_humana_en IS NULL THEN s.escalado_en END ASC NULLS LAST,
+         ultimo.created_at DESC, s.id LIMIT 100`,
       [req.empresa_id]
     );
     res.json(rows);
+  } catch { res.sendStatus(503); }
+};
+
+export const summarizeChats = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const empresa = req.empresa_id!;
+    const { getTallerTimezone } = await import('./regional.controller');
+    const timezone = await getTallerTimezone(empresa);
+    const today = bogotaToday(new Date(), timezone);
+    const { startISO, endExclusiveISO } = bogotaDayBounds(today, today, timezone);
+    const { rows: [summary] } = await seguimientoDb().query(
+      `WITH casos AS (
+         SELECT estado, created_at, primera_respuesta_humana_en, escalado_en,
+           primera_respuesta_humana_en >= $2 AND primera_respuesta_humana_en < $3 AS respondida_hoy,
+           extract(epoch FROM primera_respuesta_humana_en - escalado_en) AS segundos
+         FROM taller_chat_sesiones s WHERE empresa_id = $1 AND EXISTS (
+           SELECT 1 FROM taller_chat_mensajes m WHERE m.empresa_id = s.empresa_id AND m.sesion_id = s.id AND m.autor = 'cliente'
+         )
+       )
+       SELECT (count(*) FILTER (WHERE estado = 'escalado' AND primera_respuesta_humana_en IS NULL))::int AS pendientes,
+         (count(*) FILTER (WHERE estado = 'bot' AND created_at >= $2 AND created_at < $3))::int AS sin_escalar_hoy,
+         round(avg(segundos) FILTER (WHERE respondida_hoy))::int AS tiempo_promedio_respuesta_seg,
+         round(max(segundos) FILTER (WHERE respondida_hoy))::int AS peor_tiempo_respuesta_seg,
+         (count(*) FILTER (WHERE respondida_hoy))::int AS respondidas_hoy FROM casos`,
+      [empresa, startISO, endExclusiveISO]
+    );
+    res.json(summary);
   } catch { res.sendStatus(503); }
 };
 
@@ -187,7 +233,7 @@ export const closeChat = async (req: Request, res: Response): Promise<void> => {
   if (!uuid.test(id)) { res.sendStatus(404); return; }
   try {
     const result = await seguimientoDb().query(
-      "UPDATE taller_chat_sesiones SET estado = 'cerrado' WHERE empresa_id = $1 AND id = $2 AND estado IN ('escalado', 'humano')",
+      "UPDATE taller_chat_sesiones SET estado = 'cerrado' WHERE empresa_id = $1 AND id = $2 AND estado <> 'cerrado'",
       [req.empresa_id, id]
     );
     res.sendStatus(result.rowCount ? 204 : 404);

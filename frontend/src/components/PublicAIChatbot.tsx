@@ -902,6 +902,33 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
         }
         .ai-input-row button:hover:not(:disabled) { transform: scale(1.1); }
         .ai-input-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .ai-advisor-request {
+          display: block;
+          width: calc(100% - 32px);
+          margin: 8px 16px 0;
+          padding: 8px;
+          border: 1px solid currentColor;
+          border-radius: 12px;
+          background: white;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .ai-advisor-request:disabled { opacity: .5; cursor: not-allowed; }
+        .ai-advisor-banner {
+          margin: 8px 16px 0;
+          padding: 8px 10px;
+          border-radius: 10px;
+          font-size: 12px;
+          background: #eef2ff;
+          color: #3730a3;
+        }
+        .ai-advisor-closed { background: #f1f5f9; color: #334155; }
+        .ai-advisor-error { background: #fef2f2; color: #991b1b; }
+        .ai-advisor-waiting { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+        .ai-advisor-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: ai-advisor-pulse 1.4s infinite; }
+        @keyframes ai-advisor-pulse { 50% { opacity: .3; } }
+        @media (prefers-reduced-motion: reduce) { .ai-advisor-dot { animation: none; } }
         .ai-powered {
           text-align: center;
           font-size: 10px;
@@ -1088,10 +1115,16 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
             apiUrl={apiUrl} slug={empresaSlug} session={sessionToken} language={language}
             turnstileToken={turnstileToken} resetTurnstile={renovarToken}
           />}
-          {sessionToken && chatState === 'bot' && <button type="button" disabled={cargando} onClick={askForAdvisor}>{t('asesor.request')}</button>}
-          {(chatState === 'escalado' || chatState === 'humano') && <p role="status">{t('asesor.queued')}</p>}
+          {sessionToken && chatState === 'bot' && <button className="ai-advisor-request" style={{ color: primaryColor }}
+            type="button" disabled={cargando} onClick={askForAdvisor}><span aria-hidden="true">🧑‍🔧 </span>{t('asesor.request')}</button>}
+          {(chatState === 'escalado' || chatState === 'humano') && <div className="ai-advisor-banner" role="status">
+            <span aria-hidden="true">💬 </span>{t('asesor.queued')}
+            {chatState === 'escalado' && <span className="ai-advisor-waiting">
+              <span className="ai-advisor-dot" aria-hidden="true" />{t('asesor.waitingHint')}
+            </span>}
+          </div>}
           {chatState === 'cerrado' && <>
-            <p role="status">{t('asesor.closed')}</p>
+            <p className="ai-advisor-banner ai-advisor-closed" role="status"><span aria-hidden="true">✓ </span>{t('asesor.closed')}</p>
             <button type="button" onClick={() => {
               try { localStorage.removeItem(storageKey); } catch {}
               setSessionToken(null);
@@ -1099,7 +1132,7 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               setMensajes([]);
             }}>{t('asesor.restart')}</button>
           </>}
-          {advisorError && <p role="alert">{t('asesor.error')}</p>}
+          {advisorError && <p className="ai-advisor-banner ai-advisor-error" role="alert"><span aria-hidden="true">⚠ </span>{t('asesor.error')}</p>}
           <p className="ai-powered">{t("ui.PublicAIChatbot.estimated_quotes")} {workshopName} {t("ui.PublicAIChatbot.powered_by_ai")}</p>
         </div>
       </div>
