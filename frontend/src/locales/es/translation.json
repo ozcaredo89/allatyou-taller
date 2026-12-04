@@ -1834,6 +1834,14 @@
       "could_not_save_the_technician": "Error guardando técnico."
     },
     "Gastos": {
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "this_week": "Esta Semana",
+      "last_week": "Sem. Pasada",
+      "today_expenses": "Gastos de hoy",
+      "yesterday_expenses": "Gastos de ayer",
+      "monday_to_sunday": "Lunes a domingo",
+      "previous_week": "Semana anterior",
       "linked_item": "Ítem vinculado",
       "view_service_order": "Ver orden de servicio",
       "select_all": "Seleccionar todos",

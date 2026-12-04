@@ -1834,6 +1834,14 @@
       "could_not_save_the_technician": "Could not save the technician."
     },
     "Gastos": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "this_week": "This week",
+      "last_week": "Last week",
+      "today_expenses": "Today's expenses",
+      "yesterday_expenses": "Yesterday's expenses",
+      "monday_to_sunday": "Monday to Sunday",
+      "previous_week": "Previous week",
       "linked_item": "Linked item",
       "view_service_order": "View service order",
       "select_all": "Select all",
