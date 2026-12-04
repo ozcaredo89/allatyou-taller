@@ -70,6 +70,29 @@ const formatearMonto = (v: string) => {
 };
 
 // ─── Componente Principal ─────────────────────────────────────────────────────
+type PresetGasto = 'hoy' | 'ayer' | 'semana' | 'semana_pasada' | '30dias' | 'este_mes' | 'todos';
+
+// Mismos periodos que Reportes (Hoy/Ayer/Semana/Semana Pasada) + Este Mes y Todos
+const PRESETS_GASTO: { id: PresetGasto; label: string; desc: string }[] = [
+  { id: 'hoy', label: 'Hoy', desc: 'Gastos de hoy' },
+  { id: 'ayer', label: 'Ayer', desc: 'Gastos de ayer' },
+  { id: 'semana', label: 'Esta Semana', desc: 'Lunes a domingo' },
+  { id: 'semana_pasada', label: 'Sem. Pasada', desc: 'Semana anterior' },
+  { id: '30dias', label: '30 Días', desc: 'Últimos 30 días' },
+  { id: 'este_mes', label: 'Este Mes', desc: 'Mes en curso' },
+  { id: 'todos', label: 'Todos', desc: 'Todo el historial' },
+];
+
+const rangoPreset = (preset: PresetGasto): { start: string; end: string } => {
+  if (preset === 'todos') return { start: '', end: '' };
+  if (preset === 'este_mes') {
+    const hoy = bogotaToday();
+    const [y, m] = hoy.split('-');
+    return { start: `${y}-${m}-01`, end: hoy };
+  }
+  return getBogotaRange(preset === '30dias' ? 'mes' : preset);
+};
+
 const Gastos: React.FC = () => {
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
@@ -86,7 +109,7 @@ const Gastos: React.FC = () => {
 
   // ── Filtros ──
   const [filtroCategoria, setFiltroCategoria] = useState('');
-  const [filtroPreset, setFiltroPreset] = useState<'30dias' | 'este_mes' | 'todos' | 'personalizado'>('30dias');
+  const [filtroPreset, setFiltroPreset] = useState<PresetGasto | 'personalizado'>('30dias');
   const [filtroDesde, setFiltroDesde] = useState(() => getBogotaRange('mes').start);
   const [filtroHasta, setFiltroHasta] = useState(() => getBogotaRange('mes').end);
   const [totalMonto, setTotalMonto] = useState(0);
@@ -198,21 +221,11 @@ const Gastos: React.FC = () => {
     }
   };
 
-  const aplicarPreset = (preset: '30dias' | 'este_mes' | 'todos') => {
+  const aplicarPreset = (preset: PresetGasto) => {
     setFiltroPreset(preset);
-    if (preset === '30dias') {
-      const { start, end } = getBogotaRange('mes');
-      setFiltroDesde(start);
-      setFiltroHasta(end);
-    } else if (preset === 'este_mes') {
-      const hoy = bogotaToday();
-      const [y, m] = hoy.split('-');
-      setFiltroDesde(`${y}-${m}-01`);
-      setFiltroHasta(hoy);
-    } else if (preset === 'todos') {
-      setFiltroDesde('');
-      setFiltroHasta('');
-    }
+    const { start, end } = rangoPreset(preset);
+    setFiltroDesde(start);
+    setFiltroHasta(end);
   };
 
   // ── Upload comprobante ──
@@ -820,40 +833,23 @@ const Gastos: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         {/* Presets rápidos */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-            <button
-              onClick={() => aplicarPreset('30dias')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                filtroPreset === '30dias' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              30 Días
-            </button>
-            <button
-              onClick={() => aplicarPreset('este_mes')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                filtroPreset === 'este_mes' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Este Mes
-            </button>
-            <button
-              onClick={() => aplicarPreset('todos')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                filtroPreset === 'todos' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              Todos
-            </button>
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
+            {PRESETS_GASTO.map(p => (
+              <button
+                key={p.id}
+                onClick={() => aplicarPreset(p.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                  filtroPreset === p.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
           <span className="text-xs text-slate-400 font-medium">
-            {filtroPreset === '30dias'
-              ? 'Últimos 30 días'
-              : filtroPreset === 'este_mes'
-              ? 'Mes en curso'
-              : filtroPreset === 'todos'
-              ? 'Todo el historial'
-              : 'Rango personalizado'}
+            {filtroPreset === 'personalizado'
+              ? 'Rango personalizado'
+              : PRESETS_GASTO.find(p => p.id === filtroPreset)?.desc}
           </span>
         </div>
 
@@ -896,13 +892,9 @@ const Gastos: React.FC = () => {
             <div className="flex items-center justify-center gap-1.5">
               <p className="text-xs font-bold text-red-400 uppercase">{t('gastos.total_periodo')}</p>
               <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-semibold">
-                {filtroPreset === '30dias'
-                  ? '30 Días'
-                  : filtroPreset === 'este_mes'
-                  ? 'Este Mes'
-                  : filtroPreset === 'todos'
-                  ? 'Total'
-                  : 'Rango'}
+                {filtroPreset === 'personalizado'
+                  ? 'Rango'
+                  : PRESETS_GASTO.find(p => p.id === filtroPreset)?.label}
               </span>
             </div>
             <p className="text-xl font-black text-red-600">{formatearDinero(totalMonto)}</p>
