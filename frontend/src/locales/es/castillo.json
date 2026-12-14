@@ -1,5 +1,5 @@
 {
-  "tag": "Reparación automotriz",
+  "tag": "Reparación Automotriz",
   "nav": [
     "Inicio",
     "Servicios",
@@ -63,8 +63,7 @@
   "loading": "Cargando historias…",
   "visit": "Visítenos en Jamundí",
   "days": [
-    "Lunes a jueves",
-    "Viernes",
+    "Lunes a viernes",
     "Sábado",
     "Domingo"
   ],
@@ -96,7 +95,6 @@
   "category": "Categoría",
   "view": "Ver publicación",
   "menu": "Menú",
-  "note": "Confirme el horario antes de venir.",
   "busy": "Procesando…",
   "brand": "EL CASTILLO",
   "region": ", Valle del Cauca",

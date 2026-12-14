@@ -31,7 +31,7 @@ async function castillo(url, slug) {
     },
     hasMap:
       "https://www.google.com/maps/place/?q=place_id:ChIJocGSM1ufMI4RRpG-x4TDr9Y",
-    openingHours: ["Mo-Th 09:00-17:00", "Fr 09:00-17:30", "Sa 08:00-17:30"],
+    openingHours: ["Mo-Fr 09:00-17:00", "Sa 09:00-14:00"],
     aggregateRating: {
       "@type": "AggregateRating",
       ratingValue: 5,
@@ -81,11 +81,15 @@ export default async function middleware(request) {
   const url = new URL(request.url);
   const host = request.headers.get("host") || "";
 
+  const branded = ["reparacionautomotrizelcastillo.allatyou.com", "elcastillo.allatyou.com"].includes(host);
   const match = url.pathname.match(
-    /^\/taller\/elcastillo(?:\/blog\/([a-z0-9-]+))?\/?$/,
+    /^\/(?:taller\/elcastillo|reparacionautomotrizelcastillo)(?:\/blog\/([a-z0-9-]+))?\/?$/,
   );
-  if (match || (host === "elcastillo.allatyou.com" && url.pathname === "/"))
-    return castillo(url, match?.[1]);
+  if (match) return castillo(url, match[1]);
+  if (branded) {
+    const article = url.pathname.match(/^\/blog\/([a-z0-9-]+)\/?$/);
+    if (url.pathname === "/" || article) return castillo(url, article?.[1]);
+  }
   if (host === "eurofrenos.lat" || host === "www.eurofrenos.lat") {
     // Si la petición ya viene prefijada con /landing/ no tocamos nada (evita loops)
     if (url.pathname.startsWith("/landing/")) {
