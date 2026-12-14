@@ -1,3 +1,4 @@
+import Castillo from './castillo/Castillo'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
@@ -9,6 +10,6 @@ if (!/^\/seguimiento\/visita\/?$/.test(window.location.pathname)) initAnalytics(
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {location.pathname === '/taller/elcastillo' || location.pathname.startsWith('/taller/elcastillo/') || location.hostname === 'elcastillo.allatyou.com' ? <Castillo /> : <App />}
   </StrictMode>,
 )

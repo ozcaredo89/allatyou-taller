@@ -1,3 +1,4 @@
+import Editor from './castillo/Editor';
 import Caja from './pages/Caja';
 import { roleFromToken } from './utils/userRole';
 import Compras from './pages/Compras';
@@ -107,7 +108,7 @@ const ProfileMenu = () => {
 
           {/* Menu items */}
           <div className="py-1.5">
-            {/* Dispositivos Vinculados */}
+            {slug === 'elcastillo' && roleFromToken(token) === 'admin' && <Link className="block px-4 py-2" onClick={() => setOpen(false)} to={'/'+slug+'/historias'}>{t('castilloBlog')}</Link>}
             {roleFromToken(token) === 'admin' && <Link
               to={`/${slug}/configuracion`}
               className={`flex items-center gap-3 px-4 py-2.5 text-sm transition-colors ${
@@ -390,7 +391,7 @@ const ProtectedLayout = () => {
   }
 
   const role = roleFromToken(token);
-  if (role === 'tecnico' && ['equipo', 'configuracion', 'compras', 'gastos', 'liquidaciones', 'caja'].includes(location.pathname.split('/')[2])) {
+  if (role === 'tecnico' && ['historias', 'equipo', 'configuracion', 'compras', 'gastos', 'liquidaciones', 'caja'].includes(location.pathname.split('/')[2])) {
     return <p role="alert">{appI18n.t('perfiles.denied')}</p>;
   }
   if (role === 'compras') {
@@ -509,6 +510,7 @@ function App() {
             <Route path="crm" element={<CRM />} />
             <Route path="bandeja" element={<BandejaAsesor />} />
             <Route path="compras" element={<Compras />} />
+            <Route path="historias" element={<Editor />} />
             <Route path="configuracion" element={<Configuracion />} />
             <Route path="configuracion/cuentas" element={<Configuracion cuentas />} />
             <Route path="caja" element={<Caja />} />

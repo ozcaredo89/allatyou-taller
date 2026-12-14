@@ -1,0 +1,105 @@
+{
+  "tag": "Reparación automotriz",
+  "nav": [
+    "Inicio",
+    "Servicios",
+    "El taller",
+    "Blog",
+    "Ubicación"
+  ],
+  "call": "Llámenos",
+  "title": "Su carro en buenas manos,",
+  "highlight": "sin afán.",
+  "sub": "Mecánica general en Jamundí. Don Hedver le explica qué necesita su carro y le ofrece un precio justo y garantía.",
+  "wa": "Escríbanos por WhatsApp",
+  "quote": "Cotice con nuestro asesor",
+  "rating": "reseñas en Google",
+  "services": "Nuestros servicios",
+  "what": "Qué hacemos",
+  "list": [
+    [
+      "Aceite y mantenimiento",
+      "Cambio de aceite, filtros y revisión preventiva."
+    ],
+    [
+      "Frenos",
+      "Revisión de pastillas, discos y sistema de frenado."
+    ],
+    [
+      "Suspensión",
+      "Revisión de amortiguadores, ruidos y vibraciones."
+    ],
+    [
+      "Refrigeración",
+      "Revisión del radiador y la bomba de agua."
+    ],
+    [
+      "Diagnóstico",
+      "Identificamos la causa de la falla de su carro."
+    ],
+    [
+      "Correas y poleas",
+      "Inspección de desgaste y cambio de piezas."
+    ]
+  ],
+  "why": "¿Por qué El Castillo?",
+  "reasons": [
+    "Le explicamos qué hace falta y qué puede esperar.",
+    "Revisamos con calma y acordamos el precio con usted.",
+    "Respondemos por nuestro trabajo con garantía."
+  ],
+  "review": "Déjenos su reseña",
+  "ai": "¿Tiene una duda o quiere una cotización?",
+  "help": "Pregúntele a nuestro asesor virtual. Responde a cualquier hora y le da un estimado.",
+  "blog": "Consejos de don Hedver",
+  "categories": [
+    "Consejos",
+    "Trabajos del taller",
+    "Noticias del taller"
+  ],
+  "empty": "Pronto compartiremos aquí consejos e historias del taller.",
+  "error": "No pudimos cargar las historias.",
+  "retry": "Reintentar",
+  "loading": "Cargando historias…",
+  "visit": "Visítenos en Jamundí",
+  "days": [
+    "Lunes a jueves",
+    "Viernes",
+    "Sábado",
+    "Domingo"
+  ],
+  "closed": "Consulte por WhatsApp",
+  "directions": "Cómo llegar",
+  "credit": "Sitio creado por AllAtYou. Obtenga su sitio web en",
+  "or": "o al",
+  "inside": "Interior del taller",
+  "front": "Fachada del taller",
+  "share": "Compartir por WhatsApp",
+  "copy": "Copiar enlace",
+  "copied": "Enlace copiado",
+  "issue": "¿Su carro tiene este problema?",
+  "write": "Escríbale a don Hedver",
+  "ask": "Pregúntele al asesor",
+  "missing": "Esta historia no está disponible.",
+  "new": "Nueva historia",
+  "draft": "Borrador",
+  "live": "Publicada",
+  "publish": "Publicar",
+  "save": "Guardar como borrador",
+  "remove": "Eliminar",
+  "confirm": "¿Eliminar esta historia?",
+  "titleField": "Título",
+  "body": "Escriba su historia",
+  "photos": "Hasta 3 fotos",
+  "fail": "No se pudo guardar. Revise los campos, las fotos y su conexión.",
+  "cancel": "Volver",
+  "category": "Categoría",
+  "view": "Ver publicación",
+  "menu": "Menú",
+  "note": "Confirme el horario antes de venir.",
+  "busy": "Procesando…",
+  "brand": "EL CASTILLO",
+  "region": ", Valle del Cauca",
+  "site": "www.allatyou.com",
+  "switchTo": "EN"
+}

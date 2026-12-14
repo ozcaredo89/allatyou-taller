@@ -1,0 +1,105 @@
+{
+  "tag": "Auto repair",
+  "nav": [
+    "Home",
+    "Services",
+    "Our shop",
+    "Blog",
+    "Location"
+  ],
+  "call": "Call us",
+  "title": "Your car in good hands,",
+  "highlight": "without the rush.",
+  "sub": "General auto repair in Jamundí. Don Hedver explains what your car needs and offers fair prices and a warranty.",
+  "wa": "Message us on WhatsApp",
+  "quote": "Get a quote",
+  "rating": "Google reviews",
+  "services": "Our services",
+  "what": "What we do",
+  "list": [
+    [
+      "Oil and maintenance",
+      "Oil changes, filters and preventive checks."
+    ],
+    [
+      "Brakes",
+      "Brake pad, disc and system checks."
+    ],
+    [
+      "Suspension",
+      "Shock absorbers, noises and vibrations."
+    ],
+    [
+      "Cooling",
+      "Radiator and water pump checks."
+    ],
+    [
+      "Diagnostics",
+      "We identify the cause of the problem."
+    ],
+    [
+      "Belts and pulleys",
+      "Wear checks and replacements."
+    ]
+  ],
+  "why": "Why El Castillo?",
+  "reasons": [
+    "We explain what needs attention and what can wait.",
+    "We take time to inspect your car and agree on a price.",
+    "We back our work with a warranty."
+  ],
+  "review": "Leave a review",
+  "ai": "Have a question or need a quote?",
+  "help": "Ask our virtual assistant for an estimate at any time.",
+  "blog": "Tips from don Hedver",
+  "categories": [
+    "Tips",
+    "Workshop stories",
+    "Shop news"
+  ],
+  "empty": "Tips and workshop stories are coming soon.",
+  "error": "We couldn't load the stories.",
+  "retry": "Try again",
+  "loading": "Loading stories…",
+  "visit": "Visit us in Jamundí",
+  "days": [
+    "Monday to Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+  ],
+  "closed": "Ask on WhatsApp",
+  "directions": "Get directions",
+  "credit": "Site by AllAtYou. Get your own website at",
+  "or": "or call",
+  "inside": "Inside the workshop",
+  "front": "Workshop entrance",
+  "share": "Share on WhatsApp",
+  "copy": "Copy link",
+  "copied": "Link copied",
+  "issue": "Does your car have this problem?",
+  "write": "Message don Hedver",
+  "ask": "Ask the assistant",
+  "missing": "This story is unavailable.",
+  "new": "New story",
+  "draft": "Draft",
+  "live": "Published",
+  "publish": "Publish",
+  "save": "Save as draft",
+  "remove": "Delete",
+  "confirm": "Delete this story?",
+  "titleField": "Title",
+  "body": "Write your story",
+  "photos": "Up to 3 photos",
+  "fail": "Couldn't save. Check the fields, photos and your connection.",
+  "cancel": "Back",
+  "category": "Category",
+  "view": "View post",
+  "menu": "Menu",
+  "note": "Please confirm opening hours before visiting.",
+  "busy": "Processing…",
+  "brand": "EL CASTILLO",
+  "region": ", Valle del Cauca",
+  "site": "www.allatyou.com",
+  "switchTo": "ES"
+}
