@@ -1,3 +1,8 @@
+@font-face {
+  font-family: "Alfa Slab One";
+  src: url("/castillo/alfa-slab-one.woff2") format("woff2");
+  font-display: swap;
+}
 .ec {
   --ink: #191916;
   --gold: #ffcf24;
@@ -46,7 +51,7 @@
 }
 .ec .brand {
   font:
-    bold 24px/1 Arial,
+    400 23px/1 "Alfa Slab One",
     sans-serif;
   letter-spacing: 1px;
   margin-right: auto;
@@ -81,8 +86,7 @@
 }
 .ec header a:hover,
 .ec .phone svg,
-.ec footer a,
- .ec .brand:hover {
+.ec footer a {
   color: var(--gold);
 }
 .ec .phone {
@@ -138,6 +142,7 @@
   padding: 0 .18em .09em .09em;
   background: var(--ink);
   color: var(--gold);
+  font-style: normal;
   transform: rotate(-2deg);
   margin-top: .08em;
 }
@@ -163,8 +168,14 @@
   line-height: 1.06;
   letter-spacing: -0.045em;
 }
+.ec h1, .ec h2 {
+  font-family: "Alfa Slab One", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -.015em;
+  line-height: 1.15;
+}
 .ec h1 {
-  font-size: clamp(54px, 5.25vw, 82px);
+  font-size: clamp(44px, 4.65vw, 72px);
   max-width: min(8em, 51%);
   margin: 22px 0;
 }
@@ -173,7 +184,6 @@
 }
 .ec .hero p {
   max-width: min(500px, 50%);
-
   font-size: 18px;
 }
 .ec .hero .actions { max-width: 53%; }
@@ -217,7 +227,7 @@
   padding: 58px 0;
 }
 .ec h2 {
-  font-size: clamp(32px, 3.4vw, 50px);
+  font-size: clamp(28px, 3vw, 45px);
   margin: 10px 0 30px;
 }
 .ec .grid6,
@@ -330,10 +340,10 @@
 @media (max-width: 700px) {
   .ec .bar {
     height: 70px;
-    gap: 15px;
+    gap: clamp(7px, 3vw, 15px);
   }
   .ec .brand {
-    font-size: 17px;
+    font-size: clamp(13px, 4vw, 17px);
     gap: 5px;
   }
   .ec em {
@@ -347,7 +357,7 @@
     display: none;
   }
   .ec .hero {
-    padding: 34px 0 245px;
+    padding: 26px 0 245px;
   }
   .ec .hero > img {
     top: auto;
@@ -359,7 +369,8 @@
   .ec .hero .wrap > :is(h1,p,.actions) { max-width: 100%; }
   .ec .hero .rating { margin-top: 18px; }
   .ec h1 {
-    font-size: 11vw;
+    font-size: 9.7vw;
+    margin: 15px 0;
   }
   .ec .hero p {
     font-size: 16px;
@@ -368,6 +379,7 @@
     font-size: 10px;
     letter-spacing: 1.25px;
   }
+  .ec .hero .actions { margin-top: 18px; gap: 10px; }
   .ec .actions .btn {
     width: 100%;
     justify-content: center;
