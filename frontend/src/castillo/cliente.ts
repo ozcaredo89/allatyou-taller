@@ -14,9 +14,13 @@ export const shop = {
   reviews: 25,
   photos: ["/castillo/front.webp", "/castillo/inside.webp"],
   logo: "/castillo/logo.webp",
-  hours: ["09:00–17:00", "09:00–17:30", "08:00–17:30"],
+  hours: ["09:00–17:00", "09:00–14:00"],
 };
-export const path = "/taller/elcastillo";
+export const customHost = ["reparacionautomotrizelcastillo.allatyou.com", "elcastillo.allatyou.com"].includes(location.hostname);
+export const path = "/reparacionautomotrizelcastillo";
+export const isWorkshopPage = customHost || [path, "/taller/elcastillo"].some(
+  prefix => location.pathname === prefix || location.pathname.startsWith(prefix + "/")
+);
 export const apiUrl =
   import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 export type Post = {
@@ -30,4 +34,4 @@ export type Post = {
   count?: number;
 };
 export const article = (slug: string) =>
-  location.origin + path + "/blog/" + slug;
+  location.origin + (customHost ? "" : path) + "/blog/" + slug;

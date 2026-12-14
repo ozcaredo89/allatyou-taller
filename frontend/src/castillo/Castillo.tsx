@@ -19,7 +19,7 @@ import {
 import PublicAIChatbot from "../components/PublicAIChatbot";
 import es from "../locales/es/castillo.json";
 import en from "../locales/en/castillo.json";
-import { shop as s, path, article, apiUrl, type Post } from "./cliente";
+import { shop as s, customHost, path, article, apiUrl, type Post } from "./cliente";
 import "./castillo.css";
 
 const map = "https://www.google.com/maps/place/?q=place_id:" + s.place;
@@ -27,7 +27,7 @@ const wa = "https://wa.me/" + s.phone;
 const icons = [Droplets, Disc3, Activity, Wind, ScanLine, Settings];
 const ids = ["inicio", "servicios", "taller", "blog", "ubicacion"];
 const slug = location.pathname.split("/blog/")[1];
-const root = location.hostname === "elcastillo.allatyou.com" ? "/" : path;
+const root = customHost ? "/" : path;
 const endpoint =
   apiUrl +
   "/blog/public/" +
@@ -89,7 +89,6 @@ export default function Castillo() {
             <span>{s.hours[i] || t.closed}</span>
           </p>
         ))}
-        <p>{t.note}</p>
         <a href={map} className="btn">
           <Navigation />
           {t.directions}
@@ -207,11 +206,11 @@ export default function Castillo() {
     <div className="ec" id="inicio">
       <header>
         <div className="wrap bar">
-          <a className="brand" href={root}>
+          <a className="brand" href={root} aria-label={s.name}>
             <img src={s.logo} alt="" />
             <div>
-              {t.brand}
               <em>{t.tag}</em>
+              {t.brand}
             </div>
           </a>
           <nav className={open ? "opened" : ""}>

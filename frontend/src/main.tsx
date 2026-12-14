@@ -1,3 +1,4 @@
+import { isWorkshopPage } from './castillo/cliente'
 import Castillo from './castillo/Castillo'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -10,6 +11,6 @@ if (!/^\/seguimiento\/visita\/?$/.test(window.location.pathname)) initAnalytics(
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {location.pathname === '/taller/elcastillo' || location.pathname.startsWith('/taller/elcastillo/') || location.hostname === 'elcastillo.allatyou.com' ? <Castillo /> : <App />}
+    {isWorkshopPage ? <Castillo /> : <App />}
   </StrictMode>,
 )

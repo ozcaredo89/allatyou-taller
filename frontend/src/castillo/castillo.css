@@ -74,8 +74,9 @@
 .ec em {
   display: block;
   color: var(--gold);
-  font: 700 10px/2 system-ui;
-  letter-spacing: 2px;
+  font: 800 11px/1.6 system-ui;
+  margin-bottom: 3px;
+  letter-spacing: 1.55px;
   text-transform: uppercase;
 }
 .ec .bar nav {
@@ -347,8 +348,8 @@
     gap: 5px;
   }
   .ec em {
-    font-size: 7px;
-    letter-spacing: 1.5px;
+    font-size: clamp(7px, 2vw, 9px);
+    letter-spacing: 1px;
   }
   .ec .brand img {
     width: 38px;
