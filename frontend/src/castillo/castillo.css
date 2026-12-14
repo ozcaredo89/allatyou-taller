@@ -1,6 +1,6 @@
 .ec {
-  --ink: #101b30;
-  --gold: #ffda55;
+  --ink: #191916;
+  --gold: #ffcf24;
   background: white;
   color: var(--ink);
   font:
@@ -15,9 +15,7 @@
   margin: auto;
 }
 .ec header,
-.ec .dark,
-.ec footer,
-.ec .hero {
+.ec footer {
   background: var(--ink);
   color: white;
 }
@@ -83,10 +81,8 @@
 }
 .ec header a:hover,
 .ec .phone svg,
-.ec .hero small,
 .ec footer a,
-.ec i,
-.ec .hero .rating span {
+ .ec .brand:hover {
   color: var(--gold);
 }
 .ec .phone {
@@ -98,45 +94,67 @@
 .ec .hamb {
   display: none;
 }
-.ec .hero {
+.ec .hero, .ec .dark {
   position: relative;
   isolation: isolate;
-  padding: clamp(56px, 6vw, 95px) 0;
+  background: var(--gold);
+  color: var(--ink);
 }
-.ec .hero > img,
-.ec .hero:before {
+.ec .hero {
+  padding: clamp(54px, 5vw, 82px) 0;
+}
+.ec .hero > img {
   position: absolute;
-  inset: 0 0 0 auto;
-  width: 65%;
+  right: 0;
+  top: 0;
+  width: 48%;
   height: 100%;
   object-fit: cover;
-  z-index: -2;
-}
-.ec .hero:before {
-  content: "";
-  background:
-    linear-gradient(
-      90deg,
-      var(--ink),
-      rgba(16, 27, 48, 0.82) 19%,
-      rgba(16, 27, 48, 0.12) 67%
-    ),
-    linear-gradient(transparent 60%, #101b3080);
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%);
   z-index: -1;
+}
+.ec .hero:after, .ec .dark:after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 20px;
+  background: repeating-conic-gradient(var(--ink) 0 25%, white 0 50%) 0 0 / 20px 20px;
+}
+.ec .hero small, .ec .hero .rating span, .ec .hero p, .ec .dark p {
+  color: var(--ink);
+}
+.ec .hero .btn, .ec .dark .btn {
+  color: white;
+  background: var(--ink);
+}
+.ec .hero .outline {
+  color: var(--ink);
+  border: 2px solid;
+  padding: 13px 19px;
+  background: transparent;
+}
+.ec .hero i {
+  display: table;
+  padding: 0 .18em .09em .09em;
+  background: var(--ink);
+  color: var(--gold);
+  transform: rotate(-2deg);
+  margin-top: .08em;
 }
 .ec small {
   font-size: 12px;
   text-transform: uppercase;
   font-weight: 800;
   letter-spacing: 2px;
-  color: #525f74;
+  color: #484742;
 }
 .ec section > small:before,
 .ec .pair small:before {
   content: "";
-  width: 32px;
-  height: 4px;
-  background: var(--gold);
+  width: 36px;
+  height: 12px;
+  transform: skewX(-16deg);
+  background: repeating-conic-gradient(var(--ink) 0 25%, var(--gold) 0 50%) 0 0 / 12px 12px;
 }
 .ec h1,
 .ec h2,
@@ -147,17 +165,18 @@
 }
 .ec h1 {
   font-size: clamp(54px, 5.25vw, 82px);
-  max-width: 8em;
+  max-width: min(8em, 51%);
   margin: 22px 0;
 }
 .ec i {
   display: block;
 }
 .ec .hero p {
-  max-width: 500px;
-  color: #e1e5ec;
+  max-width: min(500px, 50%);
+
   font-size: 18px;
 }
+.ec .hero .actions { max-width: 53%; }
 .ec .actions {
   flex-wrap: wrap;
   gap: 14px;
@@ -177,12 +196,7 @@
 .ec .btn:hover {
   transform: translateY(-3px);
 }
-.ec .outline {
-  border: 1px solid #ffffff85;
-  background: #101b3077;
-  color: white;
-  outline: none;
-}
+
 .ec .btn svg {
   width: 21px;
 }
@@ -213,14 +227,14 @@
   gap: 20px;
 }
 .ec .grid6 > div {
-  border: 1px solid #dce1e8;
+  border: 1px solid #e4e2da;
   border-radius: 14px;
   padding: 26px;
 }
 .ec .grid6 svg {
   width: 52px;
   height: 52px;
-  background: #ffda55;
+  background: var(--gold);
   padding: 11px;
   border-radius: 12px;
 }
@@ -229,7 +243,7 @@
   margin: 20px 0 10px;
 }
 .ec section p {
-  color: #526072;
+  color: #504f48;
 }
 .ec .pair {
   grid-template-columns: 1fr 1fr;
@@ -258,9 +272,7 @@
   margin-top: 18px;
   text-decoration: underline;
 }
-.ec .dark p {
-  color: white;
-}
+
 .ec .dark .btn,
 .ec .pair .btn {
   margin-top: 20px;
@@ -311,9 +323,9 @@
   .ec .grid6 {
     grid-template-columns: 1fr 1fr;
   }
-  .ec .hero:before {
-    background: linear-gradient(90deg, var(--ink), #101b3077);
-  }
+  .ec .hero > img { width: 40%; }
+  .ec .hero .wrap > :is(h1,p,.actions) { max-width: 60%; }
+  .ec .hero .actions { flex-direction: column; align-items: start; }
 }
 @media (max-width: 700px) {
   .ec .bar {
@@ -335,17 +347,17 @@
     display: none;
   }
   .ec .hero {
-    padding: 40px 0 205px;
+    padding: 34px 0 245px;
   }
-  .ec .hero > img,
-  .ec .hero:before {
+  .ec .hero > img {
     top: auto;
+    bottom: 0;
     width: 100%;
-    height: 300px;
+    height: 224px;
+    clip-path: polygon(0 8%, 100% 0, 100% 100%, 0 100%);
   }
-  .ec .hero:before {
-    background: linear-gradient(var(--ink), transparent 85%);
-  }
+  .ec .hero .wrap > :is(h1,p,.actions) { max-width: 100%; }
+  .ec .hero .rating { margin-top: 18px; }
   .ec h1 {
     font-size: 11vw;
   }
