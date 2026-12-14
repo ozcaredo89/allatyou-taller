@@ -10,6 +10,7 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
   const orderId = '8270cf22-ca0e-4e02-8afb-9839dad0a0a4';
   let estado = 'bot';
   let answered = false;
+  let whatsapp: string | undefined;
   let linked = false;
   let checkedIn = false;
   await page.addInitScript(() => {
@@ -34,7 +35,12 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
       return route.fulfill({ json: { text: messages[1].contenido, sesion_token: token, estado } });
     }
     if (path.endsWith('/escalar')) {
-      estado = 'escalado';
+      const body = route.request().postDataJSON();
+      if (body.whatsapp) {
+        expect(estado).toBe('escalado');
+        expect(body.whatsapp).toBe('+573000001234');
+        whatsapp = body.whatsapp;
+      } else { estado = 'escalado'; }
       return route.fulfill({ json: { estado } });
     }
     if (path.endsWith('/mensajes')) return route.fulfill({ json: { estado, mensajes: messages } });
@@ -57,7 +63,7 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
       return route.fulfill({ status: 201, json: { ingreso_id: orderId, estado: 'recepcion' } });
     }
     if (path.endsWith(sessionId)) return route.fulfill({ json: {
-      mensajes: messages, contacto: {}, vehiculo: {},
+      mensajes: messages, contacto: { whatsapp_asesor: whatsapp }, vehiculo: {},
       cliente_id: linked ? 'client' : null, vehiculo_id: linked ? 'vehicle' : null,
       placa_vinculada: linked ? 'ABC123' : null, ingreso_id: checkedIn ? orderId : null,
     } });
@@ -71,11 +77,22 @@ test('el asesor registra el ingreso y el cliente recupera la confirmación', asy
   await page.getByRole('button', { name: 'Hablar con un asesor' }).click();
   await expect(page.getByRole('status')).toContainText('bandeja de atención');
   await expect(page.getByText('Un asesor te responderá en breve')).toBeVisible();
+  const numero = page.getByRole('textbox', { name: /a qué número de WhatsApp/i });
+  await expect(page.getByRole('button', { name: 'Seguir por el chat' })).toBeVisible();
+  await numero.fill('123');
+  await page.getByRole('button', { name: 'Compartir WhatsApp' }).click();
+  await expect(page.getByRole('alert')).toContainText('Ingresa un número válido');
+  await numero.fill('300 000 1234');
+  await page.getByRole('button', { name: 'Compartir WhatsApp' }).click();
+  await expect(page.getByText('Compartiste tu WhatsApp con el asesor para esta consulta.')).toBeVisible();
   if (testInfo.project.name === 'mobile') {
     await page.screenshot({ path: testInfo.outputPath('widget-esperando.png'), animations: 'disabled' });
   }
   await page.goto('/taller-demo/bandeja');
   await page.getByRole('button', { name: question }).click();
+  const whatsappLink = page.getByRole('link', { name: 'Contactar por WhatsApp' });
+  await expect(whatsappLink).toHaveAttribute('href', /phone=573000001234&text=/);
+  expect(new URL((await whatsappLink.getAttribute('href'))!).searchParams.get('text')).toContain('la consulta que dejaste');
   const checkIn = page.getByRole('button', { name: 'Registrar ingreso', exact: true });
   await expect(checkIn).toBeDisabled();
   await expect(page.getByText('Vincula el cliente y el vehículo para registrar el ingreso')).toBeVisible();

@@ -143,6 +143,16 @@
     }
   },
   "asesor": {
+    "callback": {
+      "question": "¿A qué número de WhatsApp podemos escribirte si no te respondemos por aquí?",
+      "share": "Compartir WhatsApp",
+      "skip": "Seguir por el chat",
+      "invalid": "Ingresa un número válido con su indicativo de país.",
+      "failed": "No pudimos guardar el número. Intenta de nuevo.",
+      "saved": "Compartiste tu WhatsApp con el asesor para esta consulta.",
+      "contact": "Contactar por WhatsApp",
+      "message": "Hola, soy del taller. Te escribo por la consulta que dejaste en nuestro chat."
+    },
     "takeChat": "Tomar conversación",
     "assignedTo": "Atendido por {{email}}",
     "nav": "Bandeja",

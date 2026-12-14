@@ -143,6 +143,16 @@
     }
   },
   "asesor": {
+    "callback": {
+      "question": "What WhatsApp number can we use if we don’t reply here?",
+      "share": "Share WhatsApp number",
+      "skip": "Continue in chat",
+      "invalid": "Enter a valid phone number with the country code.",
+      "failed": "We couldn’t save the number. Please try again.",
+      "saved": "You shared your WhatsApp number with the advisor for this inquiry.",
+      "contact": "Contact on WhatsApp",
+      "message": "Hi, I’m with the workshop. I’m following up on the inquiry you left in our chat."
+    },
     "takeChat": "Take over chat",
     "assignedTo": "Handled by {{email}}",
     "nav": "Inbox",

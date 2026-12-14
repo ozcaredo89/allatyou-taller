@@ -290,6 +290,22 @@ export const escalateChat = async (req: Request, res: Response): Promise<void> =
     const empresa = publicTenant(req);
     const session = await findChatSession(empresa, req.params.token);
     if (!session || session.estado === 'cerrado') { res.status(404).json(notFound); return; }
+    const whatsapp = req.body?.whatsapp;
+    if (whatsapp !== undefined) {
+      if (typeof whatsapp !== 'string' || !/^\+[1-9]\d{7,14}$/.test(whatsapp)) {
+        res.status(400).json({ error: 'whatsapp_invalido' });
+        return;
+      }
+      const { rows } = await seguimientoDb().query(
+        `UPDATE taller_chat_sesiones
+         SET contacto = contacto || jsonb_build_object('whatsapp_asesor', $3::text)
+         WHERE empresa_id = $1 AND id = $2 AND expira_en > now() AND estado IN ('escalado', 'humano')
+         RETURNING estado`, [empresa, session.id, whatsapp]
+      );
+      if (!rows.length) { res.status(404).json(notFound); return; }
+      res.json({ estado: rows[0].estado });
+      return;
+    }
     const state = await markChatEscalated(empresa, session.id);
     res.json({ estado: state ?? (await findChatSession(empresa, req.params.token))?.estado });
   } catch { res.sendStatus(503); }
@@ -319,7 +335,7 @@ export async function saveChatContact(empresa: string, token: unknown, contact: 
   const hash = hashChatToken(token);
   if (!hash) return;
   await seguimientoDb().query(
-    'UPDATE taller_chat_sesiones SET contacto = $3, vehiculo = vehiculo || $4::jsonb WHERE empresa_id = $1 AND token_hash = $2 AND expira_en > now()',
+    'UPDATE taller_chat_sesiones SET contacto = contacto || $3::jsonb, vehiculo = vehiculo || $4::jsonb WHERE empresa_id = $1 AND token_hash = $2 AND expira_en > now()',
     [empresa, hash, contact, vehicle]
   );
 }
