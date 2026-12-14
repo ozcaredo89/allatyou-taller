@@ -1,0 +1,393 @@
+.ec {
+  --ink: #101b30;
+  --gold: #ffda55;
+  background: white;
+  color: var(--ink);
+  font:
+    16px/1.55 Inter,
+    system-ui,
+    sans-serif;
+  width: 100vw;
+  overflow-x: clip;
+}
+.ec .wrap {
+  width: min(1160px, 89%);
+  margin: auto;
+}
+.ec header,
+.ec .dark,
+.ec footer,
+.ec .hero {
+  background: var(--ink);
+  color: white;
+}
+.ec header {
+  border-bottom: 1px solid #ffffff26;
+  position: relative;
+  z-index: 5;
+}
+.ec
+  :is(
+    .bar,
+    .brand,
+    nav,
+    .phone,
+    .actions,
+    .btn,
+    .rating,
+    small,
+    article button
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ec .bar {
+  height: 86px;
+  gap: 26px;
+}
+.ec .brand {
+  font:
+    bold 24px/1 Arial,
+    sans-serif;
+  letter-spacing: 1px;
+  margin-right: auto;
+}
+.ec .brand img {
+  width: 52px;
+  clip-path: polygon(
+    54% 2%,
+    78% 13%,
+    100% 17%,
+    100% 66%,
+    88% 83%,
+    54% 100%,
+    21% 85%,
+    7% 68%,
+    7% 17%,
+    30% 13%
+  );
+}
+.ec em {
+  display: block;
+  color: var(--gold);
+  font: 700 10px/2 system-ui;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.ec .bar nav {
+  gap: 30px;
+  font-size: 15px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.ec header a:hover,
+.ec .phone svg,
+.ec .hero small,
+.ec footer a,
+.ec i,
+.ec .hero .rating span {
+  color: var(--gold);
+}
+.ec .phone {
+  font-weight: 700;
+}
+.ec button {
+  cursor: pointer;
+}
+.ec .hamb {
+  display: none;
+}
+.ec .hero {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(56px, 6vw, 95px) 0;
+}
+.ec .hero > img,
+.ec .hero:before {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 65%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.ec .hero:before {
+  content: "";
+  background:
+    linear-gradient(
+      90deg,
+      var(--ink),
+      rgba(16, 27, 48, 0.82) 19%,
+      rgba(16, 27, 48, 0.12) 67%
+    ),
+    linear-gradient(transparent 60%, #101b3080);
+  z-index: -1;
+}
+.ec small {
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #525f74;
+}
+.ec section > small:before,
+.ec .pair small:before {
+  content: "";
+  width: 32px;
+  height: 4px;
+  background: var(--gold);
+}
+.ec h1,
+.ec h2,
+.ec h3 {
+  font-weight: 850;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+.ec h1 {
+  font-size: clamp(54px, 5.25vw, 82px);
+  max-width: 8em;
+  margin: 22px 0;
+}
+.ec i {
+  display: block;
+}
+.ec .hero p {
+  max-width: 500px;
+  color: #e1e5ec;
+  font-size: 18px;
+}
+.ec .actions {
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 30px;
+  font-weight: 700;
+}
+.ec .btn {
+  width: fit-content;
+  padding: 15px 21px;
+  background: var(--gold);
+  color: var(--ink);
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 750;
+  transition: transform 0.2s;
+}
+.ec .btn:hover {
+  transform: translateY(-3px);
+}
+.ec .outline {
+  border: 1px solid #ffffff85;
+  background: #101b3077;
+  color: white;
+  outline: none;
+}
+.ec .btn svg {
+  width: 21px;
+}
+.ec .rating {
+  margin-top: 30px;
+  font-size: 14px;
+  width: fit-content;
+}
+.ec .rating b {
+  font-size: 18px;
+}
+.ec .rating span {
+  color: #d99900;
+  letter-spacing: 2px;
+  font-size: 18px;
+}
+.ec section {
+  padding: 58px 0;
+}
+.ec h2 {
+  font-size: clamp(32px, 3.4vw, 50px);
+  margin: 10px 0 30px;
+}
+.ec .grid6,
+.ec .pair {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+.ec .grid6 > div {
+  border: 1px solid #dce1e8;
+  border-radius: 14px;
+  padding: 26px;
+}
+.ec .grid6 svg {
+  width: 52px;
+  height: 52px;
+  background: #ffda55;
+  padding: 11px;
+  border-radius: 12px;
+}
+.ec h3 {
+  font-size: 22px;
+  margin: 20px 0 10px;
+}
+.ec section p {
+  color: #526072;
+}
+.ec .pair {
+  grid-template-columns: 1fr 1fr;
+  gap: 6%;
+  align-items: center;
+  border-top: 1px solid #ddd;
+}
+.ec .pair img,
+.ec iframe {
+  width: 100%;
+  height: 380px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.ec .pair p {
+  display: flex;
+  gap: 10px;
+  margin: 13px 0;
+}
+.ec .pair svg {
+  flex-shrink: 0;
+}
+.ec .review,
+.ec article .actions {
+  display: flex;
+  margin-top: 18px;
+  text-decoration: underline;
+}
+.ec .dark p {
+  color: white;
+}
+.ec .dark .btn,
+.ec .pair .btn {
+  margin-top: 20px;
+}
+.ec .hours {
+  justify-content: space-between;
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 8px;
+}
+.ec footer {
+  padding: 38px 0 84px;
+  font-size: 14px;
+}
+.ec hr {
+  margin: 18px 0;
+  opacity: 0.2;
+}
+.ec article {
+  max-width: 740px;
+  margin: 40px auto;
+  overflow-wrap: anywhere;
+}
+.ec article img {
+  max-height: 480px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+}
+.ec article p {
+  font-size: 18px;
+  line-height: 1.8;
+}
+@media (max-width: 980px) {
+  .ec .bar nav {
+    display: none;
+  }
+  .ec .hamb {
+    display: block;
+  }
+  .ec .bar nav.opened {
+    display: grid;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--ink);
+    padding: 24px;
+  }
+  .ec .grid6 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ec .hero:before {
+    background: linear-gradient(90deg, var(--ink), #101b3077);
+  }
+}
+@media (max-width: 700px) {
+  .ec .bar {
+    height: 70px;
+    gap: 15px;
+  }
+  .ec .brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .ec em {
+    font-size: 7px;
+    letter-spacing: 1.5px;
+  }
+  .ec .brand img {
+    width: 38px;
+  }
+  .ec .phone span {
+    display: none;
+  }
+  .ec .hero {
+    padding: 40px 0 205px;
+  }
+  .ec .hero > img,
+  .ec .hero:before {
+    top: auto;
+    width: 100%;
+    height: 300px;
+  }
+  .ec .hero:before {
+    background: linear-gradient(var(--ink), transparent 85%);
+  }
+  .ec h1 {
+    font-size: 11vw;
+  }
+  .ec .hero p {
+    font-size: 16px;
+  }
+  .ec small {
+    font-size: 10px;
+    letter-spacing: 1.25px;
+  }
+  .ec .actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .ec .rating {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .ec .pair,
+  .ec .grid6 {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .ec .pair img,
+  .ec iframe {
+    height: 250px;
+  }
+  .ec section {
+    padding: 36px 0;
+  }
+  .ec .grid6 > div {
+    padding: 20px;
+  }
+  .ec .grid6 svg {
+    float: left;
+    margin-right: 16px;
+  }
+  .ec h3 {
+    margin-top: 0;
+  }
+  .ec .grid6 p {
+    margin-left: 68px;
+    font-size: 14px;
+  }
+}

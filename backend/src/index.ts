@@ -11,6 +11,7 @@ import kioscoRoutes from './routes/kiosco.routes';
 import tecnicosRoutes from './routes/tecnicos.routes';
 import liquidacionesRoutes from './routes/liquidaciones.routes';
 import crmRoutes from './routes/crm.routes';
+import blogRoutes from './routes/blog.routes';
 import aiRoutes from './routes/ai.routes';
 import { cuentasRoutes, movimientosRoutes } from './routes/cuentas.routes';
 import recorridosRoutes from './routes/recorridos.routes';
@@ -32,6 +33,7 @@ app.set('trust proxy', 1);
 
 // Middleware
 app.use(cors());
+app.use('/api/blog', blogRoutes);
 app.use(express.json());
 app.use(ocultarErroresInternos);
 
