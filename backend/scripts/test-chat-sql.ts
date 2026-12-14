@@ -98,6 +98,14 @@ async function main() {
     assert.equal(mensajes.find(m => m.autor === 'asesor').contenido, 'Un asesor se unió a la conversación.');
     assert.equal((await leer(empresa, id)).origen_escalamiento, 'asesor');
     assert.equal((await leer(empresa, id)).primera_respuesta_humana_en, null);
+    const callback = (tenantId: string, whatsapp: string) => invoke(chat.escalateChat, {
+      tenantId, params: { token: taken.token }, body: { whatsapp },
+    });
+    assert.equal((await callback(otra, '+573000001234')).code, 404);
+    assert.equal((await callback(empresa, '123')).code, 400);
+    assert.deepEqual((await callback(empresa, '+573000001234')).payload, { estado: 'humano' });
+    await chat.saveChatContact(empresa, taken.token, { nombre: 'Cliente' }, {});
+    assert.deepEqual((await leer(empresa, id)).contacto, { whatsapp_asesor: '+573000001234', nombre: 'Cliente' });
     await db.query("UPDATE taller_chat_sesiones SET expira_en = now() + interval '1 day' WHERE empresa_id = $1 AND id = $2", [empresa, id]);
     assert.equal((await invoke(chat.sendHumanChat, { tenantId: empresa, params: { token: taken.token }, body: { contenido: 'Sigo aquí' } })).code, 202);
     assert.equal((await leer(empresa, id)).renovada, true);

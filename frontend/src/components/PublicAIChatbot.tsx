@@ -314,6 +314,9 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   const storageKey = `taller_chat:${empresaSlug}`;
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [chatState, setChatState] = useState<'bot' | 'escalado' | 'humano' | 'cerrado'>('bot');
+  const [pedirWhatsApp, setPedirWhatsApp] = useState(false);
+  const [whatsapp, setWhatsApp] = useState('');
+  const [estadoWhatsApp, setEstadoWhatsApp] = useState<'invalid' | 'failed' | 'saved'>();
   const [advisorError, setAdvisorError] = useState(false);
   const [mensajes, setMensajes] = useState<Mensaje[]>([]);
   const [input, setInput] = useState('');
@@ -381,6 +384,9 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
   useEffect(() => {
     try { setSessionToken(localStorage.getItem(storageKey)); } catch { setSessionToken(null); }
     setChatState('bot');
+    setPedirWhatsApp(false);
+    setWhatsApp('');
+    setEstadoWhatsApp(undefined);
   }, [storageKey]);
 
   useEffect(() => {
@@ -544,19 +550,48 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
     enviarMensaje(input);
   };
 
-  async function askForAdvisor() {
+  function askForAdvisor() {
+    setWhatsApp('');
+    setEstadoWhatsApp(undefined);
+    void actualizarAsesor();
+  }
+
+  function compartirWhatsApp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const texto = whatsapp.trim();
+    const limpio = texto.replace(/[\s().-]/g, '');
+    const internacional = limpio.startsWith('00') ? '+' + limpio.slice(2) : limpio;
+    const numero = internacional.startsWith('+') ? internacional
+      : landingRegion.timezone === 'Asia/Dubai' && /^0?5\d{8}$/.test(internacional)
+        ? '+971' + internacional.replace(/^0/, '')
+        : landingRegion.timezone === 'America/Bogota' && /^3\d{9}$/.test(internacional)
+          ? '+57' + internacional
+          : '';
+    if (!/^\+[1-9]\d{7,14}$/.test(numero)) { setEstadoWhatsApp('invalid'); return; }
+    void actualizarAsesor(numero);
+  }
+
+  async function actualizarAsesor(numero?: string) {
     if (!sessionToken || cargando) return;
     setCargando(true);
     setAdvisorError(false);
     try {
       const headers = await headersVerificados();
       const response = await fetch(`${apiUrl}/ai/public/sesion/${sessionToken}/escalar`, {
-        method: 'POST', headers, body: JSON.stringify({ empresa_slug: empresaSlug }),
+        method: 'POST', headers, body: JSON.stringify({ empresa_slug: empresaSlug, whatsapp: numero }),
       });
       if (!response.ok) throw new Error();
       const data = await response.json();
       setChatState(data.estado);
-    } catch { setAdvisorError(true); } finally {
+      setPedirWhatsApp(!numero);
+      if (numero) {
+        setWhatsApp('');
+        setEstadoWhatsApp('saved');
+      }
+    } catch {
+      if (numero) setEstadoWhatsApp('failed');
+      else setAdvisorError(true);
+    } finally {
       setCargando(false);
     }
   }
@@ -938,6 +973,10 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
           background: #eef2ff;
           color: #3730a3;
         }
+        .ai-callback-form { display: grid; gap: 6px; }
+        .ai-callback-form input { min-width: 0; width: 100%; border: 1px solid #94a3b8; border-radius: 8px; background: white; padding: 6px 8px; }
+        .ai-callback-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+        .ai-callback-actions .ai-advisor-request { width: auto; margin: 0; }
         .ai-advisor-closed { background: #f1f5f9; color: #334155; }
         .ai-advisor-error { background: #fef2f2; color: #991b1b; }
         .ai-advisor-waiting { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
@@ -1138,6 +1177,27 @@ export const PublicAIChatbot: React.FC<PublicAIChatbotProps> = ({
               <span className="ai-advisor-dot" aria-hidden="true" />{t('asesor.waitingHint')}
             </span>}
           </div>}
+          {sessionToken && pedirWhatsApp && (chatState === 'escalado' || chatState === 'humano') &&
+            <form className="ai-advisor-banner ai-callback-form" onSubmit={compartirWhatsApp}>
+              <label>
+                {t('asesor.callback.question')}
+                <input type="tel" autoComplete="tel" maxLength={32} value={whatsapp} disabled={cargando}
+                  placeholder={landingRegion.timezone === 'Asia/Dubai' ? '+971 50 000 0000' : '+57 300 000 0000'}
+                  onChange={event => { setWhatsApp(event.target.value); setEstadoWhatsApp(undefined); }} />
+              </label>
+              {(estadoWhatsApp === 'invalid' || estadoWhatsApp === 'failed') &&
+                <span role="alert">{t('asesor.callback.' + estadoWhatsApp)}</span>}
+              <div className="ai-callback-actions">
+                <button type="submit" className="ai-advisor-request" disabled={cargando || !whatsapp.trim()}>{t('asesor.callback.share')}</button>
+                <button type="button" className="ai-advisor-request" disabled={cargando} onClick={() => {
+                  setPedirWhatsApp(false);
+                  setWhatsApp('');
+                  setEstadoWhatsApp(undefined);
+                }}>{t('asesor.callback.skip')}</button>
+              </div>
+            </form>}
+          {sessionToken && estadoWhatsApp === 'saved' && (chatState === 'escalado' || chatState === 'humano') &&
+            <p className="ai-advisor-banner" role="status">{t('asesor.callback.saved')}</p>}
           {chatState === 'cerrado' && <>
             <p className="ai-advisor-banner ai-advisor-closed" role="status"><span aria-hidden="true">✓ </span>{t('asesor.closed')}</p>
             <button type="button" onClick={() => {

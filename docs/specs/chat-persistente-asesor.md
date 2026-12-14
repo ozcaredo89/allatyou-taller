@@ -16,7 +16,7 @@
 ## 3. Contratos de API
 * POST `/api/ai/public/chat` mantiene el contrato del widget y agrega token y estado. Devuelve 202 al registrar un mensaje con el bot pausado.
 * GET `/api/ai/public/sesion/:token/mensajes?empresa_slug=&desde=` devuelve estado y mensajes públicos con 404 uniforme. Aplica límite propio y omite presupuesto de IA.
-* POST /api/ai/public/sesion/:token/escalar y /mensajes reciben empresa_slug y contenido cuando corresponda. Conservan Turnstile y evitan el LLM.
+* POST /api/ai/public/sesion/:token/escalar y /mensajes reciben empresa_slug y contenido cuando corresponda. Conservan Turnstile y evitan el LLM. Tras escalar, el cliente puede usar /escalar con `whatsapp` internacional para compartirlo solo con el asesor. La bandeja abre un mensaje prellenado.
 * GET /api/ai/admin/bandeja lista hasta 100 sesiones abiertas con mensajes del cliente, incluyendo `bot` vigente y escaladas vencidas. `?vencidas=true` lista los vencimientos de los últimos 30 días. Devuelve primer contacto como resumen de respaldo, último mensaje de hasta 120 caracteres, fechas y vínculos. Pendientes primero por escalamiento ascendente.
 * GET /api/ai/admin/bandeja/resumen devuelve `pendientes`, `sin_escalar_hoy`, `tiempo_promedio_respuesta_seg`, `peor_tiempo_respuesta_seg` `respondidas_hoy`, `tomadas_por_asesor_hoy`, `escaladas_por_cliente_hoy` y `perdidas_30d`. Los tiempos usan la fecha de primera respuesta en la zona del taller y son nulos sin muestras.
 * Panel JWT usa GET /:id y /coincidencias, POST /:id/responder y /cerrar, y PUT /:id/vinculo bajo /api/ai/admin/bandeja. POST /:id/tomar admite admin y técnico. Toma bot → humano y registra un aviso localizado una vez. Responder exige sesión vigente escalada o humana. Cerrar admite cualquier sesión abierta.

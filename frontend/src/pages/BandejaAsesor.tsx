@@ -1,3 +1,4 @@
+import { generarLinkWhatsApp } from '../utils/whatsapp';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -47,7 +48,7 @@ interface Records {
 
 interface Thread extends Pick<Session, 'estado' | 'vencida' | 'tomado_por' | 'asesor_email'> {
   mensajes: Message[];
-  contacto: { telefono?: string; nombre?: string };
+  contacto: { telefono?: string; nombre?: string; whatsapp_asesor?: string };
   vehiculo: { vin?: string; placa?: string; marca?: string; linea?: string; modelo?: string;
     placa_emirato?: string; placa_codigo?: string; placa_numero?: string };
   cliente_id: string | null;
@@ -143,7 +144,7 @@ function ChatRecords({ id, thread, onSaved }: { id: string; thread: Thread; onSa
   const [vehicle, setVehicle] = useState(thread.vehiculo_id ?? '');
   const [status, setStatus] = useState<'error' | null>(null);
   const [busy, setBusy] = useState(false);
-  const [phone, setPhone] = useState(thread.contacto.telefono ?? '');
+  const [phone, setPhone] = useState(thread.contacto.whatsapp_asesor ?? thread.contacto.telefono ?? '');
   const [plate, setPlate] = useState(thread.vehiculo.placa ?? '');
   const [vin, setVin] = useState(thread.vehiculo.vin ?? '');
   const [name, setName] = useState(thread.contacto.nombre ?? '');
@@ -287,6 +288,9 @@ export default function BandejaAsesor() {
   const estado = thread?.estado ?? selected?.estado;
   const vencida = thread?.vencida ?? selected?.vencida;
   const puedeResponder = !vencida && (estado === 'escalado' || estado === 'humano');
+  const whatsapp = thread?.contacto.whatsapp_asesor;
+  const linkWhatsApp = whatsapp && /^\+[1-9]\d{7,14}$/.test(whatsapp)
+    ? generarLinkWhatsApp(whatsapp, t('asesor.callback.message')) : '';
   const asesorEmail = thread?.asesor_email ?? selected?.asesor_email;
   const responseSeconds = selected?.escalado_en && selected.primera_respuesta_humana_en
     ? elapsed(selected.escalado_en, Date.parse(selected.primera_respuesta_humana_en)) : null;
@@ -451,6 +455,10 @@ export default function BandejaAsesor() {
             </button>}
             <button type="button" className="rounded-xl bg-slate-100 px-3 py-2 font-semibold disabled:opacity-50"
               disabled={!thread} onClick={() => setRecordsOpen(true)}>{t('asesor.linkRecords')}</button>
+            {linkWhatsApp && <a href={linkWhatsApp} target="_blank" rel="noopener noreferrer"
+              className="rounded-xl bg-emerald-100 px-3 py-2 font-semibold text-emerald-900">
+              {t('asesor.callback.contact')}
+            </a>}
             {thread && puedeResponder && <ChatCheckIn key={id} id={id} thread={thread} resumen={selected?.resumen ?? ''}
               onRegistered={() => setRetry(value => value + 1)} />}
             <button type="button" className="rounded-xl px-3 py-2 font-semibold text-red-700 hover:bg-red-50"
