@@ -329,7 +329,7 @@ export default function Castillo() {
         empresaSlug={s.slug}
         phoneNumber={s.phone}
         workshopName={s.name}
-        primaryColor="#183557"
+        primaryColor="#191916"
         turnstileSiteKey="0x4AAAAAADCege0vEJvwALkO"
       />
     </div>
