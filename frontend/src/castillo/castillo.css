@@ -416,3 +416,38 @@
     font-size: 14px;
   }
 }
+html:has(.navidad[open]) {
+  overflow: hidden;
+}
+.ec .navidad {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  width: min(92vw, 100vh - 120px, 720px);
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+}
+.ec .navidad::backdrop {
+  background: #000000bf;
+}
+.ec .navidad img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+.ec .navidad button {
+  position: absolute;
+  top: -54px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: var(--ink);
+  color: white;
+}
