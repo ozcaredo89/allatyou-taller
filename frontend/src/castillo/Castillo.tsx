@@ -20,6 +20,7 @@ import PublicAIChatbot from "../components/PublicAIChatbot";
 import es from "../locales/es/castillo.json";
 import en from "../locales/en/castillo.json";
 import { shop as s, customHost, path, article, apiUrl, type Post } from "./cliente";
+import Navidad from "./Navidad";
 import "./castillo.css";
 
 const map = "https://www.google.com/maps/place/?q=place_id:" + s.place;
@@ -204,6 +205,7 @@ export default function Castillo() {
   );
   return (
     <div className="ec" id="inicio">
+      {!slug && <Navidad alt={t.christmas} close={t.close} />}
       <header>
         <div className="wrap bar">
           <a className="brand" href={root} aria-label={s.name}>
