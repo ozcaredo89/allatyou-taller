@@ -7,7 +7,7 @@ import PublicAIChatbot from './components/PublicAIChatbot';
 import appI18n, { chooseLanguage } from "./i18n";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, Outlet, useParams } from 'react-router-dom';
 import SeguimientoCliente from './pages/SeguimientoCliente';
-import { Wrench, LayoutDashboard, LogOut, History, Globe, BarChart3, Users, Wallet, Landmark, HandCoins, ScanLine, Plus, Gauge, type LucideIcon, Target, Sparkles, ChevronDown, ShieldCheck, UserCircle2, Receipt, Package, Menu, X, MessageSquarePlus } from 'lucide-react';
+import { Wrench, LayoutDashboard, LogOut, History, Globe, BarChart3, Users, Wallet, Landmark, HandCoins, ScanLine, Plus, Gauge, type LucideIcon, Target, Newspaper, Sparkles, ChevronDown, ShieldCheck, UserCircle2, Receipt, Package, Menu, X, MessageSquarePlus } from 'lucide-react';
 import { useRegional } from './utils/regional';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -249,6 +249,7 @@ const Navbar = () => {
       item('inventario', t('ui.App.inventory'), Package),
       ...(admin ? [item('equipo', t('navbar.equipo'), Users)] : []),
       item('crm', t('navbar.crm'), Target),
+      ...(admin && slug === 'elcastillo' ? [item('historias', t('castilloBlog'), Newspaper)] : []),
     ] },
   ].filter(group => group.items.length);
   const newEntry = item('nuevo-ingreso', t('navbar.newEntry'), Plus);
