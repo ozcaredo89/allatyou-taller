@@ -1,6 +1,6 @@
+import {cargarGastos,getIngresosEntregadosEnRango} from '../services/finanzas'
 import { crearIngresoTaller, transaccionIngreso } from '../services/crearIngresoTaller';
 import { getTallerTimezone } from './regional.controller';
-import { TallerTimezone } from '../utils/dateUtils';
 import { Request, Response } from 'express';
 import { randomUUID } from 'node:crypto';
 import { seguimientoDb, seguimientoDbSiConfigurada } from '../config/seguimientoDb';
@@ -11,7 +11,6 @@ import { toBogotaDateStr, bogotaToday, getBogotaRange, bogotaDayBounds } from '.
 import { sumarItemsFactura } from '../utils/facturaUtils';
 import { pareceManoObra } from '../utils/tipoItemUtils';
 import {
-  obtenerVentanaConsultaGastos,
   calcularGastosPeriodoConProrrateo,
 } from '../utils/gastosProrrateo';
 import {
@@ -814,167 +813,6 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
 };
 
 // ─── Helpers para consulta escalable de ingresos por fechas ──────────────────
-async function fetchIngresosEnChunks(empresaId: string, ids: string[], selectCols: string): Promise<any[]> {
-  if (ids.length === 0) return [];
-  const CHUNK_SIZE = 100;
-  const results: any[] = [];
-  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
-    const chunk = ids.slice(i, i + CHUNK_SIZE);
-    const { data, error } = await supabase
-      .from('taller_ingresos')
-      .select(selectCols)
-      .eq('empresa_id', empresaId)
-      .eq('estado', 'entregado')
-      .in('id', chunk);
-
-    if (error) {
-      console.error('[fetchIngresosEnChunks] Error consultando lote de ingresos:', error.message);
-      throw error;
-    }
-    if (data) results.push(...data);
-  }
-  return results;
-}
-
-async function fetchBitacoraIdsEnRango(empresaId: string, startISO: string, endExclusiveISO: string): Promise<string[]> {
-  const ids: string[] = [];
-  let offset = 0;
-  const PAGE_SIZE = 1000;
-  let hasMore = true;
-
-  while (hasMore) {
-    const { data, error } = await supabase
-      .from('taller_ingresos_bitacora')
-      .select('ingreso_id')
-      .eq('empresa_id', empresaId)
-      .eq('tipo_evento', 'entrega')
-      .gte('created_at', startISO)
-      .lt('created_at', endExclusiveISO)
-      .order('created_at', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
-
-    if (error) {
-      console.error('[fetchBitacoraIdsEnRango] Error consultando bitacora en rango:', error.message);
-      throw error;
-    }
-
-    if (!data || data.length === 0) break;
-    data.forEach((r: any) => ids.push(r.ingreso_id));
-    if (data.length < PAGE_SIZE) {
-      hasMore = false;
-    } else {
-      offset += PAGE_SIZE;
-    }
-  }
-  return ids;
-}
-
-async function fetchFallbackIdsEnRango(empresaId: string, startISO: string, endExclusiveISO: string): Promise<string[]> {
-  const ids: string[] = [];
-  let offset = 0;
-  const PAGE_SIZE = 1000;
-  let hasMore = true;
-
-  while (hasMore) {
-    const { data, error } = await supabase
-      .from('taller_ingresos')
-      .select('id')
-      .eq('empresa_id', empresaId)
-      .eq('estado', 'entregado')
-      .gte('updated_at', startISO)
-      .lt('updated_at', endExclusiveISO)
-      .order('id', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
-
-    if (error) {
-      console.error('[fetchFallbackIdsEnRango] Error consultando fallback por updated_at:', error.message);
-      throw error;
-    }
-
-    if (!data || data.length === 0) break;
-    data.forEach((r: any) => ids.push(r.id));
-    if (data.length < PAGE_SIZE) {
-      hasMore = false;
-    } else {
-      offset += PAGE_SIZE;
-    }
-  }
-  return ids;
-}
-
-async function fetchPrimerasEntregasBitacora(
-  empresaId: string,
-  candidateIds: string[], timezone: TallerTimezone
-): Promise<Record<string, string>> {
-  if (candidateIds.length === 0) return {};
-  const CHUNK_SIZE = 100;
-  const bitacoraMap: Record<string, string> = {};
-
-  for (let i = 0; i < candidateIds.length; i += CHUNK_SIZE) {
-    const chunk = candidateIds.slice(i, i + CHUNK_SIZE);
-    const { data, error } = await supabase
-      .from('taller_ingresos_bitacora')
-      .select('ingreso_id, created_at')
-      .eq('empresa_id', empresaId)
-      .eq('tipo_evento', 'entrega')
-      .in('ingreso_id', chunk)
-      .order('created_at', { ascending: true });
-
-    if (error) {
-      console.error('[fetchPrimerasEntregasBitacora] Error consultando bitacora sin filtro de fecha:', error.message);
-      throw error;
-    }
-
-    (data || []).forEach((b: any) => {
-      // Al venir ordenado ascendentemente por created_at, la primera aparición
-      // de ingreso_id corresponde a la primera entrega histórica real de la orden.
-      if (!bitacoraMap[b.ingreso_id]) {
-        bitacoraMap[b.ingreso_id] = toBogotaDateStr(b.created_at, timezone);
-      }
-    });
-  }
-
-  return bitacoraMap;
-}
-
-async function getIngresosEntregadosEnRango(
-  empresaId: string,
-  startStr: string,
-  endStr: string,
-  selectCols: string,
-  timezone: TallerTimezone = 'America/Bogota'
-): Promise<{ ingresos: any[]; bitacoraMap: Record<string, string> }> {
-  const { startISO, endExclusiveISO } = bogotaDayBounds(startStr, endStr, timezone);
-
-  // 1. Bitácora de eventos 'entrega' en el rango solicitado (paginado para evitar corte de 1000)
-  const bitacoraIds = await fetchBitacoraIdsEnRango(empresaId, startISO, endExclusiveISO);
-
-  // 2. Fallback: órdenes entregadas según updated_at en el rango (paginado)
-  const fallbackIds = await fetchFallbackIdsEnRango(empresaId, startISO, endExclusiveISO);
-
-  const candidateIds = Array.from(new Set([...bitacoraIds, ...fallbackIds]));
-
-  if (candidateIds.length === 0) {
-    return { ingresos: [], bitacoraMap: {} };
-  }
-
-  // 3. Buscar en la bitácora la primera entrega de esas órdenes sin filtrar por fecha.
-  // Esto previene que una orden entregada en el pasado que se edite hoy (o se re-entregue)
-  // tome falsamente la fecha de hoy.
-  const bitacoraMap = await fetchPrimerasEntregasBitacora(empresaId, candidateIds, timezone);
-
-  // 4. Traer los datos de las candidatas
-  const candidatos = await fetchIngresosEnChunks(empresaId, candidateIds, selectCols);
-
-  // 5. Filtrar estrictamente solo aquellas cuya fecha real de primera entrega caiga dentro de [startStr, endStr]
-  const ingresos = candidatos.filter((ing: any) => {
-    const diaEfectivo = bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
-    return diaEfectivo >= startStr && diaEfectivo <= endStr;
-  });
-
-  return { ingresos, bitacoraMap };
-}
-
 export const getReportesFinanzas = async (req: Request, res: Response): Promise<void> => {
   try {
     const timezone = await getTallerTimezone(req.empresa_id!);
@@ -1135,55 +973,7 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
       diasUnicos.size > 0 ? totalHistorico / diasUnicos.size : 0;
 
     // ── 3. Gastos ejecutados + prorrateo de gastos fijos/mensuales ──
-    const { queryStart: gastosQueryStart, queryEnd: gastosQueryEnd } = obtenerVentanaConsultaGastos(
-      startStr,
-      endStr
-    );
-
-    // Paginado explícito: la ventana abarca ~13 meses y no debe truncarse por el límite
-    // de filas (max rows) de la API de Supabase.
-    const gastosData: any[] = [];
-    {
-      let gastosOffset = 0;
-      while (true) {
-        const { data: pagina, error: gastosError } = await supabase
-          .from('taller_gastos')
-          .select(`
-            id, monto, fecha, descripcion, tipo, plantilla_id, ingreso_id, item_id,
-            taller_categorias_gastos(id, nombre, color),
-            taller_gastos_recurrentes(id, nombre, frecuencia)
-          `)
-          .eq('empresa_id', req.empresa_id)
-          .gte('fecha', gastosQueryStart)
-          .lte('fecha', gastosQueryEnd)
-          .order('id', { ascending: true })
-          .range(gastosOffset, gastosOffset + PAGE_SIZE - 1);
-
-        if (gastosError) {
-          console.error('[getReportesFinanzas] Error fetching gastos:', gastosError.message);
-          throw gastosError;
-        }
-        const filas = pagina || [];
-        gastosData.push(...filas);
-        if (filas.length < PAGE_SIZE) break;
-        gastosOffset += PAGE_SIZE;
-      }
-    }
-
-    const { data: plantillasActivas, error: errPlantillas } = await supabase
-      .from('taller_gastos_recurrentes')
-      .select(`
-        id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana,
-        activa, fecha_inicio, fecha_fin, categoria_id,
-        taller_categorias_gastos(id, nombre, color, icono)
-      `)
-      .eq('empresa_id', req.empresa_id)
-      .eq('activa', true);
-
-    if (errPlantillas) {
-      console.error('[getReportesFinanzas] Error fetching plantillas:', errPlantillas.message);
-    }
-
+    const {gastosVentana:gastosData,plantillasActivas}=await cargarGastos(req.empresa_id!,startStr,endStr)
     const prorrateo = calcularGastosPeriodoConProrrateo(
       gastosData || [],
       startStr,

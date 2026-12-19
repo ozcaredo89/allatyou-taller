@@ -170,3 +170,58 @@ export function coberturasEnRango(
   }
   return resultados;
 }
+
+export function calcularProximaFecha(plantilla: any): Date | null {
+  if (plantilla.fecha_inicio && calendarioValido(plantilla.frecuencia, plantilla.calendario_pago)) {
+    const proxima = proximoVencimiento(plantilla.frecuencia, plantilla.calendario_pago, plantilla.fecha_inicio,
+      plantilla.ultimo_registro, plantilla.calendario_desde ? plantilla.ultimo_vencimiento_calendario : plantilla.ultimo_vencimiento,
+      plantilla.calendario_desde);
+    return plantilla.fecha_fin && proxima.toISOString().slice(0, 10) > plantilla.fecha_fin ? null : proxima;
+  }
+  const ultimoPago = plantilla.ultimo_vencimiento > (plantilla.ultimo_registro || '')
+    ? plantilla.ultimo_vencimiento : plantilla.ultimo_registro;
+  const baseStr = (ultimoPago || plantilla.fecha_inicio || '').split('T')[0];
+  if (!baseStr || !/^\d{4}-\d{2}-\d{2}$/.test(baseStr)) return null;
+
+  const [y, m, d] = baseStr.split('-').map(Number);
+
+  switch (plantilla.frecuencia) {
+    case 'diario': {
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCDate(dt.getUTCDate() + 1);
+      return dt;
+    }
+    case 'semanal': {
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCDate(dt.getUTCDate() + 7);
+      return dt;
+    }
+    case 'quincenal': {
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      dt.setUTCDate(dt.getUTCDate() + 15);
+      return dt;
+    }
+    case 'mensual': {
+      let targetY = y;
+      let targetM = m + 1; // siguiente mes (1-12)
+      if (targetM > 12) {
+        targetM = 1;
+        targetY += 1;
+      }
+      // Días que tiene el mes destino
+      const diasEnMesDestino = new Date(Date.UTC(targetY, targetM, 0)).getUTCDate();
+      const targetDia = plantilla.dia_del_mes
+        ? Math.min(Number(plantilla.dia_del_mes), diasEnMesDestino)
+        : Math.min(d, diasEnMesDestino);
+      return new Date(Date.UTC(targetY, targetM - 1, targetDia));
+    }
+    case 'anual': {
+      const targetY = y + 1;
+      const diasEnMesDestino = new Date(Date.UTC(targetY, m, 0)).getUTCDate();
+      const targetDia = Math.min(d, diasEnMesDestino);
+      return new Date(Date.UTC(targetY, m - 1, targetDia));
+    }
+    default:
+      return null;
+  }
+}

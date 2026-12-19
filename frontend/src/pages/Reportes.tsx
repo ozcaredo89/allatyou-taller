@@ -1,3 +1,4 @@
+import ReporteRumbo from '../components/ReporteRumbo'
 import { roleFromToken } from '../utils/userRole';
 import { regionalFormat, useRegional } from '../utils/regional';
 import appI18n from '../i18n';
@@ -20,7 +21,7 @@ import ReportePostmortem from '../components/ReportePostmortem';
 import ReporteHorasTecnicos from '../components/ReporteHorasTecnicos';
 import ReporteIngresosDiarios from '../components/ReporteIngresosDiarios';
 
-type TabType = 'financiero' | 'operativo' | 'repuestos' | 'postmortem' | 'horas_tecnicos';
+type TabType = 'rumbo' | 'financiero' | 'operativo' | 'repuestos' | 'postmortem' | 'horas_tecnicos';
 type OpSubView = 'total' | 'detalle';
 
 interface FinanzasKpis {
@@ -149,7 +150,7 @@ const Reportes: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>(() => {
     const tabParam = searchParams.get('tab');
     if (!canSeeFinance && tabParam !== 'postmortem' && tabParam !== 'horas_tecnicos') return 'operativo';
-    return tabParam === 'operativo' || tabParam === 'repuestos' || tabParam === 'postmortem' || tabParam === 'horas_tecnicos'
+    return tabParam === 'rumbo' || tabParam === 'operativo' || tabParam === 'repuestos' || tabParam === 'postmortem' || tabParam === 'horas_tecnicos'
       ? tabParam
       : 'financiero';
   });
@@ -307,10 +308,10 @@ const Reportes: React.FC = () => {
   }, [activeTab, filtro, weekOffset, customStart, customEnd, setSearchParams]);
 
   useEffect(() => {
-    if (!canSeeFinance || (filtro === 'personalizado' && (isCustomRangeIncomplete || isCustomRangeInvalid))) return;
+    if (activeTab !== 'financiero' || !canSeeFinance || (filtro === 'personalizado' && (isCustomRangeIncomplete || isCustomRangeInvalid))) return;
     cargarFinanciero();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtro, weekOffset, customStart, customEnd, isCustomRangeIncomplete, isCustomRangeInvalid]);
+  }, [activeTab, filtro, weekOffset, customStart, customEnd, isCustomRangeIncomplete, isCustomRangeInvalid]);
 
   useEffect(() => {
     if (activeTab === 'operativo') {
@@ -1692,13 +1693,17 @@ const Reportes: React.FC = () => {
 
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
       {/* Tabs */}
-      <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit">
+      <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl w-fit max-w-full">
         {canSeeFinance && <button
           onClick={() => setActiveTab('financiero')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'financiero' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
         >
           <DollarSign size={16} /> {t('reportes.tab_financiero')}
         </button>}
+        {canSeeFinance && <button
+          onClick={() => setActiveTab('rumbo')}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'rumbo' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+        >{t('rumbo.title')}</button>}
         <button
           onClick={() => setActiveTab('operativo')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold transition ${activeTab === 'operativo' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
@@ -1726,6 +1731,7 @@ const Reportes: React.FC = () => {
       </div>
 
       {/* ═══════ TAB HORAS MECÁNICOS ═══════ */}
+      {canSeeFinance && activeTab === 'rumbo' && <ReporteRumbo slug={currentSlug}/>}
       {activeTab === 'horas_tecnicos' && (
         <div className="space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

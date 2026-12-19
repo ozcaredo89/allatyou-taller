@@ -1,3 +1,4 @@
+import {getRumbo,getClientesRumbo} from '../controllers/rumbo.controller'
 import { listarPagos, registrarPago } from '../controllers/cuentas.controller';
 import { Router } from 'express';
 import { getIngresosActivos, getCentinelaStatus, getHistorial, createIngreso, getIngresoById, updateIngreso, getReportesFinanzas, getReportesFinanzasDetalle, getReportesOperaciones, getReportesRepuestos, getReportePostmortem, getReporteHorasTecnicos, getReporteIngresosDiarios, asignarTecnicos, rediagnosticarIngreso, getBitacora, buscarIngresosPorPlaca, syncIngresoToRenting, getRentingLeasingInfo, registrarSeguimiento, getConfigSeguimiento, updateConfigSeguimiento, getCatalogoItems } from '../controllers/ingresos.controller';
@@ -16,6 +17,8 @@ router.get('/catalogo-items', getCatalogoItems);
 router.get('/config/seguimiento', getConfigSeguimiento);
 router.put('/config/seguimiento', updateConfigSeguimiento);
 router.post('/', createIngreso);
+router.get('/reportes/proyeccion', requireRole('admin'), getRumbo);
+router.get('/reportes/proyeccion/clientes', requireRole('admin'), getClientesRumbo);
 router.get('/reportes/finanzas', requireRole('admin'), getReportesFinanzas);
 router.get('/reportes/finanzas/detalle', requireRole('admin'), getReportesFinanzasDetalle);
 router.get('/reportes/operaciones', getReportesOperaciones);
