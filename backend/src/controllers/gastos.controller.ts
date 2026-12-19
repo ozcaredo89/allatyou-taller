@@ -1,3 +1,5 @@
+import {cargarGastos} from '../services/finanzas'
+import {calcularProximaFecha} from '../utils/gastosCalendario'
 import { calendarioValido, coberturaVigente, diaSiguiente, fechaUTC, opcionesVencimiento, proximoVencimiento, vencimiento, vencimientoAnterior } from '../utils/gastosCalendario';
 import { calcularPeriodoPago } from '../utils/gastosPeriodos';
 import { getTallerTimezone } from './regional.controller';
@@ -5,7 +7,6 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/supabase';
 import { bogotaToday } from '../utils/dateUtils';
 import {
-  obtenerVentanaConsultaGastos,
   calcularGastosPeriodoConProrrateo,
 } from '../utils/gastosProrrateo';
 
@@ -227,56 +228,7 @@ export const getGastos = async (req: Request, res: Response): Promise<void> => {
       esFechaValida(desde) &&
       esFechaValida(hasta)
     ) {
-      const { queryStart, queryEnd } = obtenerVentanaConsultaGastos(desde, hasta);
-
-      // Paginado explícito para no truncar la ventana de ~13 meses por el límite de filas de Supabase.
-      const PAGE_SIZE = 1000;
-      const gastosVentana: any[] = [];
-      let pageOffset = 0;
-      while (true) {
-        let prorrateoQuery = supabase
-          .from('taller_gastos')
-          .select(`
-            id, fecha, descripcion, monto, proveedor, comprobante_url,
-            tipo, plantilla_id, periodo_desde, periodo_hasta, notas, created_at, ingreso_id, item_id,
-            taller_categorias_gastos(id, nombre, color, icono),
-            taller_gastos_recurrentes(id, nombre, frecuencia),
-            taller_ingresos(id, estado, fecha_ingreso, taller_vehiculos(placa, marca, linea))
-          `)
-          .eq('empresa_id', req.empresa_id)
-          .or(`and(periodo_desde.lte.${hasta},periodo_hasta.gte.${desde}),and(periodo_desde.is.null,fecha.gte.${queryStart},fecha.lte.${queryEnd})`)
-          .order('id', { ascending: true })
-          .range(pageOffset, pageOffset + PAGE_SIZE - 1);
-
-        if (categoria_id) prorrateoQuery = prorrateoQuery.eq('categoria_id', categoria_id as string);
-        if (ingreso_id) prorrateoQuery = prorrateoQuery.eq('ingreso_id', ingreso_id as string);
-        if (sin_vincular === 'true') prorrateoQuery = prorrateoQuery.is('ingreso_id', null);
-
-        const { data: pagina, error: errProrrateo } = await prorrateoQuery;
-        if (errProrrateo) throw errProrrateo;
-        const filas = pagina || [];
-        gastosVentana.push(...filas);
-        if (filas.length < PAGE_SIZE) break;
-        pageOffset += PAGE_SIZE;
-      }
-
-      let plantillasQuery = supabase
-        .from('taller_gastos_recurrentes')
-        .select(`
-          id, nombre, monto_estimado, frecuencia, dia_del_mes, dia_semana, calendario_pago, calendario_desde, ultimo_vencimiento, ultimo_periodo_hasta, ultimo_vencimiento_calendario,
-          activa, fecha_inicio, fecha_fin, categoria_id,
-          taller_categorias_gastos(id, nombre, color, icono)
-        `)
-        .eq('empresa_id', req.empresa_id)
-        .eq('activa', true);
-
-      if (categoria_id) {
-        plantillasQuery = plantillasQuery.eq('categoria_id', categoria_id as string);
-      }
-
-      const { data: plantillasActivas, error: errPlantillas } = await plantillasQuery;
-      if (errPlantillas) throw errPlantillas;
-
+      const {gastosVentana,plantillasActivas}=await cargarGastos(req.empresa_id!,desde,hasta,categoria_id,ingreso_id,sin_vincular)
       const resultado = calcularGastosPeriodoConProrrateo(
         gastosVentana,
         desde,
@@ -1412,61 +1364,6 @@ export const getPendientes = async (req: Request, res: Response): Promise<void> 
  * Utiliza aritmética de calendario UTC pura para evitar desbordamientos de fin de mes
  * (ej. 31 de octubre + 1 mes pasa a 30 de noviembre en lugar de saltar a 31 de diciembre).
  */
-function calcularProximaFecha(plantilla: any): Date | null {
-  if (plantilla.fecha_inicio && calendarioValido(plantilla.frecuencia, plantilla.calendario_pago)) {
-    const proxima = proximoVencimiento(plantilla.frecuencia, plantilla.calendario_pago, plantilla.fecha_inicio,
-      plantilla.ultimo_registro, plantilla.calendario_desde ? plantilla.ultimo_vencimiento_calendario : plantilla.ultimo_vencimiento,
-      plantilla.calendario_desde);
-    return plantilla.fecha_fin && proxima.toISOString().slice(0, 10) > plantilla.fecha_fin ? null : proxima;
-  }
-  const ultimoPago = plantilla.ultimo_vencimiento > (plantilla.ultimo_registro || '')
-    ? plantilla.ultimo_vencimiento : plantilla.ultimo_registro;
-  const baseStr = (ultimoPago || plantilla.fecha_inicio || '').split('T')[0];
-  if (!baseStr || !/^\d{4}-\d{2}-\d{2}$/.test(baseStr)) return null;
-
-  const [y, m, d] = baseStr.split('-').map(Number);
-
-  switch (plantilla.frecuencia) {
-    case 'diario': {
-      const dt = new Date(Date.UTC(y, m - 1, d));
-      dt.setUTCDate(dt.getUTCDate() + 1);
-      return dt;
-    }
-    case 'semanal': {
-      const dt = new Date(Date.UTC(y, m - 1, d));
-      dt.setUTCDate(dt.getUTCDate() + 7);
-      return dt;
-    }
-    case 'quincenal': {
-      const dt = new Date(Date.UTC(y, m - 1, d));
-      dt.setUTCDate(dt.getUTCDate() + 15);
-      return dt;
-    }
-    case 'mensual': {
-      let targetY = y;
-      let targetM = m + 1; // siguiente mes (1-12)
-      if (targetM > 12) {
-        targetM = 1;
-        targetY += 1;
-      }
-      // Días que tiene el mes destino
-      const diasEnMesDestino = new Date(Date.UTC(targetY, targetM, 0)).getUTCDate();
-      const targetDia = plantilla.dia_del_mes
-        ? Math.min(Number(plantilla.dia_del_mes), diasEnMesDestino)
-        : Math.min(d, diasEnMesDestino);
-      return new Date(Date.UTC(targetY, targetM - 1, targetDia));
-    }
-    case 'anual': {
-      const targetY = y + 1;
-      const diasEnMesDestino = new Date(Date.UTC(targetY, m, 0)).getUTCDate();
-      const targetDia = Math.min(d, diasEnMesDestino);
-      return new Date(Date.UTC(targetY, m - 1, targetDia));
-    }
-    default:
-      return null;
-  }
-}
-
 /**
  * POST /api/gastos/recurrentes
  */
