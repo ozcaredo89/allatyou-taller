@@ -1240,20 +1240,39 @@ const Checkout: React.FC = () => {
                   </span>
                 </div>
               </div>
-              <div className="flex gap-2 justify-end">
-                <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50">{t('diagnostico.btn_cancelar')}</button>
-                <button
-                  onClick={agregarItem}
-                  disabled={!nuevoDesc.trim() || leerPrecio(nuevoPrecio) < 0}
-                  className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
-                    !nuevoDesc.trim() || leerPrecio(nuevoPrecio) < 0
-                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                      : 'bg-indigo-600 text-white hover:bg-indigo-700'
-                  }`}
-                >
-                  {t('checkout.btn_add')}
-                </button>
-              </div>
+              {(() => {
+                const motivoDeshabilitado = !nuevoDesc.trim()
+                  ? t('checkout.hint_desc_requerida')
+                  : leerPrecio(nuevoPrecio) < 0
+                    ? t('checkout.hint_precio_invalido')
+                    : null;
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex gap-2 justify-end">
+                      <button onClick={() => setShowForm(false)} className="px-4 py-2 text-sm border border-slate-200 rounded-lg text-slate-600 hover:bg-slate-50">{t('diagnostico.btn_cancelar')}</button>
+                      <button
+                        onClick={agregarItem}
+                        disabled={Boolean(motivoDeshabilitado)}
+                        title={motivoDeshabilitado || undefined}
+                        aria-describedby={motivoDeshabilitado ? 'checkout-add-item-hint' : undefined}
+                        className={`px-4 py-2 text-sm font-bold rounded-lg transition ${
+                          motivoDeshabilitado
+                            ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                            : 'bg-indigo-600 text-white hover:bg-indigo-700'
+                        }`}
+                      >
+                        {t('checkout.btn_add')}
+                      </button>
+                    </div>
+                    {motivoDeshabilitado && (
+                      <p id="checkout-add-item-hint" role="status" className="text-xs text-amber-700 flex items-center justify-end gap-1">
+                        <AlertCircle size={13} className="shrink-0" />
+                        <span>{motivoDeshabilitado}</span>
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 
