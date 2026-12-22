@@ -1148,8 +1148,8 @@ const Checkout: React.FC = () => {
                   </button>
                 </div>
               )}
-              <div className="flex gap-2">
-                <div ref={autocompletarRef} className="relative flex-[2]">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div ref={autocompletarRef} className="relative w-full sm:flex-[2] min-w-0">
                   <input
                     type="text"
                     placeholder={t('checkout.desc_placeholder')}
@@ -1198,7 +1198,7 @@ const Checkout: React.FC = () => {
                     </div>
                   )}
                 </div>
-                <select value={nuevoCategoria || ''} onChange={e => setNuevoCategoria((e.target.value as any) || null)} className="flex-1 border border-slate-200 bg-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                <select value={nuevoCategoria || ''} onChange={e => setNuevoCategoria((e.target.value as any) || null)} className="w-full sm:w-auto sm:flex-1 min-w-0 border border-slate-200 bg-white rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
                   <option value="">{t('checkout.crm_categoria_label')}</option>
                   <option value="aceite">{t('checkout.crm_aceite')}</option>
                   <option value="frenos">{t('checkout.crm_frenos')}</option>
