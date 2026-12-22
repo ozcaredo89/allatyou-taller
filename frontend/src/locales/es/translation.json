@@ -594,6 +594,8 @@
     "cantidad": "Cantidad",
     "precio_unitario": "Precio Unitario ($)",
     "btn_add": "Agregar",
+    "hint_desc_requerida": "Escribe una descripción para habilitar Agregar.",
+    "hint_precio_invalido": "El precio unitario no puede ser negativo.",
     "col_desc": "Descripción",
     "col_tipo": "Tipo",
     "col_cant": "Cant.",

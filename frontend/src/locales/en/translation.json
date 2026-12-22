@@ -594,6 +594,8 @@
     "cantidad": "Qty",
     "precio_unitario": "Unit Price ($)",
     "btn_add": "Add",
+    "hint_desc_requerida": "Enter a description to enable Add.",
+    "hint_precio_invalido": "Unit price cannot be negative.",
     "col_desc": "Description",
     "col_tipo": "Type",
     "col_cant": "Qty",
