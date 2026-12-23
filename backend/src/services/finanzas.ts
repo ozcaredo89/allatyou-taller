@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { Client, Pool } from 'pg';
 import { supabase } from '../config/supabase';
 import { seguimientoDbSiConfigurada } from '../config/seguimientoDb';
 import { TallerTimezone, bogotaDayBounds, toBogotaDateStr } from '../utils/dateUtils';
@@ -15,9 +16,12 @@ export interface HuellaFinanzas {
 interface CacheEntry<T> {
   hash: string;
   value: T;
+  venceEn: number;
 }
 
 const MAX_CACHE_ENTRIES = 250;
+/** Tope de antigüedad por si algún cambio no altera la huella. */
+const CACHE_TTL_MS = 10 * 60 * 1000;
 const reportesFinanzasCache = new Map<string, CacheEntry<any>>();
 const promedioHistoricoCache = new Map<string, CacheEntry<number>>();
 
@@ -28,7 +32,7 @@ function setBoundedCache<T>(cache: Map<string, CacheEntry<T>>, key: string, hash
     const oldestKey = cache.keys().next().value;
     if (oldestKey !== undefined) cache.delete(oldestKey);
   }
-  cache.set(key, { hash, value });
+  cache.set(key, { hash, value, venceEn: Date.now() + CACHE_TTL_MS });
 }
 
 export function buildReportesCacheKey(empresaId: string, startStr: string, endStr: string, hoyStr: string): string {
@@ -37,7 +41,7 @@ export function buildReportesCacheKey(empresaId: string, startStr: string, endSt
 
 export function getFinanzasReportCache<T>(key: string, hash: string): T | null {
   const entry = reportesFinanzasCache.get(key);
-  if (!entry || entry.hash !== hash) return null;
+  if (!entry || entry.hash !== hash || Date.now() >= entry.venceEn) return null;
   // Refresh LRU order
   reportesFinanzasCache.delete(key);
   reportesFinanzasCache.set(key, entry);
@@ -50,7 +54,7 @@ export function setFinanzasReportCache<T>(key: string, hash: string, value: T): 
 
 export function getPromedioHistoricoCache(empresaId: string, hashIngresos: string): number | null {
   const entry = promedioHistoricoCache.get(empresaId);
-  if (!entry || entry.hash !== hashIngresos) return null;
+  if (!entry || entry.hash !== hashIngresos || Date.now() >= entry.venceEn) return null;
   return entry.value;
 }
 
@@ -96,11 +100,13 @@ export function calcularPromedioDiarioDesdeResumen(
 /**
  * Obtiene una huella ligera en una sola consulta SQL para detectar cambios en
  * ingresos entregados, bitácora de entregas, gastos, plantillas recurrentes o categorías.
+ * Gastos, plantillas y categorías se comparan por contenido: no todas sus escrituras
+ * actualizan `updated_at`. Si el resumen usa una columna nueva, agregarla aquí.
  */
 export async function obtenerHuellaFinanzas(
   empresaId: string,
+  db: Pick<Pool | Client, 'query'> | undefined = seguimientoDbSiConfigurada(),
 ): Promise<HuellaFinanzas | null> {
-  const db = seguimientoDbSiConfigurada();
   if (!db) return null;
 
   const { rows } = await db.query<{
@@ -118,25 +124,17 @@ export async function obtenerHuellaFinanzas(
        (SELECT COUNT(*)::text || ':' || COALESCE(MAX(created_at)::text, '')
           FROM taller_ingresos_bitacora
          WHERE empresa_id = $1 AND tipo_evento = 'entrega') AS bit_sig,
-       (SELECT COUNT(*)::text || ':' || COALESCE(MAX(GREATEST(created_at, updated_at))::text, '')
+       (SELECT md5(COALESCE(string_agg(jsonb_build_array(
+                 id, fecha, monto, descripcion, tipo, categoria_id, plantilla_id,
+                 ingreso_id, item_id, periodo_desde, periodo_hasta)::text, ',' ORDER BY id), ''))
           FROM taller_gastos
          WHERE empresa_id = $1) AS gas_sig,
-       (SELECT COUNT(*)::text || ':' || COALESCE(
-                 string_agg(
-                   id::text || ':' || activa::text || ':' || COALESCE(monto_estimado::text, '') || ':' ||
-                   COALESCE(frecuencia, '') || ':' || COALESCE(dia_del_mes::text, '') || ':' ||
-                   COALESCE(dia_semana::text, '') || ':' || COALESCE(fecha_inicio::text, '') || ':' ||
-                   COALESCE(fecha_fin::text, '') || ':' || COALESCE(calendario_pago::text, '') || ':' ||
-                   COALESCE(ultimo_registro::text, ''),
-                   ';' ORDER BY id
-                 ), ''
-               )
+       (SELECT md5(COALESCE(string_agg(jsonb_build_array(
+                 id, nombre, categoria_id, monto_estimado, activa, frecuencia, dia_del_mes, dia_semana,
+                 fecha_inicio, fecha_fin, calendario_pago, calendario_desde, ultimo_registro)::text, ',' ORDER BY id), ''))
           FROM taller_gastos_recurrentes
          WHERE empresa_id = $1) AS rec_sig,
-       (SELECT COUNT(*)::text || ':' || COALESCE(
-                 string_agg(id::text || ':' || COALESCE(nombre, '') || ':' || COALESCE(color, ''), ';' ORDER BY id),
-                 ''
-               )
+       (SELECT md5(COALESCE(string_agg(jsonb_build_array(id, nombre, color, icono)::text, ',' ORDER BY id), ''))
           FROM taller_categorias_gastos
          WHERE empresa_id = $1) AS cat_sig,
        (SELECT timezone FROM taller_empresas WHERE id = $1) AS tz`,
