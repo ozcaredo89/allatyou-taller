@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Area,
@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Compass, Play, ArrowUpRight } from 'lucide-react';
+import { Compass, Loader2, Play, ArrowUpRight } from 'lucide-react';
 import api from '../services/api';
 import { regionalFormat, useRegional } from '../utils/regional';
 import { bogotaToday } from '../utils/dateUtils';
@@ -49,6 +49,7 @@ type Informe = {
 const keys = ['ventas', 'cobros', 'ganancia', 'margen'] as const;
 type Key = (typeof keys)[number];
 type Cliente = {
+  seguimientoParcial?: boolean;
   nombre: string;
   ventas: number;
   cobros: number | null;
@@ -81,7 +82,10 @@ function useDatos<T>(url: string) {
   const [state, set] = useState<{ url: string; data?: T; error?: boolean }>({ url: '' });
   const [version, retry] = useState(0);
   useEffect(() => {
-    if (!url) return;
+    if (!url) {
+      set({ url });
+      return;
+    }
     const controller = new AbortController();
     set({ url });
     api
@@ -96,20 +100,112 @@ function useDatos<T>(url: string) {
   }, [url, version]);
   return { ...(state.url === url ? state : {}), retry: () => retry(version + 1) };
 }
-function Espera({ error, retry }: { error?: boolean; retry: () => void }) {
+const steps = ['Headline', 'Curve', 'Actions', 'Cash', 'Sim', 'Top'] as const;
+type Step = (typeof steps)[number];
+const VisibleStep = createContext<Step | undefined>(undefined);
+
+function Panel({ id, children }: { id: Step; children: ReactNode }) {
+  const current = useContext(VisibleStep);
+  if (current && current !== id) return null;
+  return (
+    <section className={box} data-rumbo={id}>
+      {children}
+    </section>
+  );
+}
+
+function Guia({ step, move }: { step: number; move: (i: number) => void }) {
+  const { tr } = useText();
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    title.current?.parentElement?.scrollIntoView({ block: 'start' });
+  }, [step]);
+  const last = step === steps.length - 1;
+  return (
+    <aside className="rounded-2xl bg-indigo-950 text-white p-5 space-y-4 scroll-mt-24">
+      <div className="flex items-center justify-between gap-3 text-xs font-semibold text-indigo-100">
+        <span>{tr('fiction')}</span>
+        <span className="shrink-0">
+          {step + 1} / {steps.length}
+        </span>
+      </div>
+      <div aria-hidden className="flex gap-1">
+        {steps.map((k, i) => (
+          <span
+            key={k}
+            className={'flex-1 h-1 rounded-full ' + (i <= step ? 'bg-teal-300' : 'bg-indigo-800')}
+          />
+        ))}
+      </div>
+      <h3 className="outline-none text-xl font-bold" tabIndex={-1} ref={title}>
+        {tr('guide' + steps[step])}
+      </h3>
+      <p className="leading-relaxed text-indigo-50">{tr('help' + steps[step])}</p>
+      <div className="flex flex-wrap gap-2">
+        {step > 0 && (
+          <button className="px-3 py-2 border border-indigo-400 rounded-lg" onClick={() => move(step - 1)}>
+            {tr('back')}
+          </button>
+        )}
+        <button
+          className="px-3 py-2 font-semibold bg-white rounded-lg text-indigo-950"
+          onClick={() => move(last ? -1 : step + 1)}
+        >
+          {tr(last ? 'end' : 'next')}
+        </button>
+      </div>
+      {!last && (
+        <button className="underline underline-offset-4 text-indigo-100 py-1" onClick={() => move(-1)}>
+          {tr('skip')}
+        </button>
+      )}
+    </aside>
+  );
+}
+
+function Cargando({ clients = false }: { clients?: boolean }) {
   const { tr } = useText();
   return (
-    <p role="status">
-      {error ? (
-        <>
-          {tr('error')}{' '}
-          <button className={btn} onClick={retry}>
-            {tr('retry')}
-          </button>
-        </>
-      ) : (
-        tr('loading')
-      )}
+    <div className={box} role="status" aria-live="polite">
+      <div className="flex gap-3 items-center font-semibold text-indigo-800">
+        <Loader2 aria-hidden size={22} className="shrink-0 motion-safe:animate-spin" />
+        {tr(clients ? 'loadingClients' : 'loadingReport')}
+      </div>
+      {!clients && <p>{tr('waitReport')}</p>}
+      <div aria-hidden className="motion-safe:animate-pulse space-y-3">
+        <div className="h-6 bg-slate-100 w-2/5 rounded-lg" />
+        <div className="h-3 bg-slate-100 w-3/4 rounded-lg" />
+        {clients ? (
+          <div className="h-3 bg-slate-100 w-1/2 rounded-lg" />
+        ) : (
+          <div className="flex items-end gap-2 h-28">
+            {[20, 38, 30, 45, 55, 42, 65, 75, 64, 82, 92].map((h) => (
+              <span key={h} style={{ height: h + '%' }} className="flex-1 rounded-t bg-indigo-50" />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+function Espera({
+  error,
+  retry,
+  clients = false,
+}: {
+  error?: boolean;
+  retry: () => void;
+  clients?: boolean;
+}) {
+  const { tr } = useText();
+  if (!error) return <Cargando clients={clients} />;
+  return (
+    <p className={box} role="alert">
+      {tr('error')}{' '}
+      <button className={btn} onClick={retry}>
+        {tr('retry')}
+      </button>
     </p>
   );
 }
@@ -195,7 +291,7 @@ function Clientes({ demo, hoy, u, slug }: { demo: boolean; hoy: string; u: numbe
     : query.data?.[key] || [];
   const format = (v: number | null, k: Key) => (v === null ? '—' : k === 'margen' ? pct(v) : money(v));
   return (
-    <section className={box}>
+    <Panel id="Top">
       <h2 className={head}>{tr('top')}</h2>
       <div className="flex flex-wrap gap-2">
         <select
@@ -239,11 +335,23 @@ function Clientes({ demo, hoy, u, slug }: { demo: boolean; hoy: string; u: numbe
           </>
         )}
       </div>
-      <p>{tr('rankHint')}</p>
+      <p>{tr('rankIntro')}</p>
+      {!demo && (
+        <p className="rounded-lg p-3 bg-slate-50">
+          {tr('paymentHint')}{' '}
+          <a className="text-indigo-700 underline" href={'/' + slug + '/caja'}>
+            {tr('open')}
+          </a>
+        </p>
+      )}
+      <details>
+        <summary className="cursor-pointer text-indigo-700 font-semibold">{tr('howRank')}</summary>
+        <p className="mt-2">{tr('rankDetails')}</p>
+      </details>
       {!valid ? (
         <p>{tr('invalid')}</p>
       ) : !demo && !query.data ? (
-        <Espera {...query} />
+        <Espera {...query} clients />
       ) : !rows.length ? (
         <p>{tr('empty')}</p>
       ) : (
@@ -253,17 +361,27 @@ function Clientes({ demo, hoy, u, slug }: { demo: boolean; hoy: string; u: numbe
               <span className="break-all">
                 {i + 1}. {r.nombre}
               </span>
-              <span className="text-indigo-700">{format(r[key], key)}</span>
+              <span className="text-indigo-700">
+                {tr(key)} · {format(r[key], key)}
+              </span>
             </div>
             <div className="flex flex-wrap gap-x-4 text-xs">
               {keys
                 .filter((k) => k !== key)
                 .map((k) => (
                   <span key={k}>
-                    {tr(k)} {format(r[k], k)}
+                    {k === 'cobros' && !r.cobros ? (
+                      tr(r.cobros === null ? 'untracked' : 'noPayments')
+                    ) : (
+                      <>
+                        {tr(k)} {format(r[k], k)}
+                      </>
+                    )}
                   </span>
                 ))}
             </div>
+            {r.seguimientoParcial && <p className="text-xs text-amber-800">{tr('partialTracking')}</p>}
+            {r.ganancia === null && <p className="text-xs">{tr('costHint')}</p>}
           </div>
         ))
       )}
@@ -277,7 +395,7 @@ function Clientes({ demo, hoy, u, slug }: { demo: boolean; hoy: string; u: numbe
           {tr('missingPay')} · {query.data.sinCobro}
         </a>
       )}
-    </section>
+    </Panel>
   );
 }
 function Simulador({ r }: { r: Informe }) {
@@ -310,7 +428,7 @@ function Simulador({ r }: { r: Informe }) {
     </label>
   );
   return (
-    <section className={box}>
+    <Panel id="Sim">
       <h2 className={head}>{tr('sim')}</h2>
       <p>{tr('basis')}</p>
       <p>
@@ -334,7 +452,7 @@ function Simulador({ r }: { r: Informe }) {
       >
         {tr('reset')}
       </button>
-    </section>
+    </Panel>
   );
 }
 function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string }) {
@@ -367,7 +485,7 @@ function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string
   const axis = (n: number) => n.toLocaleString(regional.locale, { notation: 'compact' });
   return (
     <>
-      <section className={box}>
+      <Panel id="Headline">
         <div className="flex flex-wrap justify-between gap-2">
           <h2 className={head}>{tr('headline')}</h2>
           <strong
@@ -404,8 +522,8 @@ function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string
             </p>
           ))}
         </details>
-      </section>
-      <section className={box}>
+      </Panel>
+      <Panel id="Curve">
         <h2 className={head}>{tr('curve')}</h2>
         <strong>{r.diaEquilibrio ? tr('break') + ' ' + date(r.diaEquilibrio) : tr('never')}</strong>
         {r.faltan !== null && (
@@ -473,8 +591,8 @@ function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string
         <p>
           {tr('fixedHint')} {b.estimados > 0 && tr('reserve') + ' ' + money(b.estimados)}
         </p>
-      </section>
-      <section className={box}>
+      </Panel>
+      <Panel id="Actions">
         <h2 className={head}>{tr('actions')}</h2>
         <p>{tr('separate')}</p>
         {!r.jugadas.length && <p>{tr('none')}</p>}
@@ -498,8 +616,8 @@ function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string
             </article>
           ))}
         </div>
-      </section>
-      <section className={box}>
+      </Panel>
+      <Panel id="Cash">
         <h2 className={head}>{tr('cash')}</h2>
         {caja ? (
           <>
@@ -545,7 +663,7 @@ function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string
         <p>
           {tr('due')} {money(r.pendientes.cobros)} · {tr('fees')} {money(r.pendientes.comisiones)}
         </p>
-      </section>
+      </Panel>
       <Simulador r={r} />
     </>
   );
@@ -553,6 +671,24 @@ function Pronostico({ r, demo, slug }: { r: Informe; demo: boolean; slug: string
 export default function ReporteRumbo({ slug }: { slug: string }) {
   const { tr, regional } = useText();
   const [demo, toggle] = useState(false);
+  const [step, setStep] = useState(-1);
+  const start = useRef<HTMLButtonElement>(null);
+  const move = (i: number) => {
+    setStep(i);
+    if (i < 0) {
+      start.current?.focus({ preventScroll: true });
+      start.current?.scrollIntoView({ block: 'nearest' });
+    }
+  };
+  useEffect(() => {
+    if (step < 0) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') move(-1);
+    };
+    window.addEventListener('keydown', escape);
+    return () => window.removeEventListener('keydown', escape);
+  }, [step]);
+
   const query = useDatos<Informe>(demo ? '' : '/ingresos/reportes/proyeccion');
   const u = regional.moneda === 'COP' ? 1000 : 1;
   const r = demo ? ejemplo(u, tr('rent')) : query.data;
@@ -563,12 +699,30 @@ export default function ReporteRumbo({ slug }: { slug: string }) {
           <Compass />
           {tr('title')}
         </h2>
-        <button className={btn} onClick={() => toggle(!demo)}>
-          <Play className="inline mr-1" size={14} />
-          {tr(demo ? 'exit' : 'demo')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            ref={start}
+            className="bg-indigo-600 text-white rounded-lg px-3 py-2 font-semibold hover:bg-indigo-700"
+            onClick={() => {
+              toggle(true);
+              move(0);
+            }}
+          >
+            <Play className="inline mr-1" size={14} />
+            {tr('guided')}
+          </button>
+          <button
+            className={btn}
+            onClick={() => {
+              move(-1);
+              toggle(!demo);
+            }}
+          >
+            {tr(demo ? 'exit' : 'demo')}
+          </button>
+        </div>
       </div>
-      {demo && <p className="bg-amber-50 text-amber-900 p-3 rounded-xl">{tr('sample')}</p>}
+      {demo && step < 0 && <p className="bg-amber-50 text-amber-900 p-3 rounded-xl">{tr('sample')}</p>}
       {r?.datosFaltantes
         .filter((k) => k !== 'cuentas' || r.estado === 'aprendiendo')
         .map((k) => (
@@ -576,20 +730,25 @@ export default function ReporteRumbo({ slug }: { slug: string }) {
             {tr(k)}
           </a>
         ))}
-      {!r ? (
-        <Espera {...query} />
-      ) : r.estado === 'aprendiendo' ? (
-        <p className={box}>{tr('learn')}</p>
-      ) : (
-        <Pronostico key={'modelo' + demo} r={r} demo={demo} slug={slug} />
-      )}
-      <Clientes
-        key={String(demo)}
-        demo={demo}
-        hoy={r?.hoy || bogotaToday(undefined, regional.timezone)}
-        u={u}
-        slug={slug}
-      />
+      <div className={step >= 0 ? 'grid lg:grid-cols-[18rem_minmax(0,1fr)] gap-4 items-start' : 'space-y-4'}>
+        {step >= 0 && <Guia step={step} move={move} />}
+        <VisibleStep.Provider value={steps[step]}>
+          {!r ? (
+            <Espera {...query} />
+          ) : r.estado === 'aprendiendo' ? (
+            <p className={box}>{tr('learn')}</p>
+          ) : (
+            <Pronostico key={'modelo' + demo} r={r} demo={demo} slug={slug} />
+          )}
+          <Clientes
+            key={String(demo)}
+            demo={demo}
+            hoy={r?.hoy || bogotaToday(undefined, regional.timezone)}
+            u={u}
+            slug={slug}
+          />
+        </VisibleStep.Provider>
+      </div>
       <p className="text-xs">{tr('note')}</p>
     </div>
   );
