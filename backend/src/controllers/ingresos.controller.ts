@@ -1,4 +1,16 @@
-import {cargarGastos,getIngresosEntregadosEnRango} from '../services/finanzas'
+import {
+  buildReportesCacheKey,
+  calcularPromedioDiarioDesdeResumen,
+  cargarGastos,
+  getFinanzasReportCache,
+  getIngresosEntregadosEnRango,
+  getPromedioHistoricoCache,
+  hashPartes,
+  obtenerHuellaFinanzas,
+  obtenerIngresosHistoricosPorDia,
+  setFinanzasReportCache,
+  setPromedioHistoricoCache,
+} from '../services/finanzas';
 import { crearIngresoTaller, transaccionIngreso } from '../services/crearIngresoTaller';
 import { getTallerTimezone } from './regional.controller';
 import { Request, Response } from 'express';
@@ -814,19 +826,25 @@ export const updateIngreso = async (req: Request, res: Response): Promise<void> 
 
 // ─── Helpers para consulta escalable de ingresos por fechas ──────────────────
 export const getReportesFinanzas = async (req: Request, res: Response): Promise<void> => {
+  const startedAt = Date.now();
   try {
-    const timezone = await getTallerTimezone(req.empresa_id!);
+    const empresaId = req.empresa_id!;
     const { start, end } = req.query;
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
-
-    let startStr: string;
-    let endStr: string;
 
     if (start !== undefined || end !== undefined) {
       if (typeof start !== 'string' || typeof end !== 'string' || !dateRe.test(start) || !dateRe.test(end)) {
         res.status(400).json({ error: 'Los parámetros start y end deben tener formato YYYY-MM-DD.' });
         return;
       }
+    }
+
+    const huella = await obtenerHuellaFinanzas(empresaId);
+    const timezone = huella ? huella.timezone : await getTallerTimezone(empresaId);
+
+    let startStr: string;
+    let endStr: string;
+    if (typeof start === 'string' && typeof end === 'string') {
       startStr = start;
       endStr = end;
     } else {
@@ -836,14 +854,137 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
     }
 
     const hoyStr = bogotaToday(undefined, timezone);
+    const ventasMostrador = await resumirVentasMostradorPorDia(empresaId, endStr > hoyStr ? endStr : hoyStr);
+    const mostradorSig = hashPartes(ventasMostrador.map((v) => `${v.fecha}:${v.ingreso}`));
 
-    // ── 1. Obtener órdenes entregadas en el período ──────────────
-    const { ingresos: ingresosPeriodo, bitacoraMap } = await getIngresosEntregadosEnRango(
-      req.empresa_id!,
-      startStr,
-      endStr,
-      'id, updated_at, items_factura', timezone
-    );
+    const hashIngresos = huella ? hashPartes([huella.hashIngresosBase, mostradorSig]) : null;
+    const hashTotal = huella ? hashPartes([huella.hashTotalBase, mostradorSig]) : null;
+    const cacheKey = buildReportesCacheKey(empresaId, startStr, endStr, hoyStr);
+
+    if (hashTotal) {
+      const cached = getFinanzasReportCache<Record<string, unknown>>(cacheKey, hashTotal);
+      if (cached) {
+        console.log(`[getReportesFinanzas] empresa=${empresaId} cache=hit range=${startStr}..${endStr} ms=${Date.now() - startedAt}`);
+        res.json(cached);
+        return;
+      }
+    }
+
+    const cachedPromedio = hashIngresos ? getPromedioHistoricoCache(empresaId, hashIngresos) : null;
+
+    const calcularPromedioFallbackSupabase = async (): Promise<number> => {
+      const bitacoraHistoricaMap: Record<string, string> = {};
+      let bitOffset = 0;
+      const PAGE_SIZE = 1000;
+      let hasMoreBit = true;
+
+      while (hasMoreBit) {
+        const { data: bitPage, error: bitHistError } = await supabase
+          .from('taller_ingresos_bitacora')
+          .select('ingreso_id, created_at')
+          .eq('empresa_id', empresaId)
+          .eq('tipo_evento', 'entrega')
+          .order('created_at', { ascending: true })
+          .range(bitOffset, bitOffset + PAGE_SIZE - 1);
+
+        if (bitHistError) {
+          console.error('[getReportesFinanzas] Error consultando bitacora historica para promedio:', bitHistError.message);
+          throw bitHistError;
+        }
+        if (!bitPage || bitPage.length === 0) break;
+
+        bitPage.forEach((b: any) => {
+          if (!bitacoraHistoricaMap[b.ingreso_id]) {
+            bitacoraHistoricaMap[b.ingreso_id] = toBogotaDateStr(b.created_at, timezone);
+          }
+        });
+
+        if (bitPage.length < PAGE_SIZE) {
+          hasMoreBit = false;
+        } else {
+          bitOffset += PAGE_SIZE;
+        }
+      }
+
+      const resumenPorDia: Record<string, number> = {};
+      let offset = 0;
+      let hasMore = true;
+
+      while (hasMore) {
+        const { data: pageRows, error: histError } = await supabase
+          .from('taller_ingresos')
+          .select('id, updated_at, items_factura')
+          .eq('empresa_id', empresaId)
+          .eq('estado', 'entregado')
+          .order('id', { ascending: true })
+          .range(offset, offset + PAGE_SIZE - 1);
+
+        if (histError) {
+          console.error('[getReportesFinanzas] Error consultando historico para promedio:', histError.message);
+          throw histError;
+        }
+        if (!pageRows || pageRows.length === 0) break;
+
+        pageRows.forEach((ing: any) => {
+          const total = (ing.items_factura || []).reduce(
+            (acc: number, item: any) => acc + (item.total || 0), 0
+          );
+          if (total <= 0) return;
+          const dia = bitacoraHistoricaMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
+          resumenPorDia[dia] = (resumenPorDia[dia] || 0) + total;
+        });
+
+        if (pageRows.length < PAGE_SIZE) {
+          hasMore = false;
+        } else {
+          offset += PAGE_SIZE;
+        }
+      }
+
+      const ordenesPorDia = Object.entries(resumenPorDia).map(([dia, total_dia]) => ({ dia, total_dia }));
+      return calcularPromedioDiarioDesdeResumen(ordenesPorDia, ventasMostrador);
+    };
+
+    const obtenerPromedioHistorico = async (): Promise<number> => {
+      if (cachedPromedio !== null) return cachedPromedio;
+      const ordenesPorDiaSql = await obtenerIngresosHistoricosPorDia(empresaId, timezone);
+      const promedio = ordenesPorDiaSql !== null
+        ? calcularPromedioDiarioDesdeResumen(ordenesPorDiaSql, ventasMostrador)
+        : await calcularPromedioFallbackSupabase();
+      if (hashIngresos) {
+        setPromedioHistoricoCache(empresaId, hashIngresos, promedio);
+      }
+      return promedio;
+    };
+
+    const hoyFueraDeRango = hoyStr < startStr || hoyStr > endStr;
+
+    // ── 1, 2 y 3. Ejecutar en paralelo rango actual, hoy (si aplica), promedio histórico y gastos ──
+    const [
+      { ingresos: ingresosPeriodo, bitacoraMap },
+      hoyRes,
+      promedioDiarioHistorico,
+      { gastosVentana: gastosData, plantillasActivas },
+    ] = await Promise.all([
+      getIngresosEntregadosEnRango(
+        empresaId,
+        startStr,
+        endStr,
+        'id, updated_at, items_factura',
+        timezone,
+      ),
+      hoyFueraDeRango
+        ? getIngresosEntregadosEnRango(
+            empresaId,
+            hoyStr,
+            hoyStr,
+            'id, updated_at, items_factura',
+            timezone,
+          )
+        : Promise.resolve(null),
+      obtenerPromedioHistorico(),
+      cargarGastos(empresaId, startStr, endStr, undefined, undefined, undefined, false),
+    ]);
 
     const chartDataMap: Record<string, number> = {};
     let totalPeriodo = 0;
@@ -865,22 +1006,14 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
       }
     });
 
-    // Si hoy no estaba incluido en el período consultado, consultar hoy de forma acotada
-    if (hoyStr < startStr || hoyStr > endStr) {
-      const { ingresos: ingresosHoy, bitacoraMap: bitacoraHoy } = await getIngresosEntregadosEnRango(
-        req.empresa_id!,
-        hoyStr,
-        hoyStr,
-        'id, updated_at, items_factura', timezone
-      );
-      facturadoHoy = ingresosHoy.reduce((acc: number, ing: any) => {
-        const dia = bitacoraHoy[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
+    if (hoyRes) {
+      facturadoHoy = hoyRes.ingresos.reduce((acc: number, ing: any) => {
+        const dia = hoyRes.bitacoraMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
         if (dia !== hoyStr) return acc;
         return acc + (ing.items_factura || []).reduce((s: number, i: any) => s + (i.total || 0), 0);
       }, 0);
     }
 
-    const ventasMostrador = await resumirVentasMostradorPorDia(req.empresa_id!, endStr > hoyStr ? endStr : hoyStr);
     const totalMostrador = ventasMostrador.reduce((total, venta) => {
       const ingreso = Number(venta.ingreso);
       if (venta.fecha === hoyStr) facturadoHoy += ingreso;
@@ -890,90 +1023,6 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
     }, 0);
     totalPeriodo += totalMostrador;
 
-    // ── 2. Calcular promedio diario histórico con bitácora y paginación ordenada ──
-    const bitacoraHistoricaMap: Record<string, string> = {};
-    let bitOffset = 0;
-    const PAGE_SIZE = 1000;
-    let hasMoreBit = true;
-
-    while (hasMoreBit) {
-      const { data: bitPage, error: bitHistError } = await supabase
-        .from('taller_ingresos_bitacora')
-        .select('ingreso_id, created_at')
-        .eq('empresa_id', req.empresa_id)
-        .eq('tipo_evento', 'entrega')
-        .order('created_at', { ascending: true })
-        .range(bitOffset, bitOffset + PAGE_SIZE - 1);
-
-      if (bitHistError) {
-        console.error('[getReportesFinanzas] Error consultando bitacora historica para promedio:', bitHistError.message);
-        throw bitHistError;
-      }
-
-      if (!bitPage || bitPage.length === 0) break;
-
-      bitPage.forEach((b: any) => {
-        if (!bitacoraHistoricaMap[b.ingreso_id]) {
-          bitacoraHistoricaMap[b.ingreso_id] = toBogotaDateStr(b.created_at, timezone);
-        }
-      });
-
-      if (bitPage.length < PAGE_SIZE) {
-        hasMoreBit = false;
-      } else {
-        bitOffset += PAGE_SIZE;
-      }
-    }
-
-    let totalHistorico = 0;
-    const diasUnicos = new Set<string>();
-    let offset = 0;
-    let hasMore = true;
-
-    while (hasMore) {
-      const { data: pageRows, error: histError } = await supabase
-        .from('taller_ingresos')
-        .select('id, updated_at, items_factura')
-        .eq('empresa_id', req.empresa_id)
-        .eq('estado', 'entregado')
-        .order('id', { ascending: true })
-        .range(offset, offset + PAGE_SIZE - 1);
-
-      if (histError) {
-        console.error('[getReportesFinanzas] Error consultando historico para promedio:', histError.message);
-        throw histError;
-      }
-
-      if (!pageRows || pageRows.length === 0) break;
-
-      pageRows.forEach((ing: any) => {
-        const total = (ing.items_factura || []).reduce(
-          (acc: number, item: any) => acc + (item.total || 0), 0
-        );
-        if (total <= 0) return;
-        totalHistorico += total;
-        const dia = bitacoraHistoricaMap[ing.id] ?? toBogotaDateStr(ing.updated_at, timezone);
-        diasUnicos.add(dia);
-      });
-
-      if (pageRows.length < PAGE_SIZE) {
-        hasMore = false;
-      } else {
-        offset += PAGE_SIZE;
-      }
-    }
-
-    for (const venta of ventasMostrador) {
-      if (Number(venta.ingreso) <= 0) continue;
-      totalHistorico += Number(venta.ingreso);
-      diasUnicos.add(venta.fecha);
-    }
-
-    const promedioDiarioHistorico =
-      diasUnicos.size > 0 ? totalHistorico / diasUnicos.size : 0;
-
-    // ── 3. Gastos ejecutados + prorrateo de gastos fijos/mensuales ──
-    const {gastosVentana:gastosData,plantillasActivas}=await cargarGastos(req.empresa_id!,startStr,endStr)
     const prorrateo = calcularGastosPeriodoConProrrateo(
       gastosData || [],
       startStr,
@@ -1002,7 +1051,7 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
     const utilidadBruta = totalPeriodo - totalGastos;
     const margenPct = totalPeriodo > 0 ? Math.round((utilidadBruta / totalPeriodo) * 100) : 0;
 
-    res.json({
+    const responsePayload = {
       rangoEfectivo: { start: startStr, end: endStr },
       chartData,
       kpis: {
@@ -1019,7 +1068,14 @@ export const getReportesFinanzas = async (req: Request, res: Response): Promise<
         margenPct,
       },
       gastosPorCategoria,
-    });
+    };
+
+    if (hashTotal) {
+      setFinanzasReportCache(cacheKey, hashTotal, responsePayload);
+    }
+
+    console.log(`[getReportesFinanzas] empresa=${empresaId} cache=miss range=${startStr}..${endStr} ms=${Date.now() - startedAt}`);
+    res.json(responsePayload);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
