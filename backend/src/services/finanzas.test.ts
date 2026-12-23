@@ -60,4 +60,21 @@ const promedio = calcularPromedioDiarioDesdeResumen(
 assert.equal(promedio, 400000);
 assert.equal(calcularPromedioDiarioDesdeResumen([], []), 0);
 
+// 4. La caché vence a los 10 minutos aunque la huella no cambie; leerla no la renueva
+const ahoraReal = Date.now;
+const inicio = ahoraReal();
+try {
+  Date.now = () => inicio;
+  setFinanzasReportCache(keyMes, hash1, payload1);
+  setPromedioHistoricoCache('empresa-1', hash1, 420000);
+  Date.now = () => inicio + 9 * 60_000;
+  assert.deepEqual(getFinanzasReportCache(keyMes, hash1), payload1);
+  assert.equal(getPromedioHistoricoCache('empresa-1', hash1), 420000);
+  Date.now = () => inicio + 10 * 60_000;
+  assert.equal(getFinanzasReportCache(keyMes, hash1), null);
+  assert.equal(getPromedioHistoricoCache('empresa-1', hash1), null);
+} finally {
+  Date.now = ahoraReal;
+}
+
 console.log('finanzas.test.ts OK');

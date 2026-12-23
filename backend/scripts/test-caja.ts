@@ -197,6 +197,23 @@ async function main() {
       assert.deepEqual(await (await llamar('admin','recorridos/tu-caja')).json(),{visto:true});
       assert.deepEqual(await (await llamar('tecnico','recorridos/tu-caja')).json(),{visto:false});
     } finally { await new Promise<void>((resolve,reject) => server.close(err => err ? reject(err) : resolve())); }
+
+    // La huella de Reportes cambia aunque la escritura no toque updated_at.
+    const { obtenerHuellaFinanzas } = await import('../src/services/finanzas');
+    const huella = async () => (await obtenerHuellaFinanzas(e, db))!.hashTotalBase;
+    const cambiaHuella = async (caso: string, sql: string, values: unknown[]) => {
+      const antes = await huella();
+      assert.equal(await huella(), antes, 'La huella debe ser estable sin cambios');
+      const { rowCount } = await db.query(sql, values);
+      assert.ok(rowCount, caso + ': no modificó ninguna fila');
+      assert.notEqual(await huella(), antes, caso + ' debe renovar la caché de Reportes');
+    };
+    const fijo = (await uno("INSERT INTO taller_gastos(empresa_id,fecha,descripcion,monto,cuenta_id) VALUES($1,$2,'Servicios',90,$3) RETURNING id",[e,hoy,banco])).id;
+    const categoria = (await uno("INSERT INTO taller_categorias_gastos(empresa_id,nombre) VALUES($1,'Local huella') RETURNING id",[e])).id;
+    await cambiaHuella('Vincular gastos en bloque','SELECT actualizar_vinculos_gastos($1,$2::jsonb)',
+      [e,JSON.stringify([{gasto_id:fijo,ingreso_id:orden,item_id:null}])]);
+    await cambiaHuella('Renombrar un gasto recurrente',"UPDATE taller_gastos_recurrentes SET nombre='Arriendo local' WHERE id=$1",[plantilla]);
+    await cambiaHuella('Cambiar la categoría de un gasto recurrente','UPDATE taller_gastos_recurrentes SET categoria_id=$2 WHERE id=$1',[plantilla,categoria]);
     console.log('Caja y permisos verificados en el esquema de main.');
   } finally {
     await db.query('ROLLBACK');
