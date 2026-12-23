@@ -86,6 +86,7 @@ export async function getClientesRumbo(req: Request, res: Response) {
         nombre: string;
         ventas: number;
         registrado: boolean;
+        sinSeguimiento: boolean;
         cobros: number;
         ganancia: number;
         incompleto: boolean;
@@ -97,16 +98,19 @@ export async function getClientesRumbo(req: Request, res: Response) {
       if (!cliente) continue;
       const v = total(o.items_factura),
         d = detalle(o, map.get(o.id));
-      if (!o.estado_pago) sinCobro++;
+      const registrado = !!o.estado_pago || Number(o.total_pagado) > 0;
+      if (!registrado) sinCobro++;
       const fila = clientes.get(cliente.id) ?? {
         nombre: cliente.nombre_completo,
         registrado: false,
+        sinSeguimiento: false,
         ventas: 0,
         cobros: 0,
         ganancia: 0,
         incompleto: false,
       };
-      fila.registrado ||= !!o.estado_pago || Number(o.total_pagado) > 0;
+      fila.registrado ||= registrado;
+      fila.sinSeguimiento ||= !registrado;
       fila.ventas += v;
       fila.cobros += Number(o.total_pagado || 0);
       fila.ganancia += v - d.costo;
@@ -123,6 +127,7 @@ export async function getClientesRumbo(req: Request, res: Response) {
         .slice(0, 5)
         .map((f) => ({
           ...f,
+          seguimientoParcial: f.registrado && f.sinSeguimiento,
           cobros: f.registrado ? f.cobros : null,
           ...(f.incompleto ? { ganancia: null, margen: null } : {}),
         }));

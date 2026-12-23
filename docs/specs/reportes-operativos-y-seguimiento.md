@@ -26,7 +26,7 @@
 - En `ingresos.routes.ts` las rutas fijas (`/reportes/*`, `/config/*`) van antes de `/:id`; una ruta nueva puesta después queda capturada por `/:id`.
 
 ## Rumbo · solo administración
-- Reportes → rumbo · frontend/src/components/ReporteRumbo.tsx incluye demo local, simulador y top 5 por primera entrega.
+- Reportes → rumbo · frontend/src/components/ReporteRumbo.tsx incluye demo local con guía opcional de seis pasos, simulador y top 5 por primera entrega.
 - GET /api/ingresos/reportes/proyeccion y /proyeccion/clientes?start=YYYY-MM-DD&end=YYYY-MM-DD · backend/src/controllers/rumbo.controller.ts.
 - backend/src/services/finanzas.ts comparte primera entrega y cobertura con Finanzas y Gastos.
 - backend/src/utils/proyeccion.ts · 13 semanas completas, error absoluto porcentual de 3 cierres, confianza baja sobre 25 % o historial incompleto. Caja descuenta vencidos hoy.
