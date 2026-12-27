@@ -53,11 +53,22 @@ export async function listarItems(req: Request, res: Response) {
   res.json(rows.map(row => row.producto));
 }
 
+function normalizarViscosidad(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null;
+  const limpio = valor.trim().toUpperCase();
+  if (!limpio) return null;
+  const multi = limpio.match(/^([0-9]{1,2})\s*W\s*-?\s*([0-9]{2})$/);
+  if (multi) return `${multi[1]}W-${multi[2]}`;
+  const mono = limpio.match(/^SAE\s*([0-9]{1,2})$/);
+  if (mono) return `SAE ${mono[1]}`;
+  return limpio;
+}
+
 export async function guardarItem(req: Request, res: Response) {
   const body = req.body ?? {};
   const esGranel = body.es_granel === true;
   const tipo = body.tipo_producto ?? (esGranel ? 'aceite' : 'repuesto');
-  const viscosidad = typeof body.viscosidad === 'string' ? body.viscosidad.trim().toUpperCase() || null : null;
+  const viscosidad = normalizarViscosidad(body.viscosidad);
   const base = body.base_aceite || null;
   const texto = (valor: unknown) => typeof valor === 'string' ? valor.trim() || null : null;
   if (!['repuesto','aceite'].includes(tipo) || (esGranel && tipo !== 'aceite') ||

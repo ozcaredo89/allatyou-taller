@@ -6,6 +6,7 @@
     "Inicio",
     "Servicios",
     "El taller",
+    "Galería",
     "Blog",
     "Ubicación"
   ],
@@ -54,6 +55,15 @@
   "ai": "¿Tiene una duda o quiere una cotización?",
   "help": "Pregúntele a nuestro asesor virtual. Responde a cualquier hora y le da un estimado.",
   "blog": "Consejos de don Hedver",
+  "gallery": "Galería de fotos",
+  "gallerySub": "Fotos reales de nuestro taller y trabajos",
+  "galleryEmpty": "Pronto compartiremos fotos de nuestro taller.",
+  "galleryError": "No pudimos cargar la galería.",
+  "galleryLoading": "Cargando galería…",
+  "galleryAdd": "Subir fotos a la galería",
+  "galleryCaption": "Descripción corta (opcional)",
+  "galleryHint": "Puede seleccionar varias fotos a la vez.",
+  "galleryConfirm": "¿Eliminar esta foto?",
   "categories": [
     "Consejos",
     "Trabajos del taller",

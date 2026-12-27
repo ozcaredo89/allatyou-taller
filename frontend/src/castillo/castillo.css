@@ -451,3 +451,85 @@ html:has(.navidad[open]) {
   background: var(--ink);
   color: white;
 }
+.ec .gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 24px;
+}
+.ec .gallery-card {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f5f5f3;
+  text-align: left;
+}
+.ec .gallery-card img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+.ec .gallery-card:hover img {
+  transform: scale(1.03);
+}
+.ec .gallery-card span {
+  display: block;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.ec .gallery-modal {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: 24px;
+  background: #000000cc;
+  display: grid;
+  place-items: center;
+  z-index: 40;
+}
+.ec .gallery-modal > div {
+  position: relative;
+  max-width: min(92vw, 900px);
+}
+.ec .gallery-modal img {
+  max-height: 82vh;
+  max-width: 100%;
+  border-radius: 12px;
+  display: block;
+}
+.ec .gallery-modal p {
+  color: white;
+  text-align: center;
+  margin-top: 10px;
+}
+.ec .gallery-modal button {
+  position: absolute;
+  top: -16px;
+  right: -16px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: var(--ink);
+  color: white;
+  font-size: 22px;
+  line-height: 1;
+}
+@media (max-width: 700px) {
+  .ec .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+}

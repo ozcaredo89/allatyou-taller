@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import api from "../services/api";
-import { article, type Post } from "./cliente";
+import { article, apiUrl, shop as s, type Post, type GalleryPhoto } from "./cliente";
 import es from "../locales/es/castillo.json";
 import en from "../locales/en/castillo.json";
 
@@ -41,6 +41,9 @@ export default function Editor() {
   const [post, edit] = useState<Post>();
   const [busy, lock] = useState(false);
   const [error, fail] = useState(false);
+  const [gallery, setGallery] = useState<GalleryPhoto[]>([]);
+  const [caption, setCaption] = useState("");
+  const [deletingPhoto, setDeletingPhoto] = useState("");
   async function run(task: () => Promise<void>) {
     lock(true);
     fail(false);
@@ -53,11 +56,15 @@ export default function Editor() {
     }
   }
   async function refresh() {
-    const { data } = await api.get<Post[]>("/blog");
+    const [{ data }, galRes] = await Promise.all([
+      api.get<Post[]>("/blog"),
+      api.get<GalleryPhoto[]>("/blog/gallery"),
+    ]);
     list([
       ...data.filter((p) => !p.deleted),
       ...drafts.filter((d) => !data.some((p) => p.slug === d.slug)),
     ]);
+    setGallery(galRes.data);
   }
   useEffect(() => {
     void run(refresh);
@@ -221,6 +228,81 @@ export default function Editor() {
                 )}
               </div>
             ))}
+            <hr className="my-6 border-slate-200" />
+            <h2 className="text-xl font-bold">{t.gallery}</h2>
+            <p className="text-sm text-slate-600">{t.galleryHint}</p>
+            <label className="block">
+              {t.galleryCaption}
+              <input
+                className={style}
+                maxLength={140}
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+              />
+            </label>
+            <label className="block">
+              {t.galleryAdd}
+              <input
+                className={style}
+                type="file"
+                multiple
+                accept="image/*"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  if (!files.length) return;
+                  void run(async () => {
+                    const encoded = await Promise.all(files.map(compress));
+                    for (const photo of encoded) {
+                      await api.post("/blog/gallery", {
+                        title: caption.trim(),
+                        photo,
+                      });
+                    }
+                    setCaption("");
+                    await refresh();
+                  });
+                }}
+              />
+            </label>
+            {gallery.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+                {gallery.map((g) => (
+                  <div
+                    key={g.id}
+                    className="border border-slate-200 rounded-lg p-2 space-y-2"
+                  >
+                    <img
+                      src={`${apiUrl}/blog/gallery-photo/${s.slug}/${g.id}`}
+                      alt={g.title || t.gallery}
+                      className="w-full h-32 object-cover rounded"
+                    />
+                    {g.title && (
+                      <p className="text-xs text-slate-700 truncate">
+                        {g.title}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="text-xs text-red-700 underline cursor-pointer"
+                      onClick={() => {
+                        if (deletingPhoto !== g.id) {
+                          setDeletingPhoto(g.id);
+                          return;
+                        }
+                        setDeletingPhoto("");
+                        void run(async () => {
+                          await api.delete("/blog/gallery/" + g.id);
+                          await refresh();
+                        });
+                      }}
+                    >
+                      {deletingPhoto === g.id ? t.confirm : t.remove}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )
       )}
