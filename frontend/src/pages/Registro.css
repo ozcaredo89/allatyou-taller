@@ -21,3 +21,9 @@
 @media (prefers-reduced-motion:reduce) {
   .signup * { animation: none !important; }
 }
+@media (min-width: 1024px) and (max-height: 810px) {
+  .signup-hero > div { padding-block: 1rem; }
+  .signup-hero h1 { font-size: min(3.5vw, 2.8rem); margin-top: .75rem; }
+  .signup-hero h1 + p { font-size: 1rem; margin-top: .5rem; }
+  .signup-hero #crear { padding-block: 1rem; }
+}
