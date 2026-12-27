@@ -73,7 +73,7 @@ const principal = 'rounded-lg bg-indigo-600 px-3 py-2 font-medium text-white hov
 const numero = (value: number) => new Intl.NumberFormat(displayLocale(), { maximumFractionDigits: 3 }).format(value);
 const moneda = (value: number) => new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', maximumFractionDigits: 2 }).format(value);
 const fecha = (date: Date) => new Intl.DateTimeFormat(displayLocale(), { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' }).format(date);
-const basesAceite: Record<string, string> = { mineral: 'Mineral', semisintetico: 'Semisintético', sintetico: 'Sintético' };
+const basesAceite: Record<string, string> = { mineral: 'Mineral', semisintetico: 'Semisintético', sintetico: 'Sintético', full_sintetico: appI18n.t("ui.Inventario.full_synthetic") };
 
 function formatoMedicion(litros: number, unidad: UnidadVolumen) {
   const valor = Math.round(litros / factorLitros[unidad] * 1000) / 1000 || 0;
@@ -224,6 +224,7 @@ export default function Inventario() {
   const [guardando, setGuardando] = useState(false);
   const [esGranel, setEsGranel] = useState(false);
   const [tipoProducto, setTipoProducto] = useState<'aceite' | 'repuesto'>('repuesto');
+  const [convirtiendoAceite, setConvirtiendoAceite] = useState(false);
   const [unidadMinimo, setUnidadMinimo] = useState<'cuarto' | 'galón'>('cuarto');
   const [minimo, setMinimo] = useState('0');
   const [presentacion, setPresentacion] = useState<'tambor' | 'galón' | 'cuarto' | 'litro'>('tambor');
@@ -267,6 +268,7 @@ export default function Inventario() {
     operacion.current = crypto.randomUUID();
     setErrorModal('');
     setEsGranel(formulario.tipo === 'producto' && !!formulario.producto?.es_granel);
+    setConvirtiendoAceite(false);
     setTipoProducto(formulario.tipo === 'producto' ? formulario.producto?.tipo_producto ?? (tab === 'Aceites' ? 'aceite' : 'repuesto') : 'repuesto');
     setUnidadMinimo('cuarto');
     setMinimo(formulario.tipo === 'producto' && formulario.producto
@@ -294,14 +296,15 @@ export default function Inventario() {
       if (modal.tipo === 'producto') {
         const data = {
           codigo: valor('codigo'), nombre: valor('nombre'), categoria: valor('categoria'),
-          unidad: presentacionBloqueada ? producto?.unidad : tipoProducto === 'aceite' ? esGranel ? 'litro' : 'und' : valor('unidad'),
+          unidad: bloqueadoEdicion ? producto?.unidad : tipoProducto === 'aceite' ? esGranel ? 'litro' : 'und' : valor('unidad'),
           tipo_producto: tipoProducto, es_granel: esGranel,
-          capacidad_envase: esGranel ? presentacionBloqueada ? producto?.capacidad_envase : importe('capacidad_envase') : null,
+          capacidad_envase: esGranel ? bloqueadoEdicion ? producto?.capacidad_envase : importe('capacidad_envase') : null,
           viscosidad: valor('viscosidad'), base_aceite: valor('base_aceite'), marca: valor('marca'), especificacion: valor('especificacion'),
-          contenido_litros: tipoProducto === 'aceite' && !esGranel ? presentacionBloqueada ? producto?.contenido_litros : importe('contenido_litros') : null,
+          contenido_litros: tipoProducto === 'aceite' && !esGranel ? bloqueadoEdicion ? producto?.contenido_litros : importe('contenido_litros') : null,
           precio_venta: importe('precio_venta'), stock_minimo: esGranel ? aLitros(importe('stock_minimo'), unidadMinimo) : importe('stock_minimo'), activo: form.has('activo'),
         };
-        if (modal.producto) await api.put(`/inventario/items/${modal.producto.id}`, data);
+        if (modal.producto && convirtiendoAceite) await api.post(`/inventario/items/${modal.producto.id}/convertir-aceite`, data);
+        else if (modal.producto) await api.put(`/inventario/items/${modal.producto.id}`, data);
         else await api.post('/inventario/items', data);
       } else if (modal.tipo === 'ANULACION') {
         await api.post(`/inventario/movimientos/${modal.movimiento.id}/anular`, { notas: valor('notas') });
@@ -361,6 +364,7 @@ export default function Inventario() {
   });
   const producto = modal && 'producto' in modal ? modal.producto : undefined;
   const presentacionBloqueada = modal?.tipo === 'producto' && !!producto && (!!producto.presentacion_bloqueada || producto.stock_actual !== 0);
+  const bloqueadoEdicion = presentacionBloqueada && !convirtiendoAceite;
   const compraGranel = modal?.tipo === 'ENTRADA' && modal.producto.es_granel;
   const ventaGranel = modal?.tipo === 'SALIDA_VENTA' && modal.producto.es_granel;
   const unidadVenta: UnidadVolumen = presentacion === 'tambor' ? 'cuarto' : presentacion;
@@ -483,7 +487,17 @@ export default function Inventario() {
         {modal && <form onSubmit={guardar} className="space-y-4">
           <h2 id="inventario-modal-titulo" className="text-lg font-semibold">{modal.tipo === 'producto' ? (producto ? appI18n.t("ui.Inventario.edit_product") : tipoProducto === 'aceite' ? appI18n.t("ui.Inventario.new_oil_product") : appI18n.t("ui.Inventario.new_product")) : modal.tipo === 'MEDICION' ? appI18n.t("ui.Inventario.measure_level") : appI18n.t(`ui.Inventario.${modal.tipo}`)}</h2>
           {modal.tipo === 'producto' ? <>
-            {presentacionBloqueada && <p className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">{appI18n.t("ui.Inventario.the_unit_and_packaging_are_locked_because_the")}</p>}
+            {presentacionBloqueada && !convirtiendoAceite && (
+              <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700 space-y-2">
+                <p>{appI18n.t("ui.Inventario.the_unit_and_packaging_are_locked_because_the")}</p>
+                {producto?.tipo_producto !== 'aceite' && (
+                  <button type="button" className={boton} onClick={() => { setConvirtiendoAceite(true); setTipoProducto('aceite'); setEsGranel(false); }}>
+                    {appI18n.t("ui.Inventario.convert_to_oil")}
+                  </button>
+                )}
+              </div>
+            )}
+            {convirtiendoAceite && <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">{appI18n.t("ui.Inventario.convert_to_oil_notice")}</p>}
             <Campo label={appI18n.t("ui.Inventario.product_type")}><select className={campo} disabled={presentacionBloqueada} value={tipoProducto} onChange={e => { setTipoProducto(e.target.value as typeof tipoProducto); if (e.target.value !== 'aceite') setEsGranel(false); }}><option value="repuesto">{appI18n.t("ui.Dashboard.part")}</option><option value="aceite">{appI18n.t("ui.Inventario.oil")}</option></select></Campo>
             <Campo label={appI18n.t("ui.Inventario.code")}><input required className={campo} name="codigo" defaultValue={producto?.codigo} /></Campo>
             <Campo label={appI18n.t("ui.Inventario.name")}><input required className={campo} name="nombre" defaultValue={producto?.nombre} /></Campo>
@@ -495,10 +509,10 @@ export default function Inventario() {
                 <Campo label={appI18n.t("ui.NuevoIngreso.make")}><input className={campo} name="marca" defaultValue={producto?.marca ?? ''} /></Campo>
                 <Campo label={appI18n.t("ui.Inventario.specification")}><input className={campo} name="especificacion" placeholder="API SP" defaultValue={producto?.especificacion ?? ''} /></Campo>
               </div>
-              <Campo label={appI18n.t("ui.Inventario.packaging")}><select className={campo} disabled={presentacionBloqueada} value={esGranel ? 'granel' : 'tarro'} onChange={e => { setEsGranel(e.target.value === 'granel'); setMinimo('0'); }}><option value="tarro">{appI18n.t("ui.Inventario.container")}</option><option value="granel">{appI18n.t("ui.Inventario.bulk_drum")}</option></select></Campo>
-              {esGranel ? <Campo key="caneca" label={appI18n.t("ui.Inventario.drum_capacity_l")}><input required disabled={presentacionBloqueada} className={campo} name="capacidad_envase" type="number" min="0.001" step="0.001" defaultValue={producto?.capacidad_envase ?? 208.198} /></Campo>
-                : <Campo key="tarro" label={appI18n.t("ui.Inventario.container_volume_l")}><input required disabled={presentacionBloqueada} className={campo} name="contenido_litros" type="number" min="0.001" step="0.001" defaultValue={producto?.contenido_litros ?? 0.946} /></Campo>}
-            </> : <Campo label={appI18n.t("ui.Inventario.unit")}><select className={campo} disabled={presentacionBloqueada} name="unidad" defaultValue={producto?.unidad ?? 'und'}>
+              <Campo label={appI18n.t("ui.Inventario.packaging")}><select className={campo} disabled={bloqueadoEdicion} value={esGranel ? 'granel' : 'tarro'} onChange={e => { setEsGranel(e.target.value === 'granel'); setMinimo('0'); }}><option value="tarro">{appI18n.t("ui.Inventario.container")}</option>{(!convirtiendoAceite || producto?.unidad === 'litro') && <option value="granel">{appI18n.t("ui.Inventario.bulk_drum")}</option>}</select></Campo>
+              {esGranel ? <Campo key="caneca" label={appI18n.t("ui.Inventario.drum_capacity_l")}><input required disabled={bloqueadoEdicion} className={campo} name="capacidad_envase" type="number" min="0.001" step="0.001" defaultValue={producto?.capacidad_envase ?? 208.198} /></Campo>
+                : <Campo key="tarro" label={appI18n.t("ui.Inventario.container_volume_l")}><input required disabled={bloqueadoEdicion} className={campo} name="contenido_litros" type="number" min="0.001" step="0.001" defaultValue={producto?.contenido_litros ?? (convirtiendoAceite && producto?.unidad === 'galón' ? 3.785 : convirtiendoAceite && producto?.unidad === 'litro' ? 1 : 0.946)} /></Campo>}
+            </> : <Campo label={appI18n.t("ui.Inventario.unit")}><select className={campo} disabled={bloqueadoEdicion} name="unidad" defaultValue={producto?.unidad ?? 'und'}>
               <option value="und">{appI18n.t("ui.Inventario.unit")}</option><option value="litro">{appI18n.t("ui.Inventario.liter")}</option><option value="galón">{appI18n.t("ui.Inventario.gallon")}</option>
             </select></Campo>}
             <Campo label={esGranel ? appI18n.t("ui.Inventario.sale_price_per_liter_cop") : appI18n.t("ui.Inventario.sale_price_cop")}><input required className={campo} name="precio_venta" type="number" min="0" step="0.01" defaultValue={producto?.precio_venta ?? 0} /></Campo>
