@@ -61,6 +61,11 @@ async function main() {
         throw new Error(`Falló ${archivo}: ${(error as Error).message}`);
       }
     }
+    // En producción la migración de bases de aceite corrió después de crear la regla de presentación
+    // (el orden alfabético de una base nueva es el inverso). Se reproduce ese orden.
+    for (const archivo of ['20261227_aceite_base_full_sintetico.sql', '20261227_restaurar_presentacion_aceite.sql']) {
+      await db.query(await readFile(path.join(dir, archivo), 'utf8').catch(() => ''));
+    }
 
     process.env.DATABASE_URL = url;
     process.env.SUPABASE_URL ||= 'http://localhost:1';
@@ -70,7 +75,7 @@ async function main() {
     // Ejecutar el código de producción en la misma sesión y transacción del fixture.
     pool.query = db.query.bind(db) as typeof pool.query;
     const { sugerirAceite, resumirAceites } = await import('../src/services/aceites.service');
-    const { guardarItem } = await import('../src/controllers/inventario.controller');
+    const { guardarItem, convertirRepuestoAAceite } = await import('../src/controllers/inventario.controller');
     const uno = async (sql: string, valores: unknown[] = []) => (await db.query(sql, valores)).rows[0];
     const { id: empresa } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
     const { id: otra } = await uno('INSERT INTO taller_empresas DEFAULT VALUES RETURNING id');
@@ -257,6 +262,32 @@ async function main() {
     assert.equal(await editar(tarro,{ ...aceiteTarro, contenido_litros:3.785 }),409);
     assert.equal(await stock(tarro),0);
     assert.equal(await editar(tarro,{ ...aceiteTarro, viscosidad:'5W-30', precio_venta:200 }),200);
+
+    // La base exige presentación coherente aunque una migración toque las reglas de base_aceite.
+    for (const [caso, sql] of [
+      ['repuesto con viscosidad', "INSERT INTO taller_inventario_items(empresa_id,codigo,nombre,unidad,viscosidad) VALUES($1,'R-V','R','und','5W-30')"],
+      ['tarro sin unidad und', "INSERT INTO taller_inventario_items(empresa_id,codigo,nombre,unidad,tipo_producto,contenido_litros) VALUES($1,'T-G','T','galón','aceite',3.785)"],
+      ['granel con contenido', "INSERT INTO taller_inventario_items(empresa_id,codigo,nombre,unidad,es_granel,capacidad_envase,tipo_producto,contenido_litros) VALUES($1,'G-C','G','litro',true,208,'aceite',1)"],
+    ]) {
+      await db.query('SAVEPOINT presentacion');
+      await assert.rejects(db.query(sql,[empresa]),{ code:'23514', constraint:'inventario_presentacion_aceite' },caso);
+      await db.query('ROLLBACK TO SAVEPOINT presentacion');
+    }
+    // Pasar a Aceites conserva stock y respeta la regla.
+    const { id: suelto } = await uno("INSERT INTO taller_inventario_items(empresa_id,codigo,nombre,unidad) VALUES($1,'CONV','Aceite suelto','galón') RETURNING id",[empresa]);
+    await mov(suelto,'ENTRADA',{cantidad:3,costo_unitario:10});
+    const convertir = async (body: object) => {
+      let status = 200; let data: any;
+      const res = { status(code: number) { status=code; return this; }, json(x: unknown) { data=x; } } as unknown as Response;
+      await convertirRepuestoAAceite({ empresa_id:empresa, params:{id:suelto}, body } as unknown as Request,res);
+      return { status, data };
+    };
+    assert.equal((await convertir({ es_granel:true, capacidad_envase:208 })).status,400);
+    const convertido = await convertir({ es_granel:false, contenido_litros:3.785, viscosidad:'20w50', base_aceite:'full_sintetico' });
+    assert.equal(convertido.status,200);
+    assert.deepEqual([convertido.data.tipo_producto,convertido.data.unidad,convertido.data.viscosidad],['aceite','und','20W-50']);
+    assert.equal(await stock(suelto),3);
+    assert.equal((await convertir({ es_granel:false, contenido_litros:3.785 })).status,409);
     assert.equal(await editar(item,{ ...granel, codigo:'Caneca', capacidad_envase:200 }),409);
     assert.equal(await stock(item),204.413);
 
