@@ -62,8 +62,9 @@
   "galleryLoading": "Cargando galería…",
   "galleryAdd": "Subir fotos a la galería",
   "galleryCaption": "Descripción corta (opcional)",
-  "galleryHint": "Puede seleccionar varias fotos a la vez.",
+  "galleryHint": "Elija una o varias fotos, escriba una descripción para cada una y súbalas.",
   "galleryConfirm": "¿Eliminar esta foto?",
+  "galleryUpload": "Subir fotos",
   "categories": [
     "Consejos",
     "Trabajos del taller",

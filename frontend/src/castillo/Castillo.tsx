@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Phone,
   MapPin,
@@ -58,6 +58,12 @@ export default function Castillo() {
   const [gallery, setGallery] = useState<GalleryPhoto[]>();
   const [galleryError, setGalleryError] = useState(false);
   const [lightbox, setLightbox] = useState<GalleryPhoto | null>(null);
+  const visor = useRef<HTMLDialogElement>(null);
+  // Se abre en el mismo clic: así reabrir la misma foto también funciona.
+  const ampliar = (item: GalleryPhoto) => {
+    setLightbox(item);
+    if (!visor.current?.open) visor.current?.showModal();
+  };
   useEffect(() => {
     const c = new AbortController();
     fetch(endpoint, { signal: c.signal })
@@ -357,7 +363,7 @@ export default function Castillo() {
                       type="button"
                       key={item.id}
                       className="gallery-card"
-                      onClick={() => setLightbox(item)}
+                      onClick={() => ampliar(item)}
                     >
                       <img src={src} alt={item.title || t.gallery} loading="lazy" />
                       {item.title && <span>{item.title}</span>}
@@ -369,18 +375,16 @@ export default function Castillo() {
           </section>
           {blog}
           {contact}
-          {lightbox && (
-            <dialog
-              open
-              className="gallery-modal"
-              onClick={() => setLightbox(null)}
-            >
-              <div onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  aria-label={t.close}
-                  onClick={() => setLightbox(null)}
-                >
+          {/* Modal nativo: Escape, foco y bloqueo del fondo como el saludo navideño. */}
+          <dialog
+            ref={visor}
+            className="gallery-modal"
+            aria-label={lightbox?.title || t.gallery}
+            onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
+          >
+            {lightbox && (
+              <>
+                <button type="button" aria-label={t.close} onClick={() => visor.current?.close()}>
                   ×
                 </button>
                 <img
@@ -388,9 +392,9 @@ export default function Castillo() {
                   alt={lightbox.title || t.gallery}
                 />
                 {lightbox.title && <p>{lightbox.title}</p>}
-              </div>
-            </dialog>
-          )}
+              </>
+            )}
+          </dialog>
         </>
       )}
       <footer>

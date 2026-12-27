@@ -42,7 +42,8 @@ export default function Editor() {
   const [busy, lock] = useState(false);
   const [error, fail] = useState(false);
   const [gallery, setGallery] = useState<GalleryPhoto[]>([]);
-  const [caption, setCaption] = useState("");
+  const [galleryError, failGallery] = useState(false);
+  const [pending, stage] = useState<{ photo: string; title: string }[]>([]);
   const [deletingPhoto, setDeletingPhoto] = useState("");
   async function run(task: () => Promise<void>) {
     lock(true);
@@ -56,15 +57,20 @@ export default function Editor() {
     }
   }
   async function refresh() {
-    const [{ data }, galRes] = await Promise.all([
-      api.get<Post[]>("/blog"),
-      api.get<GalleryPhoto[]>("/blog/gallery"),
-    ]);
+    // La galería carga aparte: si falla, el blog sigue disponible.
+    const [{ data }] = await Promise.all([api.get<Post[]>("/blog"), refreshGallery()]);
     list([
       ...data.filter((p) => !p.deleted),
       ...drafts.filter((d) => !data.some((p) => p.slug === d.slug)),
     ]);
-    setGallery(galRes.data);
+  }
+  async function refreshGallery() {
+    try {
+      setGallery((await api.get<GalleryPhoto[]>("/blog/gallery")).data);
+      failGallery(false);
+    } catch {
+      failGallery(true);
+    }
   }
   useEffect(() => {
     void run(refresh);
@@ -231,15 +237,12 @@ export default function Editor() {
             <hr className="my-6 border-slate-200" />
             <h2 className="text-xl font-bold">{t.gallery}</h2>
             <p className="text-sm text-slate-600">{t.galleryHint}</p>
-            <label className="block">
-              {t.galleryCaption}
-              <input
-                className={style}
-                maxLength={140}
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-              />
-            </label>
+            {galleryError && (
+              <p role="alert">
+                {t.galleryError}{" "}
+                <button onClick={() => run(refreshGallery)}>{t.retry}</button>
+              </p>
+            )}
             <label className="block">
               {t.galleryAdd}
               <input
@@ -253,18 +256,54 @@ export default function Editor() {
                   if (!files.length) return;
                   void run(async () => {
                     const encoded = await Promise.all(files.map(compress));
-                    for (const photo of encoded) {
-                      await api.post("/blog/gallery", {
-                        title: caption.trim(),
-                        photo,
-                      });
-                    }
-                    setCaption("");
-                    await refresh();
+                    stage((prev) => [...prev, ...encoded.map((photo) => ({ photo, title: "" }))]);
                   });
                 }}
               />
             </label>
+            {/* Cada foto lleva su propia descripción antes de subirla. */}
+            {pending.length > 0 && (
+              <div className="space-y-3">
+                {pending.map((p, i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <img src={p.photo} alt="" className="w-20 h-20 object-cover rounded" />
+                    <input
+                      className={style}
+                      maxLength={140}
+                      placeholder={t.galleryCaption}
+                      aria-label={t.galleryCaption}
+                      value={p.title}
+                      onChange={(e) => stage(pending.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+                    />
+                    <button
+                      type="button"
+                      aria-label={t.remove}
+                      onClick={() => stage(pending.filter((_, j) => j !== i))}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center gap-4">
+                  <button
+                    className={btn}
+                    onClick={() =>
+                      run(async () => {
+                        // Una por una: si una falla, las ya subidas no se repiten al reintentar.
+                        for (const p of pending) {
+                          await api.post("/blog/gallery", { title: p.title.trim(), photo: p.photo });
+                          stage((prev) => prev.filter((x) => x !== p));
+                        }
+                        await refreshGallery();
+                      })
+                    }
+                  >
+                    {t.galleryUpload}
+                  </button>
+                  <button onClick={() => stage([])}>{t.cancel}</button>
+                </div>
+              </div>
+            )}
             {gallery.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
                 {gallery.map((g) => (
@@ -293,11 +332,11 @@ export default function Editor() {
                         setDeletingPhoto("");
                         void run(async () => {
                           await api.delete("/blog/gallery/" + g.id);
-                          await refresh();
+                          await refreshGallery();
                         });
                       }}
                     >
-                      {deletingPhoto === g.id ? t.confirm : t.remove}
+                      {deletingPhoto === g.id ? t.galleryConfirm : t.remove}
                     </button>
                   </div>
                 ))}

@@ -41,6 +41,7 @@ Rutas en `backend/src/routes/<x>.routes.ts`, lógica en `backend/src/controllers
 | Widget público en landings externas | Endpoints públicos de IA | `src/embed/chatbot.tsx`, `vite.embed.config.ts` | `widget-embebible.md` |
 | Kiosco de autoservicio | `kiosco` | `pages/Kiosco` (`/kiosco/:slug`) | — |
 | Precios públicos y API externa | `precios` (`/api/public/precios`), `integraciones`, `middlewares/apiKey.middleware` | — | — |
+| Landing, blog y galería de El Castillo | `blog` (rutas en `routes/blog.routes.ts`) | `castillo/`, `middleware.js` | `landing-elcastillo.md` |
 | Estilo visual | — | `components/ModalConfirmacion`, `index.css` | `ui-design-system.md` |
 
 Otros: marca blanca en `frontend/middleware.js` (reescribe dominios propios a `/landing/<slug>/index.html`); textos en `frontend/src/locales/{es,en}/translation.json`; archivos a R2 en `services/s3Service.ts`; correo en `services/emailService.ts`.
