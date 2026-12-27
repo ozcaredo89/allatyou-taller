@@ -1,7 +1,7 @@
 ALTER TABLE public.taller_inventario_items
   ADD COLUMN tipo_producto text NOT NULL DEFAULT 'repuesto' CHECK (tipo_producto IN ('repuesto','aceite')),
   ADD COLUMN viscosidad text CHECK (viscosidad ~ '^([0-9]{1,2}W-[0-9]{2}|SAE [0-9]{1,2})$'),
-  ADD COLUMN base_aceite text CHECK (base_aceite IN ('mineral','semisintetico','sintetico')),
+  ADD COLUMN base_aceite text CHECK (base_aceite IN ('mineral','semisintetico','sintetico','full_sintetico')),
   ADD COLUMN marca text,
   ADD COLUMN especificacion text,
   ADD COLUMN contenido_litros numeric(12,3);
