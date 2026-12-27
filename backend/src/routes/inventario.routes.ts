@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { anularMovimiento, desactivarItem, guardarItem, listarDescuentosPendientes, listarItems, listarMovimientos, manejarErrorInventario, registrarMovimiento, resumirVentasMostradorHoy, resumenAceites, sugerenciaAceite } from '../controllers/inventario.controller';
+import { anularMovimiento, convertirRepuestoAAceite, desactivarItem, guardarItem, listarDescuentosPendientes, listarItems, listarMovimientos, manejarErrorInventario, registrarMovimiento, resumirVentasMostradorHoy, resumenAceites, sugerenciaAceite } from '../controllers/inventario.controller';
 import { requireAuth, requireRole } from '../middlewares/auth.middleware';
 
 const router = Router();
@@ -11,6 +11,7 @@ router.get('/pendientes', listarDescuentosPendientes);
 router.get('/items', listarItems);
 router.post('/items', guardarItem);
 router.put('/items/:id', guardarItem);
+router.post('/items/:id/convertir-aceite', convertirRepuestoAAceite);
 router.delete('/items/:id', desactivarItem);
 router.get('/movimientos', listarMovimientos);
 router.post('/movimientos', registrarMovimiento);

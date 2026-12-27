@@ -6,6 +6,7 @@ import { resumirAceites, sugerirAceite } from '../services/aceites.service';
 
 const PAGE_SIZE = 100;
 const TIPOS = ['ENTRADA', 'AJUSTE', 'SALIDA_VENTA', 'SALIDA_ORDEN', 'ANULACION'];
+const BASES_ACEITE = ['mineral', 'semisintetico', 'sintetico', 'full_sintetico'];
 
 export async function sugerenciaAceite(req: Request, res: Response) {
   const id = req.query.vehiculo_id;
@@ -73,7 +74,7 @@ export async function guardarItem(req: Request, res: Response) {
   const texto = (valor: unknown) => typeof valor === 'string' ? valor.trim() || null : null;
   if (!['repuesto','aceite'].includes(tipo) || (esGranel && tipo !== 'aceite') ||
       (tipo === 'aceite' && ((viscosidad && !/^([0-9]{1,2}W-[0-9]{2}|SAE [0-9]{1,2})$/.test(viscosidad)) ||
-        (base && !['mineral','semisintetico','sintetico'].includes(base)) || (!esGranel &&
+        (base && !BASES_ACEITE.includes(base)) || (!esGranel &&
           (body.unidad !== 'und' || !Number.isFinite(body.contenido_litros) || body.contenido_litros < 0.001))))) {
     res.status(400).json({ error: 'Revisa el tipo, la viscosidad, la base y la presentación del aceite.' });
     return;
@@ -133,6 +134,61 @@ export async function guardarItem(req: Request, res: Response) {
     return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
   }
   res.status(req.params.id ? 200 : 201).json(rows[0].producto);
+}
+
+export async function convertirRepuestoAAceite(req: Request, res: Response) {
+  const id = req.params.id;
+  if (typeof id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+    res.status(400).json({ error: 'Selecciona un producto válido.' });
+    return;
+  }
+  const body = req.body ?? {};
+  const esGranel = body.es_granel === true;
+  const viscosidad = normalizarViscosidad(body.viscosidad);
+  const base = body.base_aceite || null;
+  const texto = (valor: unknown) => (typeof valor === 'string' ? valor.trim() || null : null);
+  if ((viscosidad && !/^([0-9]{1,2}W-[0-9]{2}|SAE [0-9]{1,2})$/.test(viscosidad)) ||
+      (base && !BASES_ACEITE.includes(base)) ||
+      (!esGranel && (!Number.isFinite(body.contenido_litros) || body.contenido_litros < 0.001)) ||
+      (esGranel && (!Number.isFinite(body.capacidad_envase) || body.capacidad_envase <= 0))) {
+    res.status(400).json({ error: 'Revisa el tipo, la viscosidad, la base y la presentación del aceite.' });
+    return;
+  }
+  const { rows: [actual] } = await seguimientoDb().query<{ tipo_producto: string; unidad: string }>(
+    'SELECT tipo_producto, unidad FROM public.taller_inventario_items WHERE empresa_id=$1 AND id=$2',
+    [req.empresa_id, id]
+  );
+  if (!actual) return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
+  if (actual.tipo_producto !== 'repuesto') {
+    res.status(409).json({ error: 'Este producto ya está registrado como aceite.' });
+    return;
+  }
+  if (esGranel && actual.unidad !== 'litro') {
+    res.status(400).json({ error: 'Solo los repuestos medidos en litros pueden convertirse a aceite a granel.' });
+    return;
+  }
+  const unidadDestino = esGranel ? 'litro' : 'und';
+  const { rows: [actualizado] } = await seguimientoDb().query(
+    `UPDATE public.taller_inventario_items
+     SET tipo_producto='aceite', unidad=$3, es_granel=$4, capacidad_envase=$5,
+         viscosidad=$6, base_aceite=$7, marca=$8, especificacion=$9, contenido_litros=$10,
+         nombre=coalesce($11, nombre), categoria=coalesce($12, categoria),
+         precio_venta=coalesce($13, precio_venta), stock_minimo=coalesce($14, stock_minimo),
+         activo=coalesce($15, activo)
+     WHERE empresa_id=$1 AND id=$2 AND tipo_producto='repuesto'
+     RETURNING to_jsonb(taller_inventario_items) AS producto`,
+    [
+      req.empresa_id, id, unidadDestino, esGranel, esGranel ? body.capacidad_envase : null,
+      viscosidad, base, texto(body.marca), texto(body.especificacion),
+      esGranel ? null : body.contenido_litros,
+      texto(body.nombre), texto(body.categoria),
+      typeof body.precio_venta === 'number' && body.precio_venta >= 0 ? body.precio_venta : null,
+      typeof body.stock_minimo === 'number' && body.stock_minimo >= 0 ? body.stock_minimo : null,
+      typeof body.activo === 'boolean' ? body.activo : null,
+    ]
+  );
+  if (!actualizado) return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
+  res.json(actualizado.producto);
 }
 
 export async function desactivarItem(req: Request, res: Response) {
