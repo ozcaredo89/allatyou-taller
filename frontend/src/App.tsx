@@ -22,6 +22,7 @@ import NuevoIngreso from './pages/NuevoIngreso';
 import Diagnostico from './pages/Diagnostico';
 import Checkout from './pages/Checkout';
 import Login from './pages/Login';
+import RegistroEjemplo from './pages/RegistroEjemplo';
 import Registro from './pages/Registro';
 import Historial from './pages/Historial';
 import HistorialDetalle from './pages/HistorialDetalle';
@@ -494,6 +495,7 @@ function App() {
           <Route path="/registrar-gasto" element={<ExpenseEntry />} />
           <Route path="/login" element={<Login />} />
           <Route path="/seguimiento/visita" element={<SeguimientoCliente />} />
+          <Route path="/registro/ejemplo" element={<RegistroEjemplo />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/kiosco/:slug" element={<Kiosco />} />
           <Route path="/chat/:slug" element={<PublicChatLanding />} />
