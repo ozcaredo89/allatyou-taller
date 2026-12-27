@@ -4,6 +4,46 @@ import { requireAuth, requireRole } from "../middlewares/auth.middleware";
 
 const router = Router();
 const valid = /^[a-z0-9-]{1,100}$/;
+const uuidRegex = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const jpegRegex = /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/;
+
+router.get("/public-gallery/:tenant", async (req, res) => {
+  const { tenant } = req.params;
+  if (!valid.test(tenant)) {
+    res.sendStatus(400);
+    return;
+  }
+  const { rows } = await database().query(
+    `SELECT g.id, g.title, g.created_at
+     FROM taller_galeria g JOIN taller_empresas e ON e.id = g.empresa_id
+     WHERE e.slug = $1
+     ORDER BY g.created_at DESC LIMIT 60`,
+    [tenant],
+  );
+  res.json(rows);
+});
+
+router.get("/gallery-photo/:tenant/:id", async (req, res) => {
+  const { tenant, id } = req.params;
+  if (!valid.test(tenant) || !uuidRegex.test(id)) {
+    res.sendStatus(404);
+    return;
+  }
+  const { rows } = await database().query(
+    `SELECT g.photo FROM taller_galeria g JOIN taller_empresas e ON e.id = g.empresa_id
+     WHERE e.slug = $1 AND g.id = $2`,
+    [tenant, id],
+  );
+  if (!rows[0]?.photo) {
+    res.sendStatus(404);
+    return;
+  }
+  res
+    .set("X-Content-Type-Options", "nosniff")
+    .set("Cache-Control", "public, max-age=86400")
+    .type("jpeg")
+    .send(Buffer.from(rows[0].photo.split(",")[1], "base64"));
+});
 router.get("/public/:tenant{/:post}", async (req, res) => {
   const { tenant, post } = req.params;
   if (!valid.test(tenant) || (post && !valid.test(post))) {
@@ -42,6 +82,41 @@ router.get("/photo/:tenant/:post/:n", async (req, res) => {
 });
 
 router.use(requireAuth, requireRole("admin"));
+router.get("/gallery", async (req, res) => {
+  const { rows } = await database().query(
+    "SELECT id, title, created_at FROM taller_galeria WHERE empresa_id = $1 ORDER BY created_at DESC LIMIT 60",
+    [req.empresa_id],
+  );
+  res.json(rows);
+});
+router.post("/gallery", json({ limit: "4mb" }), async (req, res) => {
+  const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+  const photo = req.body?.photo;
+  if (title.length > 140 || typeof photo !== "string" || !jpegRegex.test(photo)) {
+    res.sendStatus(400);
+    return;
+  }
+  const { rows } = await database().query(
+    "INSERT INTO taller_galeria (empresa_id, title, photo) VALUES ($1, $2, $3) RETURNING id, title, created_at",
+    [req.empresa_id, title, photo],
+  );
+  res.status(201).json(rows[0]);
+});
+router.delete("/gallery/:id", async (req, res) => {
+  if (!uuidRegex.test(req.params.id)) {
+    res.sendStatus(400);
+    return;
+  }
+  const { rowCount } = await database().query(
+    "DELETE FROM taller_galeria WHERE empresa_id = $1 AND id = $2",
+    [req.empresa_id, req.params.id],
+  );
+  if (!rowCount) {
+    res.sendStatus(404);
+    return;
+  }
+  res.sendStatus(204);
+});
 router.get("/", async (req, res) => {
   const { rows } = await database().query(
     "SELECT slug,title,category,published_at,deleted FROM taller_blog WHERE empresa_id=$1 ORDER BY published_at DESC",
@@ -73,11 +148,7 @@ router.put("/:slug", json({ limit: "4mb" }), async (req, res) => {
     ![0, 1, 2].includes(category) ||
     !Array.isArray(photos) ||
     photos.length > 3 ||
-    photos.some(
-      (p) =>
-        typeof p !== "string" ||
-        !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(p),
-    )
+    photos.some((p) => typeof p !== "string" || !jpegRegex.test(p))
   ) {
     res.sendStatus(400);
     return;

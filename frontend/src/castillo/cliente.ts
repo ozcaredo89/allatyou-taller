@@ -33,5 +33,10 @@ export type Post = {
   deleted?: boolean;
   count?: number;
 };
+export type GalleryPhoto = {
+  id: string;
+  title: string;
+  created_at?: string;
+};
 export const article = (slug: string) =>
   location.origin + (customHost ? "" : path) + "/blog/" + slug;

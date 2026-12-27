@@ -6,6 +6,7 @@
     "Home",
     "Services",
     "Our shop",
+    "Gallery",
     "Blog",
     "Location"
   ],
@@ -54,6 +55,15 @@
   "ai": "Have a question or need a quote?",
   "help": "Ask our virtual assistant for an estimate at any time.",
   "blog": "Tips from don Hedver",
+  "gallery": "Photo gallery",
+  "gallerySub": "Real photos of our workshop and work",
+  "galleryEmpty": "Photos of our workshop are coming soon.",
+  "galleryError": "We couldn't load the gallery.",
+  "galleryLoading": "Loading gallery…",
+  "galleryAdd": "Upload photos to gallery",
+  "galleryCaption": "Short caption (optional)",
+  "galleryHint": "You can select multiple photos at once.",
+  "galleryConfirm": "Delete this photo?",
   "categories": [
     "Tips",
     "Workshop stories",

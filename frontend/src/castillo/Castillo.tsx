@@ -19,14 +19,22 @@ import {
 import PublicAIChatbot from "../components/PublicAIChatbot";
 import es from "../locales/es/castillo.json";
 import en from "../locales/en/castillo.json";
-import { shop as s, customHost, path, article, apiUrl, type Post } from "./cliente";
+import {
+  shop as s,
+  customHost,
+  path,
+  article,
+  apiUrl,
+  type Post,
+  type GalleryPhoto,
+} from "./cliente";
 import Navidad from "./Navidad";
 import "./castillo.css";
 
 const map = "https://www.google.com/maps/place/?q=place_id:" + s.place;
 const wa = "https://wa.me/" + s.phone;
 const icons = [Droplets, Disc3, Activity, Wind, ScanLine, Settings];
-const ids = ["inicio", "servicios", "taller", "blog", "ubicacion"];
+const ids = ["inicio", "servicios", "taller", "galeria", "blog", "ubicacion"];
 const slug = location.pathname.split("/blog/")[1];
 const root = customHost ? "/" : path;
 const endpoint =
@@ -47,6 +55,9 @@ export default function Castillo() {
   const [error, fail] = useState(false);
   const [copied, copy] = useState("");
   const [attempt, retry] = useState(0);
+  const [gallery, setGallery] = useState<GalleryPhoto[]>();
+  const [galleryError, setGalleryError] = useState(false);
+  const [lightbox, setLightbox] = useState<GalleryPhoto | null>(null);
   useEffect(() => {
     const c = new AbortController();
     fetch(endpoint, { signal: c.signal })
@@ -61,6 +72,20 @@ export default function Castillo() {
       .catch(() => {
         if (!c.signal.aborted) fail(true);
       });
+    if (!slug) {
+      fetch(apiUrl + "/blog/public-gallery/" + s.slug, { signal: c.signal })
+        .then((r) => {
+          if (!r.ok) throw Error();
+          return r.json();
+        })
+        .then((data) => {
+          if (!Array.isArray(data)) throw Error();
+          setGallery(data);
+        })
+        .catch(() => {
+          if (!c.signal.aborted) setGalleryError(true);
+        });
+    }
     return () => c.abort();
   }, [attempt]);
   useEffect(() => {
@@ -79,7 +104,7 @@ export default function Castillo() {
   const contact = (
     <section id="ubicacion" className="pair wrap">
       <div>
-        <small>{t.nav[4]}</small>
+        <small>{t.nav[5]}</small>
         <h2>{t.visit}</h2>
         <strong>
           {s.address}, {s.district}, {s.city}
@@ -97,7 +122,7 @@ export default function Castillo() {
       </div>
       <iframe
         loading="lazy"
-        title={t.nav[4]}
+        title={t.nav[5]}
         src={
           "https://maps.google.com/maps?q=" +
           s.lat +
@@ -111,7 +136,7 @@ export default function Castillo() {
   const blog = (
     <section id="blog" className="wrap">
       <small>
-        <a href={root + "#blog"}>{slug ? "← " + t.blog : t.nav[3]}</a>
+        <a href={root + "#blog"}>{slug ? "← " + t.blog : t.nav[4]}</a>
       </small>
       {!slug && <h2>{t.blog}</h2>}
       {error ? (
@@ -313,14 +338,65 @@ export default function Castillo() {
               </button>
             </section>
           </div>
+          <section className="wrap" id="galeria">
+            <small>{t.nav[3]}</small>
+            <h2>{t.gallery}</h2>
+            <p>{t.gallerySub}</p>
+            {galleryError ? (
+              <p>{t.galleryError}</p>
+            ) : !gallery ? (
+              <p>{t.galleryLoading}</p>
+            ) : !gallery.length ? (
+              <p>{t.galleryEmpty}</p>
+            ) : (
+              <div className="gallery-grid">
+                {gallery.map((item) => {
+                  const src = apiUrl + "/blog/gallery-photo/" + s.slug + "/" + item.id;
+                  return (
+                    <button
+                      type="button"
+                      key={item.id}
+                      className="gallery-card"
+                      onClick={() => setLightbox(item)}
+                    >
+                      <img src={src} alt={item.title || t.gallery} loading="lazy" />
+                      {item.title && <span>{item.title}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
           {blog}
           {contact}
+          {lightbox && (
+            <dialog
+              open
+              className="gallery-modal"
+              onClick={() => setLightbox(null)}
+            >
+              <div onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  aria-label={t.close}
+                  onClick={() => setLightbox(null)}
+                >
+                  ×
+                </button>
+                <img
+                  src={apiUrl + "/blog/gallery-photo/" + s.slug + "/" + lightbox.id}
+                  alt={lightbox.title || t.gallery}
+                />
+                {lightbox.title && <p>{lightbox.title}</p>}
+              </div>
+            </dialog>
+          )}
         </>
       )}
       <footer>
         <div className="wrap">
           <b>{s.name}</b> · <a href={wa}>WhatsApp {s.display}</a> · {s.address},{" "}
-          {s.city} · <a href={root + "#ubicacion"}>{t.nav[4]}</a>
+          {s.city} · <a href={root + "#ubicacion"}>{t.nav[5]}</a>
           <hr />
           {t.credit} <a href="https://www.allatyou.com">{t.site}</a> {t.or}{" "}
           <a href="https://wa.me/573113738912">311 373 8912</a>
