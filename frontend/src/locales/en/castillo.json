@@ -62,8 +62,9 @@
   "galleryLoading": "Loading gallery…",
   "galleryAdd": "Upload photos to gallery",
   "galleryCaption": "Short caption (optional)",
-  "galleryHint": "You can select multiple photos at once.",
+  "galleryHint": "Choose one or more photos, add a caption to each and upload them.",
   "galleryConfirm": "Delete this photo?",
+  "galleryUpload": "Upload photos",
   "categories": [
     "Tips",
     "Workshop stories",

@@ -40,7 +40,8 @@ router.get("/gallery-photo/:tenant/:id", async (req, res) => {
   }
   res
     .set("X-Content-Type-Options", "nosniff")
-    .set("Cache-Control", "public, max-age=86400")
+    // Corto: una foto borrada no debe seguir viéndose por horas.
+    .set("Cache-Control", "public, max-age=300")
     .type("jpeg")
     .send(Buffer.from(rows[0].photo.split(",")[1], "base64"));
 });
