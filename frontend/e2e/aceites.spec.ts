@@ -54,14 +54,14 @@ test('recorrido de Aceites en escritorio', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Aceites', exact: true }).click();
   const producto = page.getByRole('row', { name: /Aceite 20W-50 mineral/ });
   await expect(producto.getByText('132 cuartos', { exact: true })).toBeVisible();
-  await expect(producto.getByText(/Caneca en uso · 60 %/)).toBeVisible();
+  await expect(producto.getByText(/Caneca\/tambo en uso · 60 %/)).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Sintético', exact: true }).first()).toBeVisible();
   await captura(page, '01-inventario-aceites');
 
   const modal = page.getByRole('dialog');
   await producto.getByRole('button', { name: 'Editar', exact: true }).click();
   await expect(modal.getByLabel(/^Presentación/)).toBeDisabled();
-  await expect(modal.getByLabel('Capacidad de la caneca (L)')).toBeDisabled();
+  await expect(modal.getByLabel('Capacidad de la caneca/tambo (L)')).toBeDisabled();
   await expect(modal.getByText(/bloqueadas porque el producto tiene stock o movimientos/)).toBeVisible();
   await expect(modal.getByLabel('Viscosidad')).toBeEnabled();
   await modal.getByRole('button', { name: 'Cerrar' }).click();
@@ -76,7 +76,7 @@ test('recorrido de Aceites en escritorio', async ({ page }, info) => {
   await modal.getByLabel('Viscosidad').fill('10W-40');
   await modal.getByLabel('Base').selectOption('semisintetico');
   await modal.getByLabel(/^Presentación/).selectOption('granel');
-  await expect(modal.getByLabel('Capacidad de la caneca (L)')).toHaveValue('208.198');
+  await expect(modal.getByLabel('Capacidad de la caneca/tambo (L)')).toHaveValue('208.198');
   await captura(page, '02-nuevo-aceite');
   await modal.getByRole('button', { name: 'Cerrar' }).click();
 
@@ -143,7 +143,7 @@ test('catálogo de Aceites en móvil', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Aceites', exact: true }).click();
   const tarjeta = page.getByRole('article').filter({ hasText: 'Aceite 20W-50 mineral' });
   await expect(tarjeta.getByText('132 cuartos en stock')).toBeVisible();
-  await expect(tarjeta.getByRole('progressbar')).toHaveAttribute('aria-label', 'Nivel de la caneca en uso');
+  await expect(tarjeta.getByRole('progressbar')).toHaveAttribute('aria-label', 'Nivel de la caneca/tambo en uso');
   await expect(page.getByRole('article').filter({ hasText: /^Aceite 5W-30 sintético/ }).first()).toContainText('Sintético ·');
   await captura(page, '09-movil-inventario');
 });
