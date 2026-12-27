@@ -1,0 +1,29 @@
+.signup-hero {
+  background: radial-gradient(ellipse at 80% 48%, #185838, transparent 49%), linear-gradient(120deg,#0B1210,#0c251c);
+}
+.signup h2 { font-size: clamp(1.8rem, 4vw, 3rem); font-weight: 900; letter-spacing: -.04em; line-height: 1.1; }
+.signup-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+  padding: .85rem 1.6rem; border-radius: 999px; font-weight: 800; cursor: pointer;
+  color: #0B1210; background: #4FFA8A;
+}
+.signup-button:hover { background: #83ffac; }
+.signup-button:disabled { cursor: not-allowed; background: #85f9ab; }
+@media (min-width:1024px) {
+  .signup-frame { transform: perspective(1400px) rotateY(-6deg) rotateZ(1deg); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .signup-frame { animation: signup-in .55s ease-out; }
+  .signup-bubble { animation: signup-in .5s .2s backwards, signup-float 4s .7s ease-in-out infinite; }
+}
+@keyframes signup-in { from { opacity: 0; translate: 0 12px; } }
+@keyframes signup-float { 50% { translate: 0 -5px; } }
+@media (prefers-reduced-motion:reduce) {
+  .signup * { animation: none !important; }
+}
+@media (min-width: 1024px) and (max-height: 810px) {
+  .signup-hero > div { padding-block: 1rem; }
+  .signup-hero h1 { font-size: min(3.5vw, 2.8rem); margin-top: .75rem; }
+  .signup-hero h1 + p { font-size: 1rem; margin-top: .5rem; }
+  .signup-hero #crear { padding-block: 1rem; }
+}
