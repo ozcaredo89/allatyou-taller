@@ -211,6 +211,8 @@ export default function Inventario() {
   const [movimientos, setMovimientos] = useState<Movimiento[]>([]);
   const [tab, setTab] = useState<keyof typeof vistas>('Repuestos');
   const [busqueda, setBusqueda] = useState('');
+  const [mostrarInactivos, setMostrarInactivos] = useState(false);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
   const [filtros, setFiltros] = useState({ tipo: '', item_id: '', desde: '', hasta: '' });
   const [pagina, setPagina] = useState(1);
   const [paginas, setPaginas] = useState(0);
@@ -269,6 +271,7 @@ export default function Inventario() {
     setErrorModal('');
     setEsGranel(formulario.tipo === 'producto' && !!formulario.producto?.es_granel);
     setConvirtiendoAceite(false);
+    setConfirmarEliminar(false);
     setTipoProducto(formulario.tipo === 'producto' ? formulario.producto?.tipo_producto ?? (tab === 'Aceites' ? 'aceite' : 'repuesto') : 'repuesto');
     setUnidadMinimo('cuarto');
     setMinimo(formulario.tipo === 'producto' && formulario.producto
@@ -359,7 +362,7 @@ export default function Inventario() {
   const stockCritico = (item: ProductoInventario) => item.activo && item.stock_minimo > 0 && item.stock_actual <= item.stock_minimo;
   const visibles = items.filter(item => {
     const coincide = `${item.codigo} ${item.nombre} ${item.categoria ?? ''} ${item.viscosidad ?? ''} ${item.marca ?? ''}`.toLowerCase().includes(busqueda.trim().toLowerCase());
-    return coincide && (tab === 'Aceites' ? item.tipo_producto === 'aceite'
+    return (mostrarInactivos || item.activo) && coincide && (tab === 'Aceites' ? item.tipo_producto === 'aceite'
       : tab === 'Repuestos' ? item.tipo_producto !== 'aceite' : tab !== 'Stock crítico' || stockCritico(item));
   });
   const producto = modal && 'producto' in modal ? modal.producto : undefined;
@@ -434,8 +437,14 @@ export default function Inventario() {
         </>
       ) : (
         <>
-          <input className={`${campo} max-w-md`} placeholder={appI18n.t("ui.Inventario.search_by_code_name_or_category")} aria-label={appI18n.t("ui.Inventario.search_products")}
-            value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+          <div className="flex flex-wrap items-center gap-3">
+            <input className={`${campo} max-w-md`} placeholder={appI18n.t("ui.Inventario.search_by_code_name_or_category")} aria-label={appI18n.t("ui.Inventario.search_products")}
+              value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={mostrarInactivos} onChange={e => setMostrarInactivos(e.target.checked)} />
+              {appI18n.t("ui.Inventario.show_inactive")}
+            </label>
+          </div>
           {tab === 'Aceites' && <div className="grid gap-3 md:hidden">{visibles.map(item => (
             <article key={item.id} className="rounded-xl border bg-white p-4 space-y-2">
               <h2 className="font-semibold">{item.nombre}</h2>
@@ -578,7 +587,20 @@ export default function Inventario() {
             <Campo label={appI18n.t("ui.Inventario.notes")}><textarea className={campo} name="notas" required={modal.tipo === 'AJUSTE' || modal.tipo === 'ANULACION'} /></Campo>
           </>}
           {errorModal && <p role="alert" className="text-red-700">{errorModal}</p>}
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            {modal.tipo === 'producto' && producto && !presentacionBloqueada && (
+              <button type="button" className="mr-auto rounded-lg border border-red-300 px-3 py-2 text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={guardando} onClick={async () => {
+                if (!confirmarEliminar) { setConfirmarEliminar(true); return; }
+                setGuardando(true); setErrorModal('');
+                try {
+                  await api.delete(`/inventario/items/${producto.id}`, { params: { permanente: '1' } });
+                  setModal(null);
+                  setVersion(v => v + 1);
+                } catch (err) { setErrorModal(mensaje(err)); } finally { setGuardando(false); }
+              }}>
+                {confirmarEliminar ? appI18n.t("ui.Inventario.confirm_delete") : appI18n.t("ui.Inventario.delete_product")}
+              </button>
+            )}
             <button type="button" className={boton} disabled={guardando} onClick={() => setModal(null)}>{appI18n.t("ui.Inventario.close")}</button>
             <button type="submit" className={principal} disabled={guardando}>{guardando ? appI18n.t('ui.Inventario.saving') : appI18n.t('ui.Inventario.save')}</button>
           </div>
