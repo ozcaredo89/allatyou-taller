@@ -192,9 +192,35 @@ export async function convertirRepuestoAAceite(req: Request, res: Response) {
 }
 
 export async function desactivarItem(req: Request, res: Response) {
+  const id = req.params.id;
+  if (typeof id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+    res.status(400).json({ error: 'Selecciona un producto válido.' });
+    return;
+  }
+  if (req.query.permanente === '1') {
+    const { rowCount } = await seguimientoDb().query(
+      `DELETE FROM public.taller_inventario_items
+       WHERE empresa_id=$1 AND id=$2 AND stock_actual=0
+         AND NOT EXISTS (SELECT 1 FROM public.taller_inventario_movimientos m WHERE m.empresa_id=$1 AND m.item_id=$2)`,
+      [req.empresa_id, id]
+    );
+    if (!rowCount) {
+      const { rowCount: existe } = await seguimientoDb().query(
+        'SELECT 1 FROM public.taller_inventario_items WHERE empresa_id=$1 AND id=$2',
+        [req.empresa_id, id]
+      );
+      if (existe) {
+        res.status(409).json({ error: 'No se puede eliminar porque tiene stock o movimientos. Desactívalo para ocultarlo.' });
+        return;
+      }
+      return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
+    }
+    res.sendStatus(204);
+    return;
+  }
   const { rowCount } = await seguimientoDb().query(
     'UPDATE public.taller_inventario_items SET activo=false WHERE empresa_id=$1 AND id=$2',
-    [req.empresa_id, req.params.id]
+    [req.empresa_id, id]
   );
   if (!rowCount) return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
   res.sendStatus(204);
