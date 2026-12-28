@@ -501,17 +501,12 @@
     #marcas h2.section-heading span { color: var(--green); }
     #marcas .section-sub { color: var(--slate-400); }
 
-    .brand-tool-label {
-      font-size: 0.8rem; font-weight: 700; letter-spacing: 2px;
-      text-transform: uppercase; color: var(--slate-400);
-      margin-bottom: 20px;
-    }
     .brands-grid {
       display: flex; flex-wrap: wrap; gap: 12px;
       margin-bottom: 32px;
     }
     .brand-btn {
-      background: rgba(255,255,255,0.05);
+      min-height: 48px; background: rgba(255,255,255,0.05);
       border: 1px solid rgba(255,255,255,0.1);
       color: rgba(255,255,255,0.6);
       font-family: var(--font-display);
@@ -522,33 +517,46 @@
       transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.2s;
     }
     .brand-btn:hover,
-    .brand-btn.active {
+    .brand-btn:focus-visible {
       background: var(--red);
       border-color: var(--red);
       color: var(--white);
       transform: translateY(-2px);
     }
-    .brand-cta-row {
-      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    html:has(.quote[open]) { overflow: hidden; }
+    .quote {
+      margin: auto; padding: 0; border: 0; border-radius: 18px;
+      width: min(460px, 94vw); max-height: 94dvh; overscroll-behavior: contain;
+      color: var(--slate-900); font: inherit; text-align: left;
     }
-    #wa-brand-link {
-      display: inline-flex; align-items: center; gap: 10px;
-      background: #22c55e; color: var(--white);
-      font-family: var(--font-display);
-      font-weight: 700; font-size: 1rem;
-      padding: 16px 32px; border-radius: var(--r-sm);
-      transition: background 0.2s, transform 0.2s, box-shadow 0.2s, opacity 0.2s;
-      box-shadow: 0 8px 24px rgba(34,197,94,0.35);
-      pointer-events: none; opacity: 0.5;
+    .quote::backdrop { background: rgb(2 6 23 / 72%); }
+    .quote-body { padding: clamp(16px, 4vw, 26px); }
+    .quote header { display: flex; align-items: center; justify-content: space-between; }
+    .quote h3 { font: 800 1.45rem/1.15 var(--font-display); }
+    .quote button {
+      flex: 0 0 44px; height: 44px; font-size: 26px; border: none;
+      border-radius: 50%; cursor: pointer; color: inherit; background: #f1f5f9;
     }
-    #wa-brand-link.enabled {
-      pointer-events: auto; opacity: 1;
+    .quote fieldset { border: none; min-width: 0; }
+    .quote legend, .quote p { font-size: .85rem; color: #475569; }
+    .quote label {
+      display: flex; align-items: center; gap: 12px; margin-top: 10px;
+      padding: 12px; border: 1px solid var(--slate-200); border-radius: 10px;
+      cursor: pointer; line-height: 1.35; font-weight: 600;
     }
-    #wa-brand-link.enabled:hover { background: #16a34a; transform: translateY(-2px); }
-    .brand-selected-label {
-      font-size: 0.875rem; color: var(--slate-400); font-weight: 500;
+    .quote input { width: 18px; height: 18px; flex: none; accent-color: var(--red); }
+    .quote label:has(:checked) { border-color: var(--red); background: #fff6f5; }
+    .quote strong { display: block; margin-top: 4px; font-size: .9rem; color: #475569; }
+    .quote p { margin: 14px 0; line-height: 1.4; }
+    .quote a {
+      display: block; padding: 16px 10px; text-align: center; border-radius: 10px;
+      background: var(--green); color: #05251c; font-weight: 800; line-height: 1.25;
     }
-    #selected-brand-text { color: var(--green); font-weight: 700; }
+    .quote a:hover { background: #34d399; }
+    @media (max-width: 600px) {
+      .brands-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .brand-btn { padding: 10px 2px; font-size: .8rem; }
+    }
 
     /* Fallback phones */
     .fallback-phones {
@@ -1091,23 +1099,12 @@
       <div class="reveal">
         <div class="section-label">Compatibilidad</div>
         <h2 class="section-heading">Selecciona tu <span>marca</span></h2>
-        <p class="section-sub">Trabajamos con todas las marcas. Elige la tuya y agenda tu cita directamente por WhatsApp con el mensaje ya listo.</p>
+        <p class="section-sub">Consulta precios estimados de frenos para tu marca y cotiza por WhatsApp.</p>
       </div>
 
       <div class="reveal">
-        <p class="brand-tool-label">Toca tu marca para activar el link de WhatsApp:</p>
-        <div class="brands-grid" id="brandsGrid">
-          <!-- Dynamically rendered by JS below -->
-        </div>
-        <div class="brand-cta-row">
-          <a id="wa-brand-link" href="#" target="_blank">
-            <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-            Agendar por WhatsApp
-          </a>
-          <span class="brand-selected-label">
-            Marca seleccionada: <span id="selected-brand-text">ninguna</span>
-          </span>
-        </div>
+        <div id="brand-selector" data-phone="573103793785"></div>
+        <script type="module" src="/landing/eurofrenos/brands.js"></script>
         <div class="fallback-phones">
           <span style="font-size:0.8rem;color:var(--slate-400);text-transform:uppercase;letter-spacing:1px;font-weight:700;">O llámanos:</span>
           <a href="tel:+573103793785"><span>📞</span> 310 3793785</a>
@@ -1461,32 +1458,7 @@
 
     document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
 
-    // ─── Brand selector mini-tool ──────────────────────────────────────
-    const BRANDS = ['TOYOTA', 'CHEVROLET', 'FORD', 'KIA', 'MAZDA', 'HYUNDAI',
-                    'NISSAN', 'VW', 'SUBARU', 'MITSUBISHI', 'HONDA', 'JAC',
-                    'DODGE', 'JEEP', 'RENAULT', 'SUZUKI'];
-    const BASE_WA = '573103793785';
-    const brandsGrid = document.getElementById('brandsGrid');
-    const waLink = document.getElementById('wa-brand-link');
-    const selectedLabel = document.getElementById('selected-brand-text');
-
-    BRANDS.forEach(brand => {
-      const btn = document.createElement('button');
-      btn.className = 'brand-btn';
-      btn.textContent = brand;
-      btn.addEventListener('click', () => {
-        // Deselect others
-        brandsGrid.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        // Build safe WA URL
-        const msg = encodeURIComponent(`Hola, necesito revisión para mi ${brand}. ¿Cuándo tienen disponibilidad?`);
-        waLink.href = `https://wa.me/${BASE_WA}?text=${msg}`;
-        waLink.classList.add('enabled');
-        selectedLabel.textContent = brand;
-      });
-      brandsGrid.appendChild(btn);
-    });
-
+    // Inicialización de la landing
     // ─── Init scripts after they load (using window.onload as fallback) ─
     window.addEventListener('load', () => {
       // Lenis smooth scroll — ONLY if user has no reduce-motion preference
