@@ -61,11 +61,16 @@ async function main() {
         throw new Error(`Falló ${archivo}: ${(error as Error).message}`);
       }
     }
-    // En producción la migración de bases de aceite corrió después de crear la regla de presentación
-    // (el orden alfabético de una base nueva es el inverso). Se reproduce ese orden.
-    for (const archivo of ['20261227_aceite_base_full_sintetico.sql', '20261227_restaurar_presentacion_aceite.sql']) {
-      await db.query(await readFile(path.join(dir, archivo), 'utf8').catch(() => ''));
+    // En producción las migraciones fechadas corren después de crear la regla de presentación
+    // (en una base nueva el orden alfabético es el inverso). Se repiten en ese orden las que
+    // borran restricciones por definición o tocan la regla, y la regla debe sobrevivir.
+    for (const archivo of archivos.filter(f => /^\d/.test(f))) {
+      const sql = await readFile(path.join(dir, archivo), 'utf8');
+      if (/pg_get_constraintdef|inventario_presentacion_aceite/.test(sql)) await db.query(sql);
     }
+    const regla = await db.query(`SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'taller_inventario_items'::regclass AND conname = 'inventario_presentacion_aceite'`);
+    assert.equal(regla.rowCount, 1, 'Una migración borra inventario_presentacion_aceite: reemplazar solo la regla de base por su nombre');
 
     process.env.DATABASE_URL = url;
     process.env.SUPABASE_URL ||= 'http://localhost:1';
