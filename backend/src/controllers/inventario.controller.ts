@@ -6,7 +6,8 @@ import { resumirAceites, sugerirAceite } from '../services/aceites.service';
 
 const PAGE_SIZE = 100;
 const TIPOS = ['ENTRADA', 'AJUSTE', 'SALIDA_VENTA', 'SALIDA_ORDEN', 'ANULACION'];
-const BASES_ACEITE = ['mineral', 'semisintetico', 'sintetico', 'full_sintetico'];
+const BASES_ACEITE = ['mineral', 'semisintetico', 'sintetico', 'full_sintetico', 'atf'];
+const ESTADOS_HERRAMIENTA = ['operativa', 'mantenimiento', 'baja'];
 
 export async function sugerenciaAceite(req: Request, res: Response) {
   const id = req.query.vehiculo_id;
@@ -133,7 +134,16 @@ export async function guardarItem(req: Request, res: Response) {
     }
     return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
   }
-  res.status(req.params.id ? 200 : 201).json(rows[0].producto);
+  const productoGuardado = rows[0].producto;
+  const stockInicial = !req.params.id && typeof body.stock_inicial === 'number' && Number.isFinite(body.stock_inicial) && body.stock_inicial > 0
+    ? Math.round(body.stock_inicial * 1000) / 1000 : 0;
+  if (stockInicial > 0) {
+    await moverStock(req, productoGuardado.id, 'ENTRADA', {
+      cantidad: stockInicial, costo_unitario: 0, notas: 'Stock inicial', operacion_id: crypto.randomUUID(),
+    });
+    productoGuardado.stock_actual = stockInicial;
+  }
+  res.status(req.params.id ? 200 : 201).json(productoGuardado);
 }
 
 export async function convertirRepuestoAAceite(req: Request, res: Response) {
@@ -331,4 +341,62 @@ export async function resumirVentasMostradorHoy(req: Request, res: Response) {
     console.error('[resumirVentasMostradorHoy]', error);
     res.status(500).json({ error: 'No se pudieron consultar las ventas de mostrador.' });
   }
+}
+
+export async function listarHerramientas(req: Request, res: Response) {
+  const { rows } = await seguimientoDb().query(
+    `SELECT id, codigo, nombre, marca, cantidad, estado, ubicacion, valor_estimado, notas, created_at, updated_at
+     FROM public.taller_herramientas WHERE empresa_id=$1 ORDER BY nombre ASC, codigo ASC`,
+    [req.empresa_id]
+  );
+  res.json(rows);
+}
+
+export async function guardarHerramienta(req: Request, res: Response) {
+  const body = req.body ?? {};
+  const id = req.params.id;
+  if (id !== undefined && (typeof id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id))) {
+    res.status(400).json({ error: 'Selecciona una herramienta válida.' });
+    return;
+  }
+  const codigo = typeof body.codigo === 'string' ? body.codigo.trim() : '';
+  const nombre = typeof body.nombre === 'string' ? body.nombre.trim() : '';
+  const estado = typeof body.estado === 'string' ? body.estado : 'operativa';
+  const cantidad = Number(body.cantidad ?? 1);
+  const valor = Number(body.valor_estimado ?? 0);
+  const texto = (v: unknown) => (typeof v === 'string' ? v.trim() || null : null);
+  if (!codigo || !nombre || !ESTADOS_HERRAMIENTA.includes(estado) ||
+      !Number.isInteger(cantidad) || cantidad < 0 || !Number.isFinite(valor) || valor < 0) {
+    res.status(400).json({ error: 'Completa el código, nombre, cantidad y valor válido de la herramienta.' });
+    return;
+  }
+  const params = [req.empresa_id, codigo, nombre, texto(body.marca), cantidad, estado, texto(body.ubicacion), valor, texto(body.notas)];
+  const { rows } = id
+    ? await seguimientoDb().query(
+      `UPDATE public.taller_herramientas
+       SET codigo=$2, nombre=$3, marca=$4, cantidad=$5, estado=$6, ubicacion=$7, valor_estimado=$8, notas=$9, updated_at=now()
+       WHERE empresa_id=$1 AND id=$10 RETURNING *`,
+      [...params, id]
+    )
+    : await seguimientoDb().query(
+      `INSERT INTO public.taller_herramientas (empresa_id,codigo,nombre,marca,cantidad,estado,ubicacion,valor_estimado,notas)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+      params
+    );
+  if (!rows.length) return responderError(res, { code: 'P0002', message: 'Herramienta no encontrada.' });
+  res.status(id ? 200 : 201).json(rows[0]);
+}
+
+export async function eliminarHerramienta(req: Request, res: Response) {
+  const id = req.params.id;
+  if (typeof id !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+    res.status(400).json({ error: 'Selecciona una herramienta válida.' });
+    return;
+  }
+  const { rowCount } = await seguimientoDb().query(
+    'DELETE FROM public.taller_herramientas WHERE empresa_id=$1 AND id=$2',
+    [req.empresa_id, id]
+  );
+  if (!rowCount) return responderError(res, { code: 'P0002', message: 'Herramienta no encontrada.' });
+  res.sendStatus(204);
 }

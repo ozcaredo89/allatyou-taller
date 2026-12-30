@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { aLitros, factorLitros, litrosPorTarro, mostrarCuartos, type UnidadVolumen } from '../utils/volumenInventario';
 import { bogotaToday } from '../utils/dateUtils';
+import HerramientasInventario from '../components/HerramientasInventario';
 
 export interface ProductoInventario {
   id: string;
@@ -38,6 +39,7 @@ const tipos = ['ENTRADA', 'AJUSTE', 'SALIDA_VENTA', 'SALIDA_ORDEN', 'ANULACION']
 const vistas = {
   Repuestos: 'parts',
   Aceites: 'oil',
+  Herramientas: 'tools',
   Movimientos: 'movements',
   'Stock crítico': 'critical_stock',
   'Descuentos pendientes': 'pending_deductions',
@@ -73,7 +75,7 @@ const principal = 'rounded-lg bg-indigo-600 px-3 py-2 font-medium text-white hov
 const numero = (value: number) => new Intl.NumberFormat(displayLocale(), { maximumFractionDigits: 3 }).format(value);
 const moneda = (value: number) => new Intl.NumberFormat(displayLocale(), { style: 'currency', currency: 'COP', maximumFractionDigits: 2 }).format(value);
 const fecha = (date: Date) => new Intl.DateTimeFormat(displayLocale(), { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' }).format(date);
-const basesAceite: Record<string, string> = { mineral: 'Mineral', semisintetico: 'Semisintético', sintetico: 'Sintético', full_sintetico: appI18n.t("ui.Inventario.full_synthetic") };
+const basesAceite: Record<string, string> = { mineral: 'Mineral', semisintetico: 'Semisintético', sintetico: 'Sintético', full_sintetico: appI18n.t("ui.Inventario.full_synthetic"), atf: appI18n.t("ui.Inventario.atf_base") };
 
 function formatoMedicion(litros: number, unidad: UnidadVolumen) {
   const valor = Math.round(litros / factorLitros[unidad] * 1000) / 1000 || 0;
@@ -305,6 +307,7 @@ export default function Inventario() {
           viscosidad: valor('viscosidad'), base_aceite: valor('base_aceite'), marca: valor('marca'), especificacion: valor('especificacion'),
           contenido_litros: tipoProducto === 'aceite' && !esGranel ? bloqueadoEdicion ? producto?.contenido_litros : importe('contenido_litros') : null,
           precio_venta: importe('precio_venta'), stock_minimo: esGranel ? aLitros(importe('stock_minimo'), unidadMinimo) : importe('stock_minimo'), activo: form.has('activo'),
+          ...(!modal.producto && valor('stock_inicial') !== '' ? { stock_inicial: esGranel ? aLitros(importe('stock_inicial'), unidadMinimo) : importe('stock_inicial') } : {}),
         };
         if (modal.producto && convirtiendoAceite) await api.post(`/inventario/items/${modal.producto.id}/convertir-aceite`, data);
         else if (modal.producto) await api.put(`/inventario/items/${modal.producto.id}`, data);
@@ -387,7 +390,7 @@ export default function Inventario() {
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 text-slate-900">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{appI18n.t("ui.Inventario.inventory")}</h1>
-        <button className={principal} onClick={() => abrir({ tipo: 'producto' })}>{tab === 'Aceites' ? appI18n.t("ui.Inventario.new_oil_product") : appI18n.t("ui.Inventario.new_product")}</button>
+        {tab !== 'Herramientas' && <button className={principal} onClick={() => abrir({ tipo: 'producto' })}>{tab === 'Aceites' ? appI18n.t("ui.Inventario.new_oil_product") : appI18n.t("ui.Inventario.new_product")}</button>}
       </header>
       <nav aria-label={appI18n.t("ui.Inventario.inventory_views")} className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {(Object.keys(vistas) as (keyof typeof vistas)[]).map(vista => (
@@ -396,7 +399,7 @@ export default function Inventario() {
         ))}
       </nav>
       {error && <p role="alert" className="text-red-700">{error} <button className="underline" onClick={() => setVersion(v => v + 1)}>{appI18n.t("ui.Inventario.retry")}</button></p>}
-      {tab === 'Descuentos pendientes' ? <DescuentosPendientes /> : tab === 'Movimientos' ? (
+      {tab === 'Herramientas' ? <HerramientasInventario /> : tab === 'Descuentos pendientes' ? <DescuentosPendientes /> : tab === 'Movimientos' ? (
         <>
           <div className="grid gap-3 sm:grid-cols-4">
             <Campo label={appI18n.t("ui.Inventario.type")}><select className={campo} value={filtros.tipo} onChange={e => cambiarFiltro('tipo', e.target.value)}>
@@ -525,6 +528,7 @@ export default function Inventario() {
               <option value="und">{appI18n.t("ui.Inventario.unit")}</option><option value="litro">{appI18n.t("ui.Inventario.liter")}</option><option value="galón">{appI18n.t("ui.Inventario.gallon")}</option>
             </select></Campo>}
             <Campo label={esGranel ? appI18n.t("ui.Inventario.sale_price_per_liter_cop") : appI18n.t("ui.Inventario.sale_price_cop")}><input required className={campo} name="precio_venta" type="number" min="0" step="0.01" defaultValue={producto?.precio_venta ?? 0} /></Campo>
+            {!producto && <Campo label={appI18n.t("ui.Inventario.initial_stock_optional")}><input className={campo} name="stock_inicial" type="number" min="0" step="0.001" defaultValue={0} /></Campo>}
             <div className="flex gap-2"><Campo label={appI18n.t("ui.Inventario.minimum_stock")}><input required className={campo} name="stock_minimo" type="number" min="0" step="0.001" value={minimo} onChange={e => setMinimo(e.target.value)} /></Campo>
               {esGranel && <Campo label={appI18n.t("ui.Inventario.minimum_stock_unit")}><select className={campo} value={unidadMinimo} onChange={e => {
                 const unidad = e.target.value as typeof unidadMinimo;
