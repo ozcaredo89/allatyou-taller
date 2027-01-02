@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Banknote, Landmark, Smartphone, Wallet, X } from 'lucide-react';
+import { Banknote, CreditCard, Landmark, Smartphone, Wallet, X } from 'lucide-react';
 import { isAxiosError } from 'axios';
 import { regionalFormat, useRegional } from '../utils/regional';
 import api from '../services/api';
@@ -10,8 +10,9 @@ import api from '../services/api';
 export interface Cuenta {
   id: string;
   nombre: string;
-  tipo: 'efectivo' | 'banco' | 'billetera' | 'otro';
+  tipo: 'efectivo' | 'banco' | 'billetera' | 'datafono' | 'otro';
   titular: string | null;
+  detalle: string | null;
   saldo: number;
   saldo_inicial: number;
   fecha_saldo_inicial: string;
@@ -37,7 +38,7 @@ export interface Movimiento {
   anulado_motivo?: string;
 }
 
-export const iconosCuenta = { efectivo: Banknote, banco: Landmark, billetera: Smartphone, otro: Wallet };
+export const iconosCuenta = { efectivo: Banknote, banco: Landmark, billetera: Smartphone, datafono: CreditCard, otro: Wallet };
 export const inputCaja = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100';
 export const secundarioCaja = 'rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
 export const primarioCaja = 'rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50';
@@ -78,7 +79,7 @@ export function useCuentas(enabled = true) {
   };
 }
 
-export type OpcionCuenta = Pick<Cuenta, 'id' | 'nombre' | 'tipo' | 'es_predeterminada'>;
+export type OpcionCuenta = Pick<Cuenta, 'id' | 'nombre' | 'tipo' | 'detalle' | 'es_predeterminada'>;
 export interface OpcionesCaja { caja_desde: string | null; hoy: string; cuentas: OpcionCuenta[] }
 
 export function useOpcionesCaja(enabled = true) {
@@ -120,7 +121,7 @@ export function SelectorCuenta({ cuentas, value, onChange, label, opcional = fal
     <select className={inputCaja} name={name} value={value} onChange={e => onChange(e.target.value)} required={!opcional}>
       <option value="" disabled={!opcional}>{t(opcional ? 'ui.Caja.sin_cuenta' : 'ui.Caja.seleccionar_cuenta')}</option>
       {cuentas.filter(c => c.activa !== false || c.id === value).map(c =>
-        <option key={c.id} value={c.id}>{c.nombre}{c.activa !== false ? '' : ' · ' + t('ui.Caja.archivada')}</option>)}
+        <option key={c.id} value={c.id}>{c.nombre}{c.detalle ? ` (${c.detalle})` : ''}{c.activa !== false ? '' : ' · ' + t('ui.Caja.archivada')}</option>)}
     </select>
   </label>;
 }

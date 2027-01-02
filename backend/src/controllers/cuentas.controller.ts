@@ -25,7 +25,7 @@ export const opciones = cajaEndpoint(async (req, res) => {
   const { rows: [resultado] } = await consulta(
     `SELECT caja_desde::text, caja_hoy(id)::text AS hoy,
       coalesce((SELECT jsonb_agg(to_jsonb(c)-'orden' ORDER BY c.orden, c.nombre)
-        FROM (SELECT id,nombre,tipo,es_predeterminada,orden FROM taller_cuentas_dinero
+        FROM (SELECT id,nombre,tipo,detalle,es_predeterminada,orden FROM taller_cuentas_dinero
           WHERE empresa_id=$1 AND activa) c), '[]') AS cuentas
      FROM taller_empresas WHERE id=$1`, [req.empresa_id]);
   res.json(resultado ?? { caja_desde: null, cuentas: [] });
@@ -54,7 +54,7 @@ export const listarCuentas = (saldos = false) => cajaEndpoint(async (req, res) =
 });
 
 export const guardarCuenta = (archivar = false) => cajaEndpoint(async (req, res) => {
-  const campos = ['nombre','tipo','titular','saldo_inicial','fecha_saldo_inicial','color','icono','orden','es_predeterminada','activa','caja_desde'];
+  const campos = ['nombre','tipo','titular','detalle','saldo_inicial','fecha_saldo_inicial','color','icono','orden','es_predeterminada','activa','caja_desde'];
   const datos = archivar ? { activa: false } :
     Object.fromEntries(Object.entries(req.body ?? {}).filter(([campo]) => campos.includes(campo)));
   const { rows: [resultado] } = await consulta('SELECT to_jsonb(caja_guardar_cuenta($1,$2,$3)) AS cuenta',

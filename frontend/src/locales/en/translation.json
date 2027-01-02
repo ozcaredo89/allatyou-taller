@@ -1325,6 +1325,16 @@
       "editar_cuenta": "Edit account",
       "nombre": "Name",
       "titular": "Account holder (optional)",
+      "detalle": "Key, phone number, or POS terminal (optional)",
+      "detalle_placeholder": "e.g. 300 123 4567, @davi..., or Bold",
+      "agregar_rapido": "Quick add",
+      "presets": {
+        "efectivo": "Cash",
+        "nequi": "Nequi",
+        "daviplata": "Daviplata",
+        "davivienda": "Davivienda",
+        "bold": "Bold POS"
+      },
       "saldo_inicial": "Starting balance",
       "orden": "Position in the list",
       "predeterminada": "Default account",
@@ -1332,6 +1342,7 @@
         "efectivo": "Cash",
         "banco": "Bank",
         "billetera": "Digital wallet",
+        "datafono": "POS / Card",
         "otro": "Other"
       },
       "desde": "From",

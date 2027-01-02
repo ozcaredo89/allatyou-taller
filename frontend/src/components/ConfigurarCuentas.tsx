@@ -11,7 +11,25 @@ import { bogotaToday } from '../utils/dateUtils';
 import { CrearPrimeraCuenta, DialogoCaja, errorCaja, iconosCuenta, inputCaja, primarioCaja, secundarioCaja, useCajaDinero, useCuentas } from './CajaComun';
 import type { Cuenta } from './CajaComun';
 
-function EditorCuenta({ cuenta, cerrar, actualizado, vistaGuia, inicio, hoy }: { cuenta: Cuenta | null; cerrar: () => void; actualizado: () => void; vistaGuia?: boolean; inicio?: string | null; hoy: string }) {
+interface PresetCuenta {
+  key: string;
+  nombre: string;
+  tipo: Cuenta['tipo'];
+  detalle?: string;
+  placeholder?: string;
+}
+
+const presetsCuenta: PresetCuenta[] = [
+  { key: 'efectivo', nombre: 'Efectivo', tipo: 'efectivo' },
+  { key: 'nequi', nombre: 'Nequi', tipo: 'billetera', placeholder: '300 123 4567' },
+  { key: 'daviplata', nombre: 'Daviplata', tipo: 'billetera', placeholder: 'Llave o celular' },
+  { key: 'davivienda', nombre: 'Davivienda', tipo: 'banco', placeholder: '@davi3001234567' },
+  { key: 'bold', nombre: 'Datáfono Bold', tipo: 'datafono', detalle: 'Bold' },
+];
+
+function EditorCuenta({ cuenta, preset, cerrar, actualizado, vistaGuia, inicio, hoy }: {
+  cuenta: Cuenta | null; preset?: PresetCuenta; cerrar: () => void; actualizado: () => void; vistaGuia?: boolean; inicio?: string | null; hoy: string;
+}) {
   const { t } = useTranslation();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
@@ -24,6 +42,7 @@ function EditorCuenta({ cuenta, cerrar, actualizado, vistaGuia, inicio, hoy }: {
       nombre: String(form.get('nombre') ?? '').trim(),
       tipo: form.get('tipo'),
       titular: String(form.get('titular') ?? '').trim() || null,
+      detalle: String(form.get('detalle') ?? '').trim() || null,
       saldo_inicial: Number(form.get('saldo_inicial')),
       fecha_saldo_inicial: form.get('fecha_saldo_inicial'),
       orden: Number(form.get('orden')),
@@ -46,11 +65,12 @@ function EditorCuenta({ cuenta, cerrar, actualizado, vistaGuia, inicio, hoy }: {
   return <DialogoCaja titulo={t(cuenta ? 'ui.Caja.editar_cuenta' : 'ui.Caja.nueva_cuenta')} cerrar={cerrar} ocupado={ocupado} vistaGuia={vistaGuia}>
     <form className="space-y-4" onSubmit={guardar}>
       <fieldset disabled={ocupado} className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.nombre')}<input className={inputCaja} name="nombre" required maxLength={100} defaultValue={cuenta?.nombre} /></label>
-        <label className="text-sm font-medium">{t('ui.Caja.tipo')}<select className={inputCaja} name="tipo" defaultValue={cuenta?.tipo ?? 'efectivo'}>
+        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.nombre')}<input className={inputCaja} name="nombre" required maxLength={100} defaultValue={cuenta?.nombre ?? preset?.nombre ?? ''} /></label>
+        <label className="text-sm font-medium">{t('ui.Caja.tipo')}<select className={inputCaja} name="tipo" defaultValue={cuenta?.tipo ?? preset?.tipo ?? 'efectivo'}>
           {Object.keys(iconosCuenta).map(tipo => <option key={tipo} value={tipo}>{t('ui.Caja.tipos.' + tipo)}</option>)}
         </select></label>
         <label className="text-sm font-medium">{t('ui.Caja.titular')}<input className={inputCaja} maxLength={100} name="titular" defaultValue={cuenta?.titular ?? ''} /></label>
+        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.detalle')}<input className={inputCaja} maxLength={120} name="detalle" defaultValue={cuenta?.detalle ?? preset?.detalle ?? ''} placeholder={preset?.placeholder ?? t('ui.Caja.detalle_placeholder')} /></label>
         {!inicio && !vistaGuia && <label className="text-sm font-medium">{t('ui.Caja.caja_desde')}
           <input className={inputCaja} name="caja_desde" type="date" max={hoy} defaultValue={hoy} required />
         </label>}
@@ -73,7 +93,7 @@ export default function ConfigurarCuentas() {
   const { dinero } = useCajaDinero();
   const { regional } = useRegional();
   const { cuentas, activas, estado, recargar } = useCuentas();
-  const [editor, setEditor] = useState<{ cuenta: Cuenta | null } | null>(null);
+  const [editor, setEditor] = useState<{ cuenta: Cuenta | null; preset?: PresetCuenta } | null>(null);
   const [vistaGuia, setVistaGuia] = useState(false);
   const recorrido = useRecorrido('configura-tus-cuentas', !editor, setVistaGuia);
   const [ocupado, setOcupado] = useState(false);
@@ -131,13 +151,27 @@ export default function ConfigurarCuentas() {
     {estado === 'loading' && <p role="status">{t('ui.Caja.cargando')}</p>}
     {estado === 'error' && <button type="button" onClick={recargar} className={secundarioCaja}>{t('ui.Caja.reintentar_cuentas')}</button>}
     {estado === 'ready' && !activas.length && <CrearPrimeraCuenta cuentas={{ cuentas, recargar }} enlace={false} />}
+    {estado === 'ready' && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t('ui.Caja.agregar_rapido')}</p>
+      <div className="flex flex-wrap gap-2">
+        {presetsCuenta.map(preset => {
+          const Icon = iconosCuenta[preset.tipo];
+          const yaExiste = cuentas.some(c => c.nombre.trim().toLowerCase() === preset.nombre.toLowerCase());
+          return <button key={preset.key} type="button" disabled={yaExiste}
+            onClick={() => setEditor({ cuenta: null, preset })}
+            className={secundarioCaja + ' inline-flex items-center gap-1.5 py-1.5 text-xs'}>
+            <Icon size={14} className="text-indigo-600" />{t('ui.Caja.presets.' + preset.key)}
+          </button>;
+        })}
+      </div>
+    </div>}
     <ul className="space-y-2">{cuentas.map(cuenta => {
       const Icon = iconosCuenta[cuenta.tipo];
       return <li key={cuenta.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
         <Icon size={20} className="text-indigo-600" />
         <div className="min-w-32 flex-1">
           <p className="break-words font-semibold">{cuenta.nombre}</p>
-          <p className="text-xs text-slate-500">{dinero(cuenta.saldo)}{cuenta.titular ? ' · ' + cuenta.titular : ''}{cuenta.es_predeterminada ? ' · ' + t('ui.Caja.predeterminada') : ''}</p>
+          <p className="text-xs text-slate-500">{dinero(cuenta.saldo)}{cuenta.detalle ? ' · ' + cuenta.detalle : ''}{cuenta.titular ? ' · ' + cuenta.titular : ''}{cuenta.es_predeterminada ? ' · ' + t('ui.Caja.predeterminada') : ''}</p>
         </div>
         <button type="button" className={secundarioCaja} disabled={ocupado} onClick={() => setEditor({ cuenta })}>{t('ui.Caja.editar')}</button>
         <button type="button" className={secundarioCaja + ' inline-flex items-center gap-1'} disabled={ocupado} onClick={() => void actualizar(cuenta)}>
@@ -146,6 +180,6 @@ export default function ConfigurarCuentas() {
       </li>;
     })}</ul>
     {vistaGuia && <EditorCuenta cuenta={null} hoy={hoy} vistaGuia cerrar={() => setVistaGuia(false)} actualizado={() => undefined} />}
-    {editor && <EditorCuenta cuenta={editor.cuenta} hoy={hoy} inicio={inicio?.caja_desde} cerrar={() => setEditor(null)} actualizado={recargar} />}
+    {editor && <EditorCuenta cuenta={editor.cuenta} preset={editor.preset} hoy={hoy} inicio={inicio?.caja_desde} cerrar={() => setEditor(null)} actualizado={recargar} />}
   </section>;
 }

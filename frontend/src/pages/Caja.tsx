@@ -221,6 +221,7 @@ export default function Caja() {
               className={`rounded-2xl border bg-white p-4 text-left hover:border-indigo-300 ${cuenta === c.id ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-slate-200'}`}>
               <Icon aria-hidden size={19} className="text-indigo-600" />
               <p className="mt-2 break-words text-sm font-semibold text-slate-600">{c.nombre}{!c.activa && ' · ' + t('ui.Caja.archivada')}</p>
+              {c.detalle && <p className="truncate text-xs text-slate-500">{c.detalle}</p>}
               <p className="mt-1 break-words text-2xl font-black tabular-nums text-slate-900">{dinero(c.saldo)}</p>
             </button>;
           })}
