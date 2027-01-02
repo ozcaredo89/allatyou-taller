@@ -11,20 +11,20 @@ import { bogotaToday } from '../utils/dateUtils';
 import { CrearPrimeraCuenta, DialogoCaja, errorCaja, iconosCuenta, inputCaja, primarioCaja, secundarioCaja, useCajaDinero, useCuentas } from './CajaComun';
 import type { Cuenta } from './CajaComun';
 
+// Nombre y pista salen de ui.Caja.presets.<key> y ui.Caja.presets_pista.<key>, en el idioma del usuario.
 interface PresetCuenta {
-  key: string;
-  nombre: string;
+  key: 'efectivo' | 'nequi' | 'daviplata' | 'davivienda' | 'bold';
   tipo: Cuenta['tipo'];
   detalle?: string;
-  placeholder?: string;
+  pista?: boolean;
 }
 
 const presetsCuenta: PresetCuenta[] = [
-  { key: 'efectivo', nombre: 'Efectivo', tipo: 'efectivo' },
-  { key: 'nequi', nombre: 'Nequi', tipo: 'billetera', placeholder: '300 123 4567' },
-  { key: 'daviplata', nombre: 'Daviplata', tipo: 'billetera', placeholder: 'Llave o celular' },
-  { key: 'davivienda', nombre: 'Davivienda', tipo: 'banco', placeholder: '@davi3001234567' },
-  { key: 'bold', nombre: 'Datáfono Bold', tipo: 'datafono', detalle: 'Bold' },
+  { key: 'efectivo', tipo: 'efectivo' },
+  { key: 'nequi', tipo: 'billetera', pista: true },
+  { key: 'daviplata', tipo: 'billetera', pista: true },
+  { key: 'davivienda', tipo: 'banco', pista: true },
+  { key: 'bold', tipo: 'datafono', detalle: 'Bold' },
 ];
 
 function EditorCuenta({ cuenta, preset, cerrar, actualizado, vistaGuia, inicio, hoy }: {
@@ -65,12 +65,12 @@ function EditorCuenta({ cuenta, preset, cerrar, actualizado, vistaGuia, inicio, 
   return <DialogoCaja titulo={t(cuenta ? 'ui.Caja.editar_cuenta' : 'ui.Caja.nueva_cuenta')} cerrar={cerrar} ocupado={ocupado} vistaGuia={vistaGuia}>
     <form className="space-y-4" onSubmit={guardar}>
       <fieldset disabled={ocupado} className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.nombre')}<input className={inputCaja} name="nombre" required maxLength={100} defaultValue={cuenta?.nombre ?? preset?.nombre ?? ''} /></label>
+        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.nombre')}<input className={inputCaja} name="nombre" required maxLength={100} defaultValue={cuenta?.nombre ?? (preset ? t('ui.Caja.presets.' + preset.key) : '')} /></label>
         <label className="text-sm font-medium">{t('ui.Caja.tipo')}<select className={inputCaja} name="tipo" defaultValue={cuenta?.tipo ?? preset?.tipo ?? 'efectivo'}>
           {Object.keys(iconosCuenta).map(tipo => <option key={tipo} value={tipo}>{t('ui.Caja.tipos.' + tipo)}</option>)}
         </select></label>
         <label className="text-sm font-medium">{t('ui.Caja.titular')}<input className={inputCaja} maxLength={100} name="titular" defaultValue={cuenta?.titular ?? ''} /></label>
-        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.detalle')}<input className={inputCaja} maxLength={120} name="detalle" defaultValue={cuenta?.detalle ?? preset?.detalle ?? ''} placeholder={preset?.placeholder ?? t('ui.Caja.detalle_placeholder')} /></label>
+        <label className="text-sm font-medium sm:col-span-2">{t('ui.Caja.detalle')}<input className={inputCaja} maxLength={120} name="detalle" defaultValue={cuenta?.detalle ?? preset?.detalle ?? ''} placeholder={preset?.pista ? t('ui.Caja.presets_pista.' + preset.key) : t('ui.Caja.detalle_placeholder')} /></label>
         {!inicio && !vistaGuia && <label className="text-sm font-medium">{t('ui.Caja.caja_desde')}
           <input className={inputCaja} name="caja_desde" type="date" max={hoy} defaultValue={hoy} required />
         </label>}
@@ -156,11 +156,15 @@ export default function ConfigurarCuentas() {
       <div className="flex flex-wrap gap-2">
         {presetsCuenta.map(preset => {
           const Icon = iconosCuenta[preset.tipo];
-          const yaExiste = cuentas.some(c => c.nombre.trim().toLowerCase() === preset.nombre.toLowerCase());
-          return <button key={preset.key} type="button" disabled={yaExiste}
-            onClick={() => setEditor({ cuenta: null, preset })}
+          const nombre = t('ui.Caja.presets.' + preset.key);
+          const existente = cuentas.find(c => c.nombre.trim().toLowerCase() === nombre.toLowerCase());
+          // Si ya existe archivada, el botón la abre para reactivarla en vez de duplicarla.
+          const aviso = existente ? t(existente.activa ? 'ui.Caja.preset_existe' : 'ui.Caja.preset_archivada') : undefined;
+          return <button key={preset.key} type="button" disabled={ocupado || existente?.activa} title={aviso}
+            onClick={() => existente ? void actualizar(existente) : setEditor({ cuenta: null, preset })}
             className={secundarioCaja + ' inline-flex items-center gap-1.5 py-1.5 text-xs'}>
-            <Icon size={14} className="text-indigo-600" />{t('ui.Caja.presets.' + preset.key)}
+            <Icon size={14} className="text-indigo-600" />{nombre}
+            {existente && !existente.activa && <span className="text-slate-500">· {t('ui.Caja.reactivar')}</span>}
           </button>;
         })}
       </div>

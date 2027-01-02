@@ -1335,6 +1335,13 @@
         "davivienda": "Davivienda",
         "bold": "Bold POS"
       },
+      "presets_pista": {
+        "nequi": "Phone, e.g. 300 123 4567",
+        "daviplata": "Key or phone number",
+        "davivienda": "Key, e.g. @davi3001234567"
+      },
+      "preset_existe": "You already have an account with this name",
+      "preset_archivada": "This account is archived: click to reactivate it",
       "saldo_inicial": "Starting balance",
       "orden": "Position in the list",
       "predeterminada": "Default account",

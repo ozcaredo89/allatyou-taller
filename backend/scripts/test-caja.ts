@@ -60,7 +60,11 @@ async function main() {
       }
     }
 
-    await db.query(await readFile(path.join(dir, '20261201_tesoreria_caja_cuentas.sql'), 'utf8'));
+    // En producción las migraciones fechadas de Caja corrieron después de las demás; se repiten en ese orden.
+    for (const archivo of archivos.filter(f => /^\d/.test(f) && f >= '20261201')) {
+      const sql = await readFile(path.join(dir, archivo), 'utf8');
+      if (sql.includes('taller_cuentas_dinero')) await db.query(sql);
+    }
     const uno = async (sql: string, values: unknown[] = []) => (await db.query(sql, values)).rows[0];
     const rechazado = async (sql: string, values: unknown[], code: string) => {
       await db.query('SAVEPOINT autorizado');
@@ -77,6 +81,14 @@ async function main() {
     const efectivo = (await crear(e,'Efectivo')).id;
     const banco = (await crear(e,'Banco')).id;
     const ajena = (await crear(otra,'Efectivo')).id;
+    // Llave, número o datáfono: se guarda limpio, aparece en saldos y tiene tope de 120 caracteres.
+    const datafono = (await uno("SELECT (caja_guardar_cuenta($1,NULL,jsonb_build_object('nombre','Datáfono Bold','tipo','datafono','detalle','  Bold  '))).id", [e])).id;
+    assert.equal((await uno('SELECT detalle FROM taller_cuentas_saldos WHERE id=$1',[datafono])).detalle,'Bold');
+    await db.query("SELECT caja_guardar_cuenta($1,$2,jsonb_build_object('detalle','  '))",[e,datafono]);
+    assert.equal((await uno('SELECT detalle FROM taller_cuentas_dinero WHERE id=$1',[datafono])).detalle,null);
+    await rechazado("SELECT caja_guardar_cuenta($1,NULL,jsonb_build_object('nombre','Nequi','tipo','billetera','detalle',repeat('9',121)))",[e],'23514');
+    await rechazado("SELECT caja_guardar_cuenta($1,NULL,jsonb_build_object('nombre','X','tipo','tarjeta'))",[e],'23514');
+    await db.query('UPDATE taller_cuentas_dinero SET activa=false WHERE id=$1',[datafono]);
     assert.equal((await uno('SELECT caja_desde::text FROM taller_empresas WHERE id=$1',[e])).caja_desde,hoy);
     assert.equal((await uno('SELECT count(*)::int total FROM taller_caja_por_cobrar WHERE id=$1',[vieja])).total,0);
     const pago = (cuenta: string,monto: number) => JSON.stringify([{ cuenta_id: cuenta,monto }]);
