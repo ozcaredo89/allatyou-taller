@@ -16,7 +16,7 @@
 
 ## Reglas de negocio
 - La entrega descuenta líneas completas disponibles. Las pendientes se reintentan guardando la orden entregada.
-- Aceite en tarro usa unidades y contenido por envase. Granel guarda stock y mínimos en litros; la interfaz prioriza cuartos, galones y canecas. Bases: mineral, semisintético, sintético, full sintético y ATF. Herramientas del taller van aparte en `taller_herramientas` (`/api/inventario/herramientas`).
+- Aceite en tarro usa unidades y contenido por envase. Granel guarda stock y mínimos en litros; la interfaz prioriza cuartos, galones y canecas. Bases: mineral, semisintético, sintético, full sintético y ATF. Crear un producto con stock inicial exige costo unitario (en granel, costo por presentación: caneca, galón, cuarto o litro) y registra producto y entrada en una sola transacción. Herramientas del taller van aparte en `taller_herramientas` (`/api/inventario/herramientas`).
 - La línea conserva cantidad y precio de captura. Se redondean litros a 0,001 y precio sugerido por captura a 0,01 COP. Total = cantidad capturada × ese precio, redondeado a 0,01 COP.
 - El gasto usa cantidad original × costo de factura, redondeado a 0,01 COP. El costo de stock divide el importe sin redondear por los litros almacenados.
 - Medición en cuartos, galones o litros. Envía litros a 0,001, incluye todas las entregas pendientes y revalida saldo y pendientes.

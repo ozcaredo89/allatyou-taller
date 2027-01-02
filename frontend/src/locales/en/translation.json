@@ -2152,6 +2152,8 @@
       "full_synthetic": "Full synthetic",
       "atf_base": "ATF (Automatic transmission)",
       "initial_stock_optional": "Initial stock (optional)",
+      "initial_stock_presentation": "Initial stock packaging",
+      "initial_unit_cost": "Unit purchase cost (COP)",
       "tools": "Tools",
       "tools_guide": "Track your workshop's own tools, lifts, and equipment (fixed assets) here without mixing them with parts or oils for sale.",
       "tools_search": "Search tool by code, name, or location",
