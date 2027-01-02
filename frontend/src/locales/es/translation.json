@@ -1335,6 +1335,13 @@
         "davivienda": "Davivienda",
         "bold": "Datáfono Bold"
       },
+      "presets_pista": {
+        "nequi": "Celular, ej: 300 123 4567",
+        "daviplata": "Llave o celular",
+        "davivienda": "Llave, ej: @davi3001234567"
+      },
+      "preset_existe": "Ya tienes una cuenta con este nombre",
+      "preset_archivada": "Tienes esta cuenta archivada: haz clic para reactivarla",
       "saldo_inicial": "Saldo inicial",
       "orden": "Posición en la lista",
       "predeterminada": "Cuenta predeterminada",

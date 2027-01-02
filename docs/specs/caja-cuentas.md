@@ -1,6 +1,6 @@
 # Ficha — Caja y Cuentas
 
-**Leer si:** cambian los saldos, cobros, gastos o recorridos · **Actualizada:** 2026-12-01 · **Ticket:** TALLER-CAJA
+**Leer si:** cambian los saldos, cobros, gastos o recorridos · **Actualizada:** 2027-01-02 · **Ticket:** TALLER-CAJA
 
 ## Archivos
 
@@ -22,3 +22,4 @@
 - Orden entregada antes del corte conserva `estado_pago=NULL`. Un recurrente genera salida cuando se registra el pago real.
 - El libro conserva cada movimiento. Anular un gasto, pago o venta repone el saldo mediante anulación del movimiento.
 - Transferencias enlazan dos movimientos y quedan fuera de Entró/Salió. Fecha y moneda siguen la configuración regional.
+- Tipos de cuenta: efectivo, banco, billetera, datáfono u otra. `detalle` guarda llave, celular o datáfono (máx. 120). "Agregar rápido" crea Nequi, Daviplata, Davivienda o Bold y reactiva la cuenta si está archivada.
