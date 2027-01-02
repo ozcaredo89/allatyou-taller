@@ -2152,6 +2152,8 @@
       "full_synthetic": "Full sintético",
       "atf_base": "ATF (Caja automática)",
       "initial_stock_optional": "Stock inicial (opcional)",
+      "initial_stock_presentation": "Presentación del stock inicial",
+      "initial_unit_cost": "Costo unitario de compra (COP)",
       "tools": "Herramientas",
       "tools_guide": "Registra aquí las herramientas, elevadores y equipos propios del taller (activos fijos) para llevar su control sin mezclarlos con repuestos o aceites de venta.",
       "tools_search": "Buscar herramienta por código, nombre o ubicación",

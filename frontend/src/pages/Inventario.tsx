@@ -231,6 +231,7 @@ export default function Inventario() {
   const [convirtiendoAceite, setConvirtiendoAceite] = useState(false);
   const [unidadMinimo, setUnidadMinimo] = useState<'cuarto' | 'galón'>('cuarto');
   const [minimo, setMinimo] = useState('0');
+  const [stockInicial, setStockInicial] = useState('0');
   const [presentacion, setPresentacion] = useState<'tambor' | 'galón' | 'cuarto' | 'litro'>('tambor');
   const [cantidadCompra, setCantidadCompra] = useState('1');
   const [medido, setMedido] = useState('');
@@ -269,6 +270,7 @@ export default function Inventario() {
   }, [modal]);
 
   function abrir(formulario: Modal) {
+    setStockInicial('0');
     operacion.current = crypto.randomUUID();
     setErrorModal('');
     setEsGranel(formulario.tipo === 'producto' && !!formulario.producto?.es_granel);
@@ -307,7 +309,10 @@ export default function Inventario() {
           viscosidad: valor('viscosidad'), base_aceite: valor('base_aceite'), marca: valor('marca'), especificacion: valor('especificacion'),
           contenido_litros: tipoProducto === 'aceite' && !esGranel ? bloqueadoEdicion ? producto?.contenido_litros : importe('contenido_litros') : null,
           precio_venta: importe('precio_venta'), stock_minimo: esGranel ? aLitros(importe('stock_minimo'), unidadMinimo) : importe('stock_minimo'), activo: form.has('activo'),
-          ...(!modal.producto && valor('stock_inicial') !== '' ? { stock_inicial: esGranel ? aLitros(importe('stock_inicial'), unidadMinimo) : importe('stock_inicial') } : {}),
+          ...(!modal.producto && Number(stockInicial) > 0 ? {
+            stock_inicial: Number(stockInicial), costo_inicial: importe('costo_inicial'),
+            ...(esGranel ? { presentacion_inicial: presentacion } : {}),
+          } : {}),
         };
         if (modal.producto && convirtiendoAceite) await api.post(`/inventario/items/${modal.producto.id}/convertir-aceite`, data);
         else if (modal.producto) await api.put(`/inventario/items/${modal.producto.id}`, data);
@@ -528,7 +533,13 @@ export default function Inventario() {
               <option value="und">{appI18n.t("ui.Inventario.unit")}</option><option value="litro">{appI18n.t("ui.Inventario.liter")}</option><option value="galón">{appI18n.t("ui.Inventario.gallon")}</option>
             </select></Campo>}
             <Campo label={esGranel ? appI18n.t("ui.Inventario.sale_price_per_liter_cop") : appI18n.t("ui.Inventario.sale_price_cop")}><input required className={campo} name="precio_venta" type="number" min="0" step="0.01" defaultValue={producto?.precio_venta ?? 0} /></Campo>
-            {!producto && <Campo label={appI18n.t("ui.Inventario.initial_stock_optional")}><input className={campo} name="stock_inicial" type="number" min="0" step="0.001" defaultValue={0} /></Campo>}
+            {!producto && <div className="grid gap-3 sm:grid-cols-2">
+              {esGranel && <Campo label={appI18n.t("ui.Inventario.initial_stock_presentation")}><select className={campo} value={presentacion} onChange={e => setPresentacion(e.target.value as typeof presentacion)}>
+                <option value="tambor">{appI18n.t("ui.Inventario.drum_2")}</option><option value="galón">{appI18n.t("ui.Inventario.gallon")}</option><option value="cuarto">{appI18n.t("ui.Inventario.quart")}</option><option value="litro">{appI18n.t("ui.Inventario.liter_advanced")}</option>
+              </select></Campo>}
+              <Campo label={appI18n.t("ui.Inventario.initial_stock_optional")}><input className={campo} name="stock_inicial" type="number" min="0" step="0.001" value={stockInicial} onChange={e => setStockInicial(e.target.value)} /></Campo>
+              {Number(stockInicial) > 0 && <Campo label={esGranel ? appI18n.t("ui.Inventario.cost_per", { unit: appI18n.t(presentacion === 'tambor' ? "ui.Inventario.drum_2" : presentacion === 'galón' ? "ui.Inventario.gallon" : presentacion === 'cuarto' ? "ui.Inventario.quart" : "ui.Inventario.liter").toLowerCase() }) : appI18n.t("ui.Inventario.initial_unit_cost")}><input required className={campo} name="costo_inicial" type="number" min="0" step="0.01" /></Campo>}
+            </div>}
             <div className="flex gap-2"><Campo label={appI18n.t("ui.Inventario.minimum_stock")}><input required className={campo} name="stock_minimo" type="number" min="0" step="0.001" value={minimo} onChange={e => setMinimo(e.target.value)} /></Campo>
               {esGranel && <Campo label={appI18n.t("ui.Inventario.minimum_stock_unit")}><select className={campo} value={unidadMinimo} onChange={e => {
                 const unidad = e.target.value as typeof unidadMinimo;

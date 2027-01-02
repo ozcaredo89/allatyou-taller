@@ -268,6 +268,27 @@ async function main() {
     assert.equal(await stock(tarro),0);
     assert.equal(await editar(tarro,{ ...aceiteTarro, viscosidad:'5W-30', precio_venta:200 }),200);
 
+    // Stock inicial: entra con su costo, en la presentación elegida y junto con el producto.
+    async function crearProducto(body: object) {
+      let status = 201; let cuerpo: any;
+      const res = { status(code: number) { status=code; return this; }, json(b: unknown) { cuerpo=b; } } as unknown as Response;
+      await guardarItem({ empresa_id:empresa, user_email:'prueba@taller.test', params:{}, body } as unknown as Request,res).catch(e => { status = 500; cuerpo = e; });
+      return { status, cuerpo };
+    }
+    const inicial = await crearProducto({ ...aceiteTarro, codigo:'INI-T', stock_inicial:4, costo_inicial:25000 });
+    assert.equal(inicial.status,201,String(inicial.cuerpo?.message ?? JSON.stringify(inicial.cuerpo)));
+    assert.equal(Number(inicial.cuerpo.stock_actual),4);
+    assert.equal(Number(inicial.cuerpo.costo_promedio),25000);
+    const inicialGranel = await crearProducto({ ...granel, codigo:'INI-G', stock_inicial:2, costo_inicial:80000, presentacion_inicial:'galón' });
+    assert.equal(inicialGranel.status,201);
+    assert.ok(Math.abs(Number(inicialGranel.cuerpo.stock_actual) - 7.571) < 0.002, 'dos galones en litros');
+    assert.ok(Math.abs(Number(inicialGranel.cuerpo.costo_promedio) - 160000/7.571) < 0.01, 'costo por litro');
+    assert.equal((await crearProducto({ ...aceiteTarro, codigo:'INI-X', stock_inicial:4 })).status,400);
+    assert.equal((await crearProducto({ ...granel, codigo:'INI-Y', stock_inicial:2, costo_inicial:1 })).status,400);
+    // Si la entrada falla, el producto no queda creado.
+    assert.notEqual((await crearProducto({ ...granel, codigo:'INI-Z', stock_inicial:0.0015, costo_inicial:1, presentacion_inicial:'galón' })).status,201);
+    assert.equal((await uno("SELECT count(*)::int AS n FROM taller_inventario_items WHERE empresa_id=$1 AND codigo='INI-Z'",[empresa])).n,0);
+
     // La base exige presentación coherente aunque una migración toque las reglas de base_aceite.
     for (const [caso, sql] of [
       ['repuesto con viscosidad', "INSERT INTO taller_inventario_items(empresa_id,codigo,nombre,unidad,viscosidad) VALUES($1,'R-V','R','und','5W-30')"],

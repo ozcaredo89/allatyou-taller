@@ -95,6 +95,15 @@ export async function guardarItem(req: Request, res: Response) {
     return;
   }
 
+  const stockInicial = req.params.id || body.stock_inicial === undefined || body.stock_inicial === null || body.stock_inicial === 0
+    ? null : { cantidad: body.stock_inicial, costo: body.costo_inicial, presentacion: body.presentacion_inicial };
+  if (stockInicial && (!Number.isFinite(stockInicial.cantidad) || stockInicial.cantidad < 0.001 ||
+      !Number.isFinite(stockInicial.costo) || stockInicial.costo < 0 ||
+      (esGranel ? !PRESENTACIONES_GRANEL.includes(stockInicial.presentacion) : stockInicial.presentacion != null))) {
+    res.status(400).json({ error: 'El stock inicial requiere cantidad, costo unitario y, en granel, la presentación.' });
+    return;
+  }
+
   const valores = [
     req.empresa_id, body.codigo.trim(), body.nombre.trim(),
     typeof body.categoria === 'string' ? body.categoria.trim() || null : null,
@@ -117,7 +126,7 @@ export async function guardarItem(req: Request, res: Response) {
        RETURNING to_jsonb(taller_inventario_items) AS producto`,
       [...valores, ...atributos, req.params.id]
     )
-    : await seguimientoDb().query(
+    : await crearConStock(req, stockInicial, esGranel,
       `INSERT INTO public.taller_inventario_items
        (empresa_id,codigo,nombre,categoria,unidad,precio_venta,stock_minimo,activo,es_granel,capacidad_envase,
         tipo_producto,viscosidad,base_aceite,marca,especificacion,contenido_litros)
@@ -134,16 +143,35 @@ export async function guardarItem(req: Request, res: Response) {
     }
     return responderError(res, { code: 'P0002', message: 'Producto no encontrado.' });
   }
-  const productoGuardado = rows[0].producto;
-  const stockInicial = !req.params.id && typeof body.stock_inicial === 'number' && Number.isFinite(body.stock_inicial) && body.stock_inicial > 0
-    ? Math.round(body.stock_inicial * 1000) / 1000 : 0;
-  if (stockInicial > 0) {
-    await moverStock(req, productoGuardado.id, 'ENTRADA', {
-      cantidad: stockInicial, costo_unitario: 0, notas: 'Stock inicial', operacion_id: crypto.randomUUID(),
-    });
-    productoGuardado.stock_actual = stockInicial;
-  }
-  res.status(req.params.id ? 200 : 201).json(productoGuardado);
+  res.status(req.params.id ? 200 : 201).json(rows[0].producto);
+}
+
+const PRESENTACIONES_GRANEL = ['tambor', 'galón', 'litro', 'cuarto'];
+
+// Crea el producto y su entrada de stock inicial en una sola transacción: si la entrada falla, no queda el producto.
+async function crearConStock(
+  req: Request, stock: { cantidad: number; costo: number; presentacion?: string } | null, esGranel: boolean,
+  sql: string, valores: unknown[],
+) {
+  if (!stock) return seguimientoDb().query(sql, valores);
+  const db = await seguimientoDb().connect();
+  try {
+    await db.query('BEGIN');
+    const { rows } = await db.query(sql, valores);
+    const datos = esGranel
+      ? { presentacion: stock.presentacion, cantidad_presentacion: stock.cantidad, costo_presentacion: stock.costo }
+      : { cantidad: stock.cantidad, costo_unitario: stock.costo };
+    await db.query('SELECT caja_movimiento_inventario($1,$2,$3,$4,$5)', [req.empresa_id, rows[0].producto.id, 'ENTRADA',
+      JSON.stringify({ ...datos, notas: 'Stock inicial', operacion_id: crypto.randomUUID() }), req.user_email]);
+    const { rows: final } = await db.query(
+      'SELECT to_jsonb(i) AS producto FROM public.taller_inventario_items i WHERE empresa_id=$1 AND id=$2',
+      [req.empresa_id, rows[0].producto.id]);
+    await db.query('COMMIT');
+    return { rows: final };
+  } catch (error) {
+    await db.query('ROLLBACK');
+    throw error;
+  } finally { db.release(); }
 }
 
 export async function convertirRepuestoAAceite(req: Request, res: Response) {
