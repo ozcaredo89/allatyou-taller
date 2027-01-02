@@ -1325,6 +1325,16 @@
       "editar_cuenta": "Editar cuenta",
       "nombre": "Nombre",
       "titular": "Titular (opcional)",
+      "detalle": "Llave, número o datáfono (opcional)",
+      "detalle_placeholder": "Ej: 300 123 4567, @davi..., o Bold",
+      "agregar_rapido": "Agregar rápido",
+      "presets": {
+        "efectivo": "Efectivo",
+        "nequi": "Nequi",
+        "daviplata": "Daviplata",
+        "davivienda": "Davivienda",
+        "bold": "Datáfono Bold"
+      },
       "saldo_inicial": "Saldo inicial",
       "orden": "Posición en la lista",
       "predeterminada": "Cuenta predeterminada",
@@ -1332,6 +1342,7 @@
         "efectivo": "Efectivo",
         "banco": "Banco",
         "billetera": "Billetera digital",
+        "datafono": "Datáfono / Tarjeta",
         "otro": "Otra"
       },
       "desde": "Desde",
