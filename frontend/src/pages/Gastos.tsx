@@ -93,6 +93,29 @@ const FRECUENCIA_VALUES = ['diario', 'semanal', 'quincenal', 'mensual', 'anual']
 
 
 
+type PresetGasto = 'hoy' | 'ayer' | 'semana' | 'semana_pasada' | '30dias' | 'este_mes' | 'todos';
+
+// Mismos periodos que Reportes (Hoy/Ayer/Semana/Semana Pasada) + Este Mes y Todos
+const PRESETS_GASTO: { id: PresetGasto; labelKey: string; descKey: string }[] = [
+  { id: 'hoy', labelKey: 'ui.Gastos.today', descKey: 'ui.Gastos.today_expenses' },
+  { id: 'ayer', labelKey: 'ui.Gastos.yesterday', descKey: 'ui.Gastos.yesterday_expenses' },
+  { id: 'semana', labelKey: 'ui.Gastos.this_week', descKey: 'ui.Gastos.monday_to_sunday' },
+  { id: 'semana_pasada', labelKey: 'ui.Gastos.last_week', descKey: 'ui.Gastos.previous_week' },
+  { id: '30dias', labelKey: 'ui.Gastos.30_days', descKey: 'ui.Gastos.last_30_days' },
+  { id: 'este_mes', labelKey: 'ui.Gastos.this_month', descKey: 'ui.Gastos.current_month' },
+  { id: 'todos', labelKey: 'ui.Gastos.all', descKey: 'ui.Gastos.all_time' },
+];
+
+const rangoPreset = (preset: PresetGasto, timezone?: string): { start: string; end: string } => {
+  if (preset === 'todos') return { start: '', end: '' };
+  if (preset === 'este_mes') {
+    const hoy = bogotaToday(undefined, timezone);
+    const [y, m] = hoy.split('-');
+    return { start: `${y}-${m}-01`, end: hoy };
+  }
+  return getBogotaRange(preset === '30dias' ? 'mes' : preset, undefined, timezone);
+};
+
 // ─── Componente Principal ─────────────────────────────────────────────────────
 const Gastos: React.FC = () => {
   const { regional } = useRegional();
@@ -158,7 +181,7 @@ const Gastos: React.FC = () => {
 
   // ── Filtros ──
   const [filtroCategoria, setFiltroCategoria] = useState('');
-  const [filtroPreset, setFiltroPreset] = useState<'30dias' | 'este_mes' | 'todos' | 'personalizado'>('30dias');
+  const [filtroPreset, setFiltroPreset] = useState<PresetGasto | 'personalizado'>('30dias');
   const [filtroDesde, setFiltroDesde] = useState(() => getBogotaRange('mes', undefined, regional.timezone).start);
   const [filtroHasta, setFiltroHasta] = useState(() => getBogotaRange('mes', undefined, regional.timezone).end);
   const [totalMonto, setTotalMonto] = useState(0);
@@ -288,21 +311,11 @@ const Gastos: React.FC = () => {
     }
   };
 
-  const aplicarPreset = (preset: '30dias' | 'este_mes' | 'todos') => {
+  const aplicarPreset = (preset: PresetGasto) => {
     setFiltroPreset(preset);
-    if (preset === '30dias') {
-      const { start, end } = getBogotaRange('mes', undefined, regional.timezone);
-      setFiltroDesde(start);
-      setFiltroHasta(end);
-    } else if (preset === 'este_mes') {
-      const hoy = bogotaToday(undefined, regional.timezone);
-      const [y, m] = hoy.split('-');
-      setFiltroDesde(`${y}-${m}-01`);
-      setFiltroHasta(hoy);
-    } else if (preset === 'todos') {
-      setFiltroDesde('');
-      setFiltroHasta('');
-    }
+    const { start, end } = rangoPreset(preset, regional.timezone);
+    setFiltroDesde(start);
+    setFiltroHasta(end);
   };
 
   // ── Upload comprobante ──
@@ -944,40 +957,21 @@ const Gastos: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         {/* Presets rápidos */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-            <button
-              onClick={() => aplicarPreset('30dias')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                filtroPreset === '30dias' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              {appI18n.t("ui.Gastos.30_days")}
-            </button>
-            <button
-              onClick={() => aplicarPreset('este_mes')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                filtroPreset === 'este_mes' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              {appI18n.t("ui.Gastos.this_month")}
-            </button>
-            <button
-              onClick={() => aplicarPreset('todos')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                filtroPreset === 'todos' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-              }`}
-            >
-              {appI18n.t("ui.Gastos.all")}
-            </button>
+          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
+            {PRESETS_GASTO.map(p => (
+              <button
+                key={p.id}
+                onClick={() => aplicarPreset(p.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                  filtroPreset === p.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                {appI18n.t(p.labelKey)}
+              </button>
+            ))}
           </div>
           <span className="text-xs text-slate-400 font-medium">
-            {filtroPreset === '30dias'
-              ? appI18n.t('ui.Gastos.last_30_days')
-              : filtroPreset === 'este_mes'
-              ? appI18n.t('ui.Gastos.current_month')
-              : filtroPreset === 'todos'
-              ? appI18n.t('ui.Gastos.all_time')
-              : appI18n.t('ui.Gastos.custom_range')}
+            {appI18n.t(PRESETS_GASTO.find(p => p.id === filtroPreset)?.descKey ?? 'ui.Gastos.custom_range')}
           </span>
         </div>
 
@@ -1020,13 +1014,9 @@ const Gastos: React.FC = () => {
             <div className="flex items-center justify-center gap-1.5">
               <p className="text-xs font-bold text-red-400 uppercase">{t('gastos.total_periodo')}</p>
               <span className="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-semibold">
-                {filtroPreset === '30dias'
-                  ? appI18n.t('ui.Gastos.30_days')
-                  : filtroPreset === 'este_mes'
-                  ? appI18n.t('ui.Gastos.this_month')
-                  : filtroPreset === 'todos'
+                {filtroPreset === 'todos'
                   ? appI18n.t('ui.Gastos.total')
-                  : appI18n.t('ui.Gastos.range')}
+                  : appI18n.t(PRESETS_GASTO.find(p => p.id === filtroPreset)?.labelKey ?? 'ui.Gastos.range')}
               </span>
             </div>
             <p className="text-xl font-black text-red-600">{formatearDinero(totalMonto)}</p>
